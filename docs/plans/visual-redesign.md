@@ -89,7 +89,12 @@ The hint text under the cards in the screenshot is a mock-up artefact and is not
 | R3 | App shell: header with wordmark, badge, EN/BG, coin and balance pill, account menu; `MainNav`; footer | Name unchanged; accessible name of the balance unchanged ("Balance 1,000 coins"); no horizontal scroll at 320 px |
 | R4 | SVG illustrations; `GameCard`; lobby with Roulette (active) and the Learn and Blackjack preview cards; wallet access kept | Preview cards are not focusable and have no link or route; new EN/BG keys; card text contrast tested |
 | R5 | Auth pages, welcome page, profile, wallet and history | Visual only; tests green |
-| R6 | Roulette page theme, board, chips, bet slip; wheel colours from `tokens.css` (pocket colours unchanged); Phaser idle measurement **before** any lifecycle change | Pocket colours identical; spin, resize, visibility, cleanup and remount checked if the lifecycle changes |
+| R6b | Scene-based roulette (§11), **with the current Phaser wheel**: Betting scene, Confirmation dialog, Spin scene, Result scene, Unresolved state; the Rules & Odds dialog; text reduction (§11.3) in EN and BG | Idempotency, retry, unresolved recovery, wallet and server results unchanged; tests changed only where the DOM changed; focus and live regions per scene; pending requests and errors visible to sighted users; no horizontal overflow at 320 px in EN and BG |
+| R6e | Table, chips and slip in the design tokens; focus on pockets with a gold ring plus a dark inner ring (gold alone on the green pocket is below 3:1) | Pocket colours identical; contrast tested; keyboard operation unchanged |
+| R6a | Three.js prototype in its own branch, never next to Phaser in a user session ([ADR-0008](../decisions/0008-threejs-roulette-renderer.md)) | ADR-0008 adoption criteria measured and recorded; **owner go/no-go** |
+| R6c | (only after "go") `createWheel3D` behind the `WheelGame` interface: procedural wheel and ball, deterministic landing on the server's number, reduced motion, prefetch on "Review bets", rendering on demand, full disposal | The ball rests in the pocket of all 37 numbers (unit test); spin, resize, hidden tab, leaving during a spin and StrictMode remount checked; 0 rAF calls while idle |
+| R6d | (only after R6c is approved) Remove Phaser (dependency, files, tests); SVG fallback without WebGL | One engine in the bundle; fallback shown without WebGL; `architecture.md` §4.6 and README updated |
+| R6f | Verification: W5 and BG Playwright scenarios, EN/BG layouts, CSP on a production build, measurements against §6 | Recorded in this plan |
 | R7 | Route-level code splitting; bundle budget; detailed Lighthouse runs (the player pages of §6) | Targets of §6 met or deviations recorded |
 | R8 | Verification: Lighthouse EN/BG, layout at 320–1440 px in EN and BG, keyboard, reduced motion, CSP on a production build; documentation | Recorded; NVDA stays deferred unless the owner schedules it |
 
@@ -325,3 +330,59 @@ Bulgarian:
 | CSS | 47.44 kB (9.17 kB gzip) | 48.46 kB (9.35 kB gzip) | +0.18 kB gzip |
 | Main JavaScript | 424.12 kB (126.52 kB gzip) | 424.64 kB (126.75 kB gzip) | +0.23 kB gzip |
 | Phaser chunk, fonts | unchanged | unchanged | none |
+
+## 11. Scene-based roulette and the 3D renderer (approved direction, 2026-11-26)
+
+**Decisions approved by the owner:**
+- option C: imperative Three.js with an SVG fallback, conditional on the prototype (ADR-0008);
+- no React Three Fiber, no Drei;
+- procedural geometry: no Blender, no GLB, no external textures, no physics engine;
+- scenes built on the existing `useSpin` phases;
+- progressive disclosure: less visible text;
+- scenes first with the current Phaser wheel (R6b), then the prototype (R6a) and the integration
+  (R6c, R6d).
+
+**Order of the R6 subtasks:** R6b → R6e → R6a → (go) R6c → (approved) R6d → R6f.
+
+### 11.1 Scenes and transitions
+
+| Scene | Phase (`useSpin`) | Content |
+|---|---|---|
+| Betting scene | `editing` | Table, chips, compact slip, balance, "Review bets", "Rules & Odds". **No wheel** |
+| Confirmation dialog | `confirming` | Native `<dialog>`: bets, total stake, "Your stake is debited when you confirm", Confirm / Back. Focus is trapped and returns to "Review bets" |
+| Spin scene | `submitting`, `revealing` | The wheel (lazy; Phaser now, Three.js after R6c). While submitting, a visible "Waiting for the server…" status; the ball only after the server's `200` |
+| Result scene | `editing` with a result not yet dismissed | The winning number and colour, staked, returned, net, the balance after the round; per-bet details behind a disclosure; "Back to the table" (neutral wording, no "play again") |
+| Unresolved state | `unresolved` | Unchanged behaviour: the visible message, "Retry spin" with the same key and body, "Check balance" |
+
+- **Status always visible:** pending requests and errors stay visible to sighted users, not only to
+  screen readers.
+- **Same weight for every outcome:** wins and losses use the same layout and weight.
+- **No pressure:** no automatic replay, no automatic betting, no near-miss effects.
+- **Reduced motion:** no scene transitions; a still wheel; the result at once.
+
+### 11.2 Components
+
+| Component | Content |
+|---|---|
+| `features/roulette/scenes/BettingScene.tsx` | The betting scene |
+| `features/roulette/scenes/ConfirmDialog.tsx` | The confirmation dialog |
+| `features/roulette/scenes/SpinScene.tsx` | The wheel and the visible waiting status |
+| `features/roulette/scenes/ResultScene.tsx` | The result |
+| `features/roulette/RulesDialog.tsx` | Everything from `OddsInfo`, the pocket order, how the server decides |
+| `RoulettePage.tsx` | Selects the scene; the existing focus-to-heading on each change |
+
+### 11.3 Visible text
+
+| Text | Change |
+|---|---|
+| `roulette.intro`, `roulette.howTo` | Moved into Rules & Odds. A short Pill stays visible: "Virtual coins · no monetary value" (AC-W5-08.4) |
+| `placeBets`, `wheel.heading` | Visually hidden headings |
+| `odds.*`, `wheel.note`, `wheel.caption`, the pocket order | In the Rules & Odds dialog |
+| House edge | One visible line next to the Rules & Odds button: "House edge 2.70 %" |
+| Board notes | Short labels: `35:1`, `2:1`, `1:1` |
+| `slip.limits` | In the dialog and in the existing refusal messages |
+| `slip.empty` | Shortened |
+| `result.played`, per-bet results | Behind "Round details" |
+
+Keys change in English and Bulgarian together; the `Dictionary` type enforces completeness.
+

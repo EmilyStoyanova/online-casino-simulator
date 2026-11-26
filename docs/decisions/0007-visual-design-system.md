@@ -72,7 +72,8 @@ Constraints that stay in force:
    - Native CSS transitions only, on `transform` and `opacity`.
    - No continuous decorative animation and no idle motion.
    - The reduced-motion rule and `usePrefersReducedMotion` stay.
-   - Phaser remains the only animation engine, for game visuals only.
+   - Phaser remains the only animation engine, for game visuals only. *Amended 2026-11-26:* ADR-0008
+     proposes replacing it with imperative Three.js, conditional on a prototype; one engine at a time.
    - Motion and Rive are not used.
 6. **Illustrations:**
    - Original SVGs as small React components.
