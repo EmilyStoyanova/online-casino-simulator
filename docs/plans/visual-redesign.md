@@ -386,3 +386,44 @@ Bulgarian:
 
 Keys change in English and Bulgarian together; the `Dictionary` type enforces completeness.
 
+## 12. Implemented in R4 (2026-11-26, awaiting visual approval)
+
+**Game lobby, following the reference screenshot:**
+- a centred gold title with the virtual-coin sentence;
+- three large themed cards: **European roulette** (purple, playable), **Blackjack** (emerald preview,
+  "Planned after MVP" / „Планирано след MVP“) and **Learn** (bronze preview, "Coming soon" /
+  „Очаквайте скоро“);
+- below them the balance card (kept, AC-W5-04.2), the account panel and the platform status.
+
+**Files**
+
+| File | Change |
+|---|---|
+| `components/illustrations/RouletteArt.tsx`, `CardsArt.tsx`, `LearnArt.tsx` (new) | Original SVG illustrations: a stylised wheel (computed segments in the roulette colours), two playing cards, a lesson screen with a static spark. `aria-hidden`; token colours through classes; no inline styles |
+| `components/GameCard.tsx` (new) | Theme gradient, gold edge, illustration, name, status.<br>**With `to`:** the name is a link stretched over the whole card, with a 2 px lift, a brighter edge and a gold glow on hover; the keyboard focus ring is drawn around the card (`has-[a:focus-visible]`).<br>**Without `to`:** a preview with no link, no focus stop and no hover; the illustration is slightly dimmed |
+| `components/layout/PageHeader.tsx` | Optional `centered` |
+| `pages/HomePage.tsx` | The player lobby as above. The roulette card shows "Virtual coins" (or "Not available on this server yet") and one line, "House edge 1/37 · about 2.70 %". The long card sentences and the wallet card are gone: the wallet is in the header, the navigation and the balance card. The welcome page is unchanged (R5) |
+| `i18n/messages/en.ts`, `bg.ts` | New keys: `home.games`, `home.roulette.edge`, `home.blackjack.*`, `home.learn.*`. Removed keys: `home.roulette.action`, `facts`, `unavailable`, `serverDraws`, `home.wallet.*` |
+| `pages/HomePage.test.tsx` | Lobby expectations updated: the roulette link is named by the card title; both previews have no link, button or focus stop; one link in the games section; the balance in the header and the card |
+| `theme/contrast.test.ts` | Muted text and the gold Pill on both ends of the roulette gradient |
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **652 tests in 51 files**, green.
+  - The first run had 10 failures in `WalletProvider.test.tsx`: the balance card had been removed from
+    the lobby, which AC-W5-04.2 requires.
+  - The card was restored; the tests were not changed.
+- Playwright: whole suite **16/16** (6.1 min).
+- Isolated real stack, EN and BG at 320, 375, 768 and 1440 px:
+  - no horizontal overflow;
+  - three cards;
+  - exactly one focusable element in the games section, the roulette link;
+  - hover and focus screenshots reviewed.
+
+**Build against R3:**
+
+| Asset | R3 | R4 | Change |
+|---|---|---|---|
+| CSS | 48.46 kB (9.35 kB gzip) | 51.99 kB (9.99 kB gzip) | +0.64 kB gzip |
+| Main JavaScript | 424.64 kB (126.75 kB gzip) | 426.62 kB (127.58 kB gzip) | +0.83 kB gzip |
+| Phaser chunk, fonts | unchanged | unchanged | none |

@@ -1,0 +1,66 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+
+/** The three game themes of the design system (`index.css`), written out for Tailwind. */
+const themes = {
+  roulette: 'bg-theme-roulette',
+  blackjack: 'bg-theme-blackjack',
+  learn: 'bg-theme-learn',
+} as const
+
+export type GameTheme = keyof typeof themes
+
+const base = 'relative flex min-h-72 flex-col items-center justify-between gap-5 rounded-card border p-card text-center shadow-card'
+
+// Only an available game reacts: a 2 px lift, a brighter edge, a gold glow; the focus ring of its link is
+// drawn around the whole card. With reduced motion the global rule makes the change instant.
+const interactive =
+  'border-line-accent/50 transition hover:-translate-y-0.5 hover:border-line-accent hover:shadow-gold ' +
+  'has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus'
+
+const preview = 'border-line-accent/25'
+
+/**
+ * A game in the lobby: theme gradient, illustration, name and a short status. With `to` the whole card is
+ * one link (the name, stretched over the card). Without it the card is a preview: no link, no route, no
+ * focus stop, no hover effect; its status (e.g. "Coming soon") says why.
+ */
+export function GameCard({
+  id,
+  theme,
+  title,
+  art,
+  status,
+  to,
+  children,
+}: {
+  id: string
+  theme: GameTheme
+  title: string
+  art: ReactNode
+  status: ReactNode
+  to?: string
+  children?: ReactNode
+}) {
+  const headingId = `${id}-heading`
+  return (
+    <section aria-labelledby={headingId} className={`${base} ${themes[theme]} ${to ? interactive : preview}`}>
+      <div className={`grid flex-1 place-items-center ${to ? '' : 'opacity-80'}`}>{art}</div>
+      <div className="space-y-2">
+        <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
+          {to ? (
+            <Link to={to} className="outline-hidden after:absolute after:inset-0 after:rounded-card after:content-['']">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
+        <div className="flex flex-col items-center gap-2">
+          {status}
+          {children}
+        </div>
+      </div>
+    </section>
+  )
+}

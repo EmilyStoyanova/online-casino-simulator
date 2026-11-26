@@ -16,10 +16,7 @@ function backend(currentUser: Handlers = noSession()) {
   })
 }
 
-const lobbyLinks = () => [
-  screen.queryByRole('link', { name: 'Open roulette' }),
-  screen.queryByRole('link', { name: 'Open wallet' }),
-]
+const lobbyLinks = () => [screen.queryByRole('region', { name: 'Games' }), screen.queryByRole('link', { name: 'European roulette' })]
 
 describe('Home page', () => {
   it('keeps the welcome page for visitors: introduction, account panel and platform status', async () => {
@@ -34,29 +31,38 @@ describe('Home page', () => {
     expect(lobbyLinks()).toEqual([null, null])
   })
 
-  it('shows a signed-in player the lobby with the server balance, honest progress, the account panel and the status', async () => {
+  it('shows a signed-in player the game lobby: roulette, two previews, the server balance in the header, the account panel and the status', async () => {
     const api = backend(() => jsonResponse(alice))
     renderApp('/')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice' })).toBeInTheDocument()
     expect(screen.getByText(/Your casino lobby\./)).toHaveTextContent('virtual coins with no monetary value')
 
-    const roulette = screen.getByRole('region', { name: 'European roulette' })
-    // No availability claim (§7.7): the rules and who draws the number, not "play now".
+    const games = screen.getByRole('region', { name: 'Games' })
+    const roulette = within(games).getByRole('region', { name: 'European roulette' })
+    // No availability claim (§7.7): the house edge and "virtual coins", not "play now".
     expect(within(roulette).getByText('Virtual coins')).toBeInTheDocument()
-    expect(within(roulette).getByText(/Every number is drawn by the server; your browser never decides a result/)).toBeInTheDocument()
     expect(within(roulette).queryByText(/Not available/)).not.toBeInTheDocument()
-    expect(within(roulette).getByText(/house edge of 1\/37/)).toBeInTheDocument()
-    expect(within(roulette).getByRole('link', { name: 'Open roulette' })).toHaveAttribute('href', '/roulette')
+    expect(within(roulette).getByText('House edge 1/37 · about 2.70 %')).toBeInTheDocument()
+    expect(within(roulette).getByRole('link', { name: 'European roulette' })).toHaveAttribute('href', '/roulette')
 
-    const wallet = screen.getByRole('region', { name: 'Wallet' })
-    expect(within(wallet).getByText('History available')).toBeInTheDocument()
-    expect(within(wallet).getByText(/See your transaction history, newest first/)).toBeInTheDocument()
-    expect(within(wallet).getByRole('link', { name: 'Open wallet' })).toHaveAttribute('href', '/wallet')
+    // Previews: their status in words, and nothing to activate (no link, no button, no focus stop).
+    for (const [name, status] of [
+      ['Blackjack', 'Planned after MVP'],
+      ['Learn', 'Coming soon'],
+    ] as const) {
+      const preview = within(games).getByRole('region', { name })
+      expect(within(preview).getByText(status)).toBeInTheDocument()
+      expect(within(preview).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(preview).queryByRole('button')).not.toBeInTheDocument()
+      expect(preview.querySelector('[tabindex]')).toBeNull()
+    }
+    expect(within(games).getAllByRole('link')).toHaveLength(1)
 
     expect(within(screen.getByRole('region', { name: 'Your account' })).getByText('alice@example.com')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Platform status' })).toBeInTheDocument()
-    // The balance is the server's, in the lobby card and the header; no other coin amount is shown.
+    // The balance is the server's, in the header (a link to the wallet) and the lobby card; no other amount.
+    expect(await screen.findByRole('link', { name: 'Balance 1,000 coins' })).toHaveAttribute('href', '/wallet')
     expect(await within(screen.getByRole('region', { name: 'Your balance' })).findByText('1,000 coins')).toBeInTheDocument()
     expect(screen.getAllByText(/\d[\d,]* coins/).map((element) => element.textContent)).toEqual(['1,000 coins', '1,000 coins'])
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([
@@ -80,7 +86,7 @@ describe('Home page', () => {
     backend(() => jsonResponse(alice))
     renderApp('/')
 
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'Open roulette' }))
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'European roulette' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'European roulette' })).toBeInTheDocument()
   })

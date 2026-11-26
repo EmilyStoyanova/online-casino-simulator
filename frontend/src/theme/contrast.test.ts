@@ -82,6 +82,17 @@ describe('design token contrast', () => {
     })
   }
 
+  // Lobby game cards (R4): the roulette card's muted fact line and its gold "accent" Pill (gold/10),
+  // against both ends of the roulette gradient. Preview Pills are opaque (`surface-overlay`).
+  for (const end of ['royal', 'royal-900'] as const) {
+    it(`ink-muted on the roulette card (${end}) is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors['ink-muted'], colors[end])).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+    it(`gold text on the accent Pill (gold/10) over ${end} is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.gold, blend(colors.gold, colors[end], 0.1))).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+  }
+
   it('gold is not a text colour on bronze (below AA), so text on the learn theme is cream', () => {
     expect(contrastRatio(colors.gold, colors.bronze)).toBeLessThan(AA_TEXT)
   })
