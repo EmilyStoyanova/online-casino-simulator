@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
-import { secondaryButton, touchTarget } from '../../components/buttonStyles'
+import { compactSecondaryButton, secondaryButton, touchTarget } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
 import { Coins } from '../../components/Coins'
+import { programmaticFocusRing } from '../../components/focusRing'
 import { FormAlert } from '../../components/form/FormAlert'
 import type { Translate } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
@@ -9,7 +10,6 @@ import type { WalletTransaction } from '../../types/wallet'
 import type { HistoryState } from './useWalletTransactions'
 import { formatEntryTime, formatSignedCoins, transactionTypeLabel } from './walletFormat'
 
-const compact = `px-3 py-1.5 ${touchTarget}`
 /** The visible label of a value in the narrow (card) layout; screen readers use the column header. */
 const cardLabel = 'text-xs font-medium text-zinc-400 md:hidden'
 const cell = 'py-3 pr-4 align-top max-md:flex max-md:flex-col max-md:gap-0.5 max-md:p-0'
@@ -21,7 +21,7 @@ function EntryRow({ entry }: { entry: WalletTransaction }) {
   return (
     <tr
       role="row"
-      className="focus:outline-2 focus:outline-offset-2 focus:outline-emerald-400 md:border-t md:border-zinc-800 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:rounded-xl max-md:border max-md:border-zinc-800 max-md:bg-zinc-950/40 max-md:p-4"
+      className={`${programmaticFocusRing} md:border-t md:border-zinc-800 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:rounded-xl max-md:border max-md:border-zinc-800 max-md:bg-zinc-950/40 max-md:p-4`}
     >
       <td role="cell" className={`${cell} text-zinc-300`}>
         <span aria-hidden="true" className={cardLabel}>
@@ -127,7 +127,7 @@ export function TransactionHistory({
           {t('history.heading')}
         </h2>
         {loaded && (
-          <button type="button" onClick={onRefresh} disabled={refreshing} className={`${secondaryButton} ${compact}`}>
+          <button type="button" onClick={onRefresh} disabled={refreshing} className={compactSecondaryButton}>
             {refreshing ? t('common.refreshing') : t('history.refresh')}
           </button>
         )}
@@ -149,7 +149,7 @@ export function TransactionHistory({
       {state.status === 'failed' && (
         <div className="mt-4 space-y-3">
           <FormAlert tone="error">{t(state.message)}</FormAlert>
-          <button type="button" onClick={onRefresh} className={`${secondaryButton} ${compact}`}>
+          <button type="button" onClick={onRefresh} className={compactSecondaryButton}>
             {t('common.tryAgain')}
           </button>
         </div>

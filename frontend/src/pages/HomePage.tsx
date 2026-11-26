@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { secondaryButton } from '../components/buttonStyles'
 import { card } from '../components/cardStyles'
 import { PageHeader } from '../components/layout/PageHeader'
+import { Pill } from '../components/Pill'
 import { AccountPanel } from '../features/auth/AccountPanel'
 import { useAuth } from '../features/auth/useAuth'
 import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
@@ -60,9 +61,7 @@ function LobbyCard({
         <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
           {title}
         </h2>
-        <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-300 ring-1 ring-zinc-700">
-          {progress}
-        </span>
+        <Pill>{progress}</Pill>
       </div>
       <div className="mt-3 flex-1 space-y-2 text-sm leading-relaxed text-zinc-300">{children}</div>
       <div className="mt-5">

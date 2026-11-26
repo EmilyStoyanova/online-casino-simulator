@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 import { useAuth } from '../../features/auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
+import { focusRing } from '../focusRing'
 
 const destinations = [
   { to: '/', label: 'nav.lobby', end: true },
@@ -10,7 +11,7 @@ const destinations = [
 
 const link =
   'rounded-lg px-3 py-2 text-center text-sm font-medium text-zinc-300 transition hover:bg-zinc-800/70 hover:text-zinc-100 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ' +
+  `${focusRing} ` +
   'aria-[current=page]:bg-emerald-500/15 aria-[current=page]:text-emerald-200 aria-[current=page]:ring-1 aria-[current=page]:ring-emerald-500/40'
 
 /**

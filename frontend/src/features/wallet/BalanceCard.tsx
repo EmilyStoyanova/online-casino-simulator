@@ -1,12 +1,10 @@
 import { useId } from 'react'
-import { secondaryButton } from '../../components/buttonStyles'
+import { compactSecondaryButton } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
 import { Coins } from '../../components/Coins'
 import { FormAlert } from '../../components/form/FormAlert'
 import { useI18n } from '../../i18n/useI18n'
 import { useWallet } from './useWallet'
-
-const compact = 'px-3 py-1.5'
 
 /**
  * The player's balance as a card (§6.1): the lobby, the roulette page and the wallet page. A
@@ -33,7 +31,7 @@ export function BalanceCard() {
             type="button"
             onClick={refresh}
             disabled={state.refresh === 'refreshing'}
-            className={`${secondaryButton} ${compact}`}
+            className={compactSecondaryButton}
           >
             {state.refresh === 'refreshing' ? t('common.refreshing') : t('common.refresh')}
           </button>
@@ -52,7 +50,7 @@ export function BalanceCard() {
           <p className="text-2xl font-semibold text-zinc-100">{t('balance.unavailable')}</p>
           <p className="text-sm text-zinc-400">{t(state.message)}</p>
           <div>
-            <button type="button" onClick={refresh} className={`${secondaryButton} ${compact}`}>
+            <button type="button" onClick={refresh} className={compactSecondaryButton}>
               {t('common.tryAgain')}
             </button>
           </div>

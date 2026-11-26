@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
+import { focusRing } from '../focusRing'
 
 export interface CheckboxFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type' | 'className'> {
   id: string
@@ -19,10 +20,10 @@ export function CheckboxField({ id, label, error, ref, ...inputProps }: Checkbox
           type="checkbox"
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
-          className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-zinc-600 bg-zinc-950 accent-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          className={`mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-gold disabled:cursor-not-allowed ${focusRing}`}
           {...inputProps}
         />
-        <label htmlFor={id} className="cursor-pointer text-sm leading-snug text-zinc-300">
+        <label htmlFor={id} className="cursor-pointer text-sm leading-snug text-ink">
           {label}
         </label>
       </div>

@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { UserMenu } from '../../features/auth/UserMenu'
 import { BalanceBadge } from '../../features/wallet/BalanceBadge'
 import { useI18n } from '../../i18n/useI18n'
+import { focusRing } from '../focusRing'
+import { Pill } from '../Pill'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { MainNav } from './MainNav'
 
@@ -23,7 +25,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <a
         href={`#${MAIN_ID}`}
         onClick={skipToMain}
-        className="sr-only rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
+        className="sr-only rounded-control bg-action px-4 py-2 text-sm font-semibold text-action-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
       >
         {t('layout.skipToMain')}
       </a>
@@ -33,16 +35,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link
                 to="/"
-                className="rounded-md text-lg font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+                className={`rounded-md text-lg font-bold tracking-tight ${focusRing}`}
               >
                 <span className="text-emerald-400" aria-hidden="true">
                   ◆
                 </span>{' '}
                 {t('app.name')}
               </Link>
-              <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300 ring-1 ring-amber-400/30">
-                {t('layout.virtualOnly')}
-              </span>
+              <Pill tone="warning">{t('layout.virtualOnly')}</Pill>
             </div>
             {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu. */}
             <div className="flex flex-wrap items-center justify-end gap-3">

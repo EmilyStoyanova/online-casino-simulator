@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
+import { focusRing } from '../focusRing'
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> {
   id: string
@@ -10,8 +11,13 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   ref?: Ref<HTMLInputElement>
 }
 
+/**
+ * A text input: a dark inset field whose border identifies it (≥ 3:1, `line-strong`), gold when focused,
+ * rose when invalid (`aria-invalid`, announced with the error text, not by colour alone).
+ */
 export const inputClasses =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-950/60 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition focus-visible:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:opacity-60 aria-[invalid=true]:border-rose-500/70'
+  `w-full rounded-control border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted/70 transition hover:border-ink-muted focus-visible:border-line-accent ${focusRing} ` +
+  'disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-rose-400'
 
 /** Labelled input; hint and error are announced through `aria-describedby`. */
 export function TextField({ id, label, hint, error, trailing, ref, ...inputProps }: TextFieldProps) {
@@ -21,7 +27,7 @@ export function TextField({ id, label, hint, error, trailing, ref, ...inputProps
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-200">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       <div className="relative">
@@ -36,7 +42,7 @@ export function TextField({ id, label, hint, error, trailing, ref, ...inputProps
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center pr-1.5">{trailing}</div>}
       </div>
       {hint && (
-        <p id={hintId} className="text-xs text-zinc-400">
+        <p id={hintId} className="text-xs text-ink-muted">
           {hint}
         </p>
       )}

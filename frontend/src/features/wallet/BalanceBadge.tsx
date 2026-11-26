@@ -1,12 +1,13 @@
 import { Link } from 'react-router'
 import { Coins } from '../../components/Coins'
+import { focusRing } from '../../components/focusRing'
 import { useI18n } from '../../i18n/useI18n'
 import { useWallet } from './useWallet'
 
 const pill =
   'inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100'
 const retry =
-  'rounded-full px-2.5 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40 hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400'
+  'rounded-full px-2.5 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40 hover:bg-emerald-500/10 ' + focusRing
 
 /**
  * The player's balance in the header (§4.2), a link to the wallet. Nothing for visitors and
@@ -42,7 +43,7 @@ export function BalanceBadge() {
           <Link
             to="/wallet"
             aria-busy={state.refresh === 'refreshing'}
-            className={`${pill} hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400`}
+            className={`${pill} hover:bg-zinc-800 ${focusRing}`}
           >
             {/* A real space: the accessible name must read "Balance 1,000 coins", not "Balance1,000 coins". */}
             <span className="text-zinc-400">{t('balance.label')}</span> <Coins amount={state.balance} className="font-semibold" />

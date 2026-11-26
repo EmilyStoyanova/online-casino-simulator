@@ -42,7 +42,13 @@ const PAIRS: readonly { fg: ThemeColorName; on: readonly ThemeColorName[]; min: 
     min: AA_NON_TEXT,
     use: 'gold outline',
   },
-  { fg: 'action-ink', on: ['action'], min: AA_TEXT, use: 'primary button label' },
+  { fg: 'action-ink', on: ['action', 'action-hover'], min: AA_TEXT, use: 'primary button label, also on hover' },
+  {
+    fg: 'line-strong',
+    on: ['surface', 'surface-raised', 'surface-overlay'],
+    min: AA_NON_TEXT,
+    use: 'form field border (identifies the field)',
+  },
   { fg: 'pocket-numeral', on: ['pocket-red', 'pocket-black', 'pocket-green'], min: AA_TEXT, use: 'roulette numerals' },
 ]
 

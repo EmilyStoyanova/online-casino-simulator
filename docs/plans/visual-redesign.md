@@ -215,10 +215,65 @@ recorded as unexplained, not as a defect.
 | Phaser chunk | unchanged | unchanged | none |
 | Fonts | none | 24.83 kB + 14.50 kB WOFF2 | separate, cached files |
 
-**Not changed in R1:**
+**Not changed in R1 (as recorded at the time):**
 - components other than the layout root;
 - the roulette board and wheel colours;
 - texts and keys;
 - the backend.
 
 Buttons, panels and the header still use their old classes until R2–R3.
+
+## 9. Implemented in R2 (2026-11-26, awaiting review)
+
+**Shared primitives** (`frontend/src/components/`):
+
+| File | Change |
+|---|---|
+| `focusRing.ts` (new) | `focusRing` (keyboard, `:focus-visible`) and `programmaticFocusRing` (elements focused by code): a 2 px gold outline with a 2 px offset |
+| `statusTones.ts` (new) | Success (emerald), warning (amber), danger (rose), info (sky): the existing hues in one place, usable by bordered boxes and ringed pills |
+| `Pill.tsx` (new) | A non-interactive label; tones `neutral`, `accent` (gold) and the status tones |
+| `buttonStyles.ts` | Primary: gold with a navy label, gold shadow, lighter gold on hover. Secondary: gold outline on navy. Tertiary (`ghostButton`): text only. Shared shape: `rounded-control`, a 1 px press, disabled and `aria-disabled` dimmed and not-allowed, `aria-busy` progress cursor, `focusRing`. New compact variants with `touchTarget` built in |
+| `cardStyles.ts` | `card`: raised navy, a faint gold edge, `rounded-card`, `p-card`, `shadow-card`; new `cardDivider` |
+| `form/TextField.tsx`, `PasswordField.tsx`, `CheckboxField.tsx`, `FormAlert.tsx` | Inset navy fields with a border of at least 3:1 (`line-strong`), gold on focus, rose when invalid; labels in `ink`, hints in `ink-muted`; a gold checkbox accent; alerts from `statusTones` |
+| `layout/PageHeader.tsx`, `layout/AuthCard.tsx`, `DetailRow.tsx` | Gold page and card titles, muted descriptions, token text colours; `AuthCard` reuses `card` |
+
+**Tokens added** (`tokens.css`, contrast-tested):
+- `gold-soft` → `action-hover`;
+- `slate-line` → `line-strong`.
+
+**Reuse and de-duplication:**
+- The duplicated emerald focus classes are replaced by `focusRing` in:
+  - the forms and the shared buttons;
+  - the brand link and the skip link (now gold);
+  - `LanguageSwitcher` and `MainNav` (focus only);
+  - `BalanceBadge` (focus only);
+  - the wallet history rows.
+- `SystemStatusCard` and `AccountPanel` use `card` and `cardDivider`.
+- `SystemStatusCard` drops its private copy of `DetailRow`.
+- The "virtual coins only" badge, the lobby progress note and the status badges use `Pill`.
+
+**Defect fixed.** `UserMenu`, `BalanceCard` and `TransactionHistory` appended a local
+`compact = 'px-3 py-1.5'` to buttons that already had `px-4 py-2.5`. Tailwind emits `px-4` and `py-2.5`
+later in the stylesheet, so the compact size never applied. They now use the compact variants.
+
+**Left for later tasks, unchanged:**
+- the roulette components, including their focus rings: gold on the green pocket is below 3:1, so R6
+  needs its own solution;
+- header layout and colours, the user menu avatar, the language buttons' pressed state (R3);
+- the lobby and welcome content (R4);
+- the remaining page-level `zinc`, `emerald` and `rose` text classes (R5).
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **641 tests in 51 files**, green (4 new contrast cases);
+- Playwright: whole suite **16/16** (6.1 min);
+- visitor pages `/`, `/login`, `/register` in EN and BG at 1280 and 375 px: no horizontal overflow
+  (screenshots reviewed, with the validation errors and the keyboard focus visible).
+
+**Build against R1:**
+
+| Asset | R1 | R2 | Change |
+|---|---|---|---|
+| CSS | 44.55 kB (8.73 kB gzip) | 47.44 kB (9.17 kB gzip) | +0.44 kB gzip |
+| Main JavaScript | 427.67 kB (126.47 kB gzip) | 424.12 kB (126.52 kB gzip) | +0.05 kB gzip |
+| Phaser chunk, fonts | unchanged | unchanged | none |

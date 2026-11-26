@@ -1,10 +1,8 @@
 import { NavLink } from 'react-router'
-import { ghostButton, primaryButton, secondaryButton } from '../../components/buttonStyles'
+import { compactGhostButton, compactPrimaryButton, compactSecondaryButton } from '../../components/buttonStyles'
 import { useI18n } from '../../i18n/useI18n'
 import { useAuth } from './useAuth'
 import { useSignOut } from './useSignOut'
-
-const compact = 'px-3 py-1.5'
 
 /**
  * Header navigation: for the signed-in user "My profile", the display name and "Sign out", otherwise
@@ -20,7 +18,7 @@ export function UserMenu() {
     return (
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
         {/* NavLink sets aria-current="page" on the profile page. */}
-        <NavLink to="/profile" className={`${ghostButton} ${compact} aria-[current=page]:bg-zinc-800 aria-[current=page]:text-zinc-50`}>
+        <NavLink to="/profile" className={`${compactGhostButton} aria-[current=page]:bg-zinc-800 aria-[current=page]:text-zinc-50`}>
           {t('menu.myProfile')}
         </NavLink>
         <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -35,7 +33,7 @@ export function UserMenu() {
             {displayName}
           </span>
         </span>
-        <button type="button" onClick={() => void signOut()} disabled={pending} className={`${secondaryButton} ${compact}`}>
+        <button type="button" onClick={() => void signOut()} disabled={pending} className={compactSecondaryButton}>
           {pending ? t('common.signingOut') : t('common.signOut')}
         </button>
         {error && (
@@ -59,10 +57,10 @@ export function UserMenu() {
   // Also while the state is unknown: "Sign in" is always possible; the account panel offers "Sign out".
   return (
     <div className="flex items-center gap-2">
-      <NavLink to="/login" className={`${ghostButton} ${compact}`}>
+      <NavLink to="/login" className={compactGhostButton}>
         {t('common.signIn')}
       </NavLink>
-      <NavLink to="/register" className={`${primaryButton} ${compact}`}>
+      <NavLink to="/register" className={compactPrimaryButton}>
         {t('common.createAccount')}
       </NavLink>
     </div>

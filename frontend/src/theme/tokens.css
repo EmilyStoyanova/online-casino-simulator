@@ -27,6 +27,8 @@
   --color-wine-900: #3f1b2a;
   --color-glow: #34235a;
   --color-lavender: #c8bfe2;
+  --color-gold-soft: #efca7e;
+  --color-slate-line: #7880ab;
 
   /* Semantic roles: what components use */
   --color-surface: var(--color-navy-950);
@@ -35,9 +37,11 @@
   --color-ink: var(--color-cream);
   --color-ink-muted: var(--color-lavender);
   --color-line: var(--color-navy-700);
+  --color-line-strong: var(--color-slate-line);
   --color-line-accent: var(--color-gold);
   --color-focus: var(--color-gold);
   --color-action: var(--color-gold);
+  --color-action-hover: var(--color-gold-soft);
   --color-action-ink: var(--color-navy-950);
 
   /* Roulette: the wheel's colours, unchanged (games/roulette/wheelConfig.ts) */

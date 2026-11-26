@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { DetailRow as Row } from '../../components/DetailRow'
 import { primaryButton, secondaryButton } from '../../components/buttonStyles'
+import { card, cardDivider } from '../../components/cardStyles'
 import { useI18n } from '../../i18n/useI18n'
 import type { UserProfile } from '../../types/user'
 import { formatDate, roleLabel } from './profileFormat'
@@ -17,7 +18,7 @@ function SignedIn({ user }: { user: UserProfile }) {
       <p className="mb-3 text-sm text-zinc-300">
         {rich('account.signedInAs', { name: <span className="font-semibold text-emerald-300">{user.displayName}</span> })}
       </p>
-      <dl className="divide-y divide-zinc-800">
+      <dl className={cardDivider}>
         <Row label={t('common.email')}>{user.email}</Row>
         <Row label={t('common.role')}>{roleLabel(user.role, locale)}</Row>
         <Row label={t('common.memberSince')}>{formatDate(user.createdAt, locale)}</Row>
@@ -66,11 +67,8 @@ export function AccountPanel() {
   const { t } = useI18n()
 
   return (
-    <section
-      aria-labelledby="account-heading"
-      className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 text-left shadow-xl"
-    >
-      <h2 id="account-heading" className="mb-4 text-lg font-semibold text-zinc-100">
+    <section aria-labelledby="account-heading" className={`${card} text-left`}>
+      <h2 id="account-heading" className="mb-4 text-lg font-semibold text-ink">
         {t('account.heading')}
       </h2>
       <div aria-live="polite" aria-busy={state.status === 'checking'}>
