@@ -1,0 +1,224 @@
+# Visual Redesign Plan (R0–R8)
+
+- **Status:** R0 (this plan and [ADR-0007](../decisions/0007-visual-design-system.md)) and R1 (design
+  tokens, §8) implemented on 2026-11-26 and awaiting review; neither is committed yet. Visual direction,
+  roadmap and decisions approved by the owner on 2026-11-26.
+- **Stage:** 3: Casino user interface (Weeks 5–6). The redesign comes before the Week 6 animation
+  refinement, so that the wheel, sound and the reduced-motion setting are built once, in the new style.
+- **Branch:** `feature/visual-redesign`, created from `feature/bulgarian-language`. It is stacked on the
+  unmerged Week 5 and localization branches until those are merged with merge commits (§1).
+- **Unchanged:**
+  - backend, REST contract (`openapi.yaml`), database, Docker;
+  - authentication, wallet and spin logic;
+  - English and Bulgarian texts (new keys only);
+  - ARIA, keyboard operation, reduced motion;
+  - all existing tests.
+
+## 1. Prerequisites
+
+| Item | Status (2026-11-26) |
+|---|---|
+| Week 5 automated gates | Met: CI green on pull request #11 (`5380681`); W5-10 local verification (week-05 §16.7–16.9) |
+| Week 5 screen-reader test (AC-W5-08.3) | **Deferred by the owner, not performed, not passed** (week-05 §16.9) |
+| Week 5 documentation of the deferral | Committed and pushed to the Week 5 branch (`50e9ed7`); merged into this branch (`71e4acf`) |
+| Localization automated checks (`330901f`) | Lint, typecheck, build: green. Vitest: 588 tests in 49 files, green in 3 of 4 runs; the first run reported one failed test, not identified (its output was not kept). Playwright: 16/16 including `bg-language.spec.ts`. Lighthouse Accessibility: 100 in Bulgarian on `/`, `/login`, lobby, `/roulette`, `/wallet` (mobile). No new dependency; no backend, contract, CI, infrastructure or `vercel.json` change; `localStorage` holds only `casino.locale` |
+| Localization: CI | **Not run**: no pull request yet |
+| Localization: screen reader | **Deferred, not performed** |
+| Localization: layout at 320–1440 px in Bulgarian | **Not performed**: moved to R8 |
+| Vercel: automatic production deployments off before any merge | **Pending** (owner action in the Vercel dashboard) |
+| Merges of #11 and the localization branch | **Pending** (owner approval; merge commits, not squash) |
+
+## 2. Visual reference and direction
+
+**Reference.** The owner's lobby screenshot (shared on 2026-11-26, not stored in the repository):
+- a dark navy page with a soft purple glow at the top;
+- a small upper-case wordmark at the top left and a gold-outlined balance pill at the top right;
+- a centred gold page title with a muted subtitle;
+- three large game cards (about 1:0.6, `rounded-2xl`), each with a thin gold border, its own diagonal
+  gradient, a centred illustration and a bold label below it:
+  - roulette: purple, with a wheel;
+  - blackjack: emerald, with two playing cards;
+  - learn: bronze to wine, with a framed play symbol and a small spark.
+
+**Kept from today, not taken from the screenshot:**
+- the name "Online Casino Simulator" (not "Virtual Arcade");
+- the "virtual coins only" badge;
+- the EN/BG switcher and the account menu;
+- the main navigation;
+- the honest status lines.
+
+The hint text under the cards in the screenshot is a mock-up artefact and is not built.
+
+## 3. Design tokens (R1)
+
+**Source of truth:** `frontend/src/theme/tokens.css` (ADR-0007, decision 1). Hex values only.
+
+| Group | Tokens | Values / use |
+|---|---|---|
+| Base palette | `navy-950`, `royal`, `felt`, `bronze`, `gold`, `cream` | `#12162E`, `#4D2B73`, `#155448`, `#75491F`, `#E5B85C`, `#FFF0CE` |
+| Derived shades | `navy-900`, `navy-800`, `navy-700`, `royal-900`, `felt-900`, `wine-900`, `glow`, `lavender` | `#191E3B`, `#222A4D`, `#2F3863`, `#2A1A45`, `#0C332D`, `#3F1B2A`, `#34235A`, `#C8BFE2`: raised surfaces, borders, the dark ends of the card gradients, the top glow, muted text |
+| Semantic | `surface`, `surface-raised`, `ink`, `ink-muted`, `line`, `line-accent`, `focus`, `action` | Page, panels, text, borders, gold outline and focus ring, primary action |
+| Roulette (preserved) | `pocket-red`, `pocket-black`, `pocket-green` | `#BE123C`, `#18181B`, `#047857`: the wheel's current values (`wheelConfig.ts`) |
+| Fonts | `font-sans` | `"Manrope Variable"`, then today's system stack |
+
+**Gradients (CSS only):**
+- **Page:** a radial `royal` glow at the top centre, fading into `navy-950`. It is drawn on a fixed
+  pseudo-element; `background-attachment: fixed` is not used.
+- **Cards:** diagonal, from the theme colour to its dark shade:
+  - roulette: `royal` → `royal-900`;
+  - blackjack: `felt` → `felt-900`;
+  - learn: `bronze` → `wine-900`.
+
+**Contrast pairs** (tested in R1; every pair against both ends of a gradient):
+
+| Text / element | Background | Minimum |
+|---|---|---|
+| `ink` (cream), `ink-muted` | `navy-950`, `surface`, `surface-raised` | 4.5:1 |
+| `gold` (title, labels) | `navy-950`, `royal`, `royal-900` | 4.5:1 |
+| `cream` (card labels) | `royal`, `felt`, `bronze` and their dark ends | 4.5:1 |
+| `line-accent`, `focus` (gold) | every surface above | 3:1 |
+| white numerals | `pocket-red`, `pocket-black`, `pocket-green` | 4.5:1 |
+
+## 4. Roadmap and acceptance criteria
+
+| Task | Scope | Acceptance |
+|---|---|---|
+| **R0** | ADR-0007; this plan | Reviewed and approved by the owner |
+| **R1** | `theme/tokens.css` (`@theme`), imported by `index.css`; `theme/themeColors.ts` (`parseThemeColors`, typed names); `theme/contrast.ts`; page background gradient; base text colour; Manrope `@font-face` (two WOFF2 files and `OFL.txt` under `src/assets/fonts/manrope/`, after approval to add them) | Lint, typecheck, all tests and the build green. Parser tests (valid file, missing name, non-hex value). Contrast tests for every pair of §3. No component restyled yet. Font files and their licence present; CSP-compatible (same origin). Bundle delta reported against §6 |
+| R2 | Primitives: buttons, panels (`cardStyles`), `focusRing`, `Pill`, `PageHeader`, form fields | Semantic tokens only; focus visible (3:1); tests green |
+| R3 | App shell: header with wordmark, badge, EN/BG, coin and balance pill, account menu; `MainNav`; footer | Name unchanged; accessible name of the balance unchanged ("Balance 1,000 coins"); no horizontal scroll at 320 px |
+| R4 | SVG illustrations; `GameCard`; lobby with Roulette (active) and the Learn and Blackjack preview cards; wallet access kept | Preview cards are not focusable and have no link or route; new EN/BG keys; card text contrast tested |
+| R5 | Auth pages, welcome page, profile, wallet and history | Visual only; tests green |
+| R6 | Roulette page theme, board, chips, bet slip; wheel colours from `tokens.css` (pocket colours unchanged); Phaser idle measurement **before** any lifecycle change | Pocket colours identical; spin, resize, visibility, cleanup and remount checked if the lifecycle changes |
+| R7 | Route-level code splitting; bundle budget; detailed Lighthouse runs (the player pages of §6) | Targets of §6 met or deviations recorded |
+| R8 | Verification: Lighthouse EN/BG, layout at 320–1440 px in EN and BG, keyboard, reduced motion, CSP on a production build; documentation | Recorded; NVDA stays deferred unless the owner schedules it |
+
+Each task ends with a review and, only after approval, a commit. Nothing is pushed, merged or deployed
+without explicit approval.
+
+## 5. Constraints for every task
+
+- No new runtime dependency.
+- No new testing infrastructure: existing Vitest, Testing Library and Playwright only.
+- Static Tailwind class names (Tailwind scans literal strings).
+- No inline `<style>` and no external resources (CSP).
+- Animations only on `transform` and `opacity`.
+- No continuous decorative animation; reduced motion respected.
+- Gold never marks a win more strongly than a loss.
+- Visuals never imply an outcome before the server's result.
+
+## 6. Performance baseline (2026-11-26) and targets
+
+**Build** (`npm run build` at `330901f`, the content `main` will have after both merges):
+
+| Asset | Size | gzip |
+|---|---|---|
+| `index.html` | 0.56 kB | 0.34 kB |
+| CSS | 41.96 kB | 7.87 kB |
+| Main JavaScript chunk (all pages) | 427.68 kB | 126.47 kB |
+| Phaser chunk (lazy, `/roulette` only) | 1,371.67 kB | 358.89 kB |
+
+**Lighthouse 13.5.0** (Chrome 157 DevTools; production build via `vite preview`; local backend;
+simulated Moto G Power and Slow 4G on mobile):
+
+| Page | Runs | Performance | LCP | TBT | CLS | Accessibility | Best practices |
+|---|---|---|---|---|---|---|---|
+| `/` visitor, mobile | 3 | 100 / 99 / 90 (median **99**) | 1.0–1.1 s | 50–390 ms | 0–0.059 | 100 | 96¹ |
+| `/login`, mobile | 3 | 95 / 99 / 100 (median **99**) | 1.1–1.2 s | 90–260 ms | 0.001 | 100 | 96¹ |
+| `/` visitor, desktop | 1 | 100 | 0.3 s | 0 ms | 0.039 | 100 | 96¹ |
+| `/login`, desktop | 1 | 100 | 0.3 s | 10 ms | 0.001 | 100 | 96¹ |
+| Lobby, `/roulette`, `/wallet` (player) | — | **Unavailable**² | — | — | — | 100 (EN mobile and desktop; BG mobile) | 100 |
+
+¹ The only failing audit is `errors-in-console`: the expected `401` of `GET /api/v1/users/me` for a
+visitor (session check, by design). The `bf-cache` notes come from the test browser's command line
+and are not about the application.
+
+² The player-page performance runs did not produce reliable results:
+- one run per page, with the score not captured;
+- CLS varied between 0.003 and 0.89 for the same page;
+- the repeated runs stopped without a report.
+
+They are **unavailable, not passed**, and are moved to R7–R8. Single-run indications only, not a
+baseline: TBT on `/roulette` mobile was 1.1–1.5 s (Phaser start-up), and CLS on the lobby and
+`/roulette` was high in some runs.
+
+**Phaser idle rendering** (production build, Chrome 157, 10 s windows):
+
+| State | rAF calls/s | Main-thread task time |
+|---|---|---|
+| Lobby, idle | 0 | ≈ 0 % |
+| `/roulette`, wheel standing still (before and after a spin) | **60** | **≈ 11–14 %** of one core |
+| `/wallet` after leaving `/roulette` (3 instrumented runs) | 0 (canvas removed) | ≈ 0 % |
+
+Open observation for R6: in 3 of 7 earlier runs, without URL logging, rAF calls from the Phaser chunk
+were counted on `/wallet`. This was not reproduced once URL and canvas logging were added. It is
+recorded as unexplained, not as a defect.
+
+**Targets** (measured in R7–R8 against this baseline):
+- **Lighthouse mobile:** Performance ≥ 90 on every page; Accessibility 100; Best practices ≥ 96 (100
+  where no `401` is expected).
+- **Web vitals:** LCP ≤ 2.5 s; CLS ≤ 0.1 (aim ≤ 0.05); TBT ≤ 200 ms outside `/roulette`.
+- **Bundle:**
+  - main JavaScript (gzip): no more than +5 kB from the redesign, before the code splitting of R7;
+  - CSS (gzip): no more than +10 kB;
+  - fonts: 39.3 kB in total.
+- **Phaser:** after R6, 0 rAF calls while the wheel stands still, if the lifecycle change is approved.
+
+## 7. Risks
+
+| Risk | Mitigation |
+|---|---|
+| A long-lived stacked branch conflicts with Week 5 and localization changes | Merge #11 and the localization branch first (merge commits); keep R tasks small |
+| Contrast regressions with the new palette | Computed contrast test (R1); Lighthouse in R8 |
+| Longer Bulgarian texts break the new cards | R4 acceptance at 320 px in Bulgarian; R8 record |
+| The font causes layout shift or slows the first paint | `font-display: swap`; system fallback; measured in R7–R8, removable without other changes |
+| A premium look drifts towards engagement tricks | §5 constraints; review of every task against ADR-0007 decision 9 |
+| Player-page performance is unknown | R7–R8 measurement before the release |
+
+## 8. Implemented in R1 (2026-11-26, awaiting review)
+
+**Files**
+
+| File | Content |
+|---|---|
+| `frontend/src/theme/tokens.css` (new) | The `@theme static` block: palette, derived shades, semantic roles, roulette colours, `--font-sans`, spacing (`gutter`, `card`, `section`), radii (`control`, `panel`, `card`), shadows (`panel`, `card`, `gold`), motion (`ease-out-soft`, default transition 180 ms, a one-shot `animate-fade-in`) |
+| `frontend/src/theme/fonts.css` (new) | `@font-face` for Manrope Variable 200–800: Latin and Cyrillic subsets, `font-display: swap`, `unicode-range` |
+| `frontend/src/assets/fonts/manrope/` (new) | `manrope-latin-wght-normal.woff2` (24,836 B), `manrope-cyrillic-wght-normal.woff2` (14,500 B), `OFL.txt`; from `@fontsource-variable/manrope` 5.3.0 |
+| `frontend/src/theme/themeColors.ts` (new) | `THEME_COLOR_NAMES`, `ThemeColorName`, `parseThemeColors()`, `hexToNumber()` |
+| `frontend/src/theme/contrast.ts` (new) | `relativeLuminance()`, `contrastRatio()`, `AA_TEXT`, `AA_NON_TEXT` |
+| `frontend/src/theme/themeColors.test.ts`, `contrast.test.ts` (new) | 49 tests: parser (references, comments, missing, wrong format, circular, duplicate); the token list matches the file both ways; the approved palette; the roulette colours equal `WHEEL_COLORS`; the WCAG reference values; every pair of §3 |
+| `frontend/src/index.css` | Imports the tokens and fonts; page background and text colour from the tokens; the fixed glow layer; `bg-theme-roulette`, `bg-theme-blackjack` and `bg-theme-learn` utilities; the reduced-motion rule unchanged |
+| `frontend/src/components/layout/AppLayout.tsx` | The root no longer paints its own `bg-zinc-950`, so the page background shows; text colour `text-ink` |
+| `frontend/vite.config.ts` | `test.css.include` for `tokens.css` only, because Vitest empties CSS imports, `?raw` included |
+
+**Contrast (computed):**
+- ink on surface 15.77; ink on glow 12.13;
+- ink-muted on surface 10.18;
+- gold on surface 9.61; gold on royal 5.94;
+- ink on royal 9.75, on felt 7.77, on bronze 6.82;
+- focus on royal 5.94;
+- action label on gold 9.61;
+- white on pocket green 5.48;
+- gold on bronze **4.16** (not used for text); gold on felt 4.74.
+
+**Verification:**
+- lint, typecheck and build green;
+- Vitest **637 tests in 51 files** green;
+- the existing Playwright "375 px" scenario green: no horizontal overflow with Manrope.
+
+**Build against the baseline (§6):**
+
+| Asset | Baseline (gzip) | R1 (gzip) | Change |
+|---|---|---|---|
+| CSS | 41.96 kB (7.87 kB) | 44.55 kB (8.73 kB) | +0.86 kB gzip |
+| Main JavaScript | 427.68 kB (126.47 kB) | 427.67 kB (126.47 kB) | none |
+| Phaser chunk | unchanged | unchanged | none |
+| Fonts | none | 24.83 kB + 14.50 kB WOFF2 | separate, cached files |
+
+**Not changed in R1:**
+- components other than the layout root;
+- the roulette board and wheel colours;
+- texts and keys;
+- the backend.
+
+Buttons, panels and the header still use their old classes until R2–R3.
