@@ -28,6 +28,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // Vitest replaces CSS imports with an empty string. The design tokens are read as text
+      // (`tokens.css?raw`) by the token and contrast tests, so this one file goes through Vite.
+      css: { include: [/src\/theme\/tokens\.css/] },
       // Browser acceptance tests run with Playwright (`npm run test:e2e`), not Vitest.
       exclude: [...configDefaults.exclude, 'e2e/**'],
       restoreMocks: true,

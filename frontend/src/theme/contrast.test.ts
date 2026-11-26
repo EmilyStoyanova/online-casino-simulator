@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { AA_NON_TEXT, AA_TEXT, contrastRatio, relativeLuminance } from './contrast'
+import tokensCss from './tokens.css?raw'
+import { parseThemeColors, type ThemeColorName } from './themeColors'
+
+describe('contrastRatio (WCAG 2.x)', () => {
+  it('matches the reference values', () => {
+    expect(relativeLuminance('#000000')).toBe(0)
+    expect(relativeLuminance('#ffffff')).toBe(1)
+    expect(contrastRatio('#000000', '#ffffff')).toBe(21)
+    expect(contrastRatio('#ffffff', '#000000')).toBe(21)
+    expect(contrastRatio('#12162e', '#12162e')).toBe(1)
+    // #767676 is the lightest grey with 4.5:1 on white; #777777 just misses it.
+    expect(contrastRatio('#767676', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio('#777777', '#ffffff')).toBeLessThan(4.5)
+  })
+})
+
+/**
+ * Every foreground/background pairing the design allows (plan §3). A gradient is checked against both
+ * of its ends. A failing pair means a token value must change, not this table's minimum.
+ */
+const PAIRS: readonly { fg: ThemeColorName; on: readonly ThemeColorName[]; min: number; use: string }[] = [
+  { fg: 'ink', on: ['surface', 'surface-raised', 'surface-overlay', 'glow'], min: AA_TEXT, use: 'body text' },
+  { fg: 'ink-muted', on: ['surface', 'surface-raised', 'surface-overlay', 'glow'], min: AA_TEXT, use: 'secondary text' },
+  { fg: 'gold', on: ['surface', 'surface-raised', 'glow', 'royal', 'royal-900'], min: AA_TEXT, use: 'titles and labels' },
+  {
+    fg: 'ink',
+    on: ['royal', 'royal-900', 'felt', 'felt-900', 'bronze', 'wine-900'],
+    min: AA_TEXT,
+    use: 'text on the game themes',
+  },
+  {
+    fg: 'focus',
+    on: ['surface', 'surface-raised', 'surface-overlay', 'glow', 'royal', 'royal-900', 'felt-900', 'wine-900'],
+    min: AA_NON_TEXT,
+    use: 'focus ring',
+  },
+  {
+    fg: 'line-accent',
+    on: ['surface', 'surface-raised', 'surface-overlay', 'royal-900', 'felt-900', 'wine-900'],
+    min: AA_NON_TEXT,
+    use: 'gold outline',
+  },
+  { fg: 'action-ink', on: ['action'], min: AA_TEXT, use: 'primary button label' },
+  { fg: 'pocket-numeral', on: ['pocket-red', 'pocket-black', 'pocket-green'], min: AA_TEXT, use: 'roulette numerals' },
+]
+
+describe('design token contrast', () => {
+  const colors = parseThemeColors(tokensCss)
+
+  for (const { fg, on, min, use } of PAIRS) {
+    for (const bg of on) {
+      it(`${fg} on ${bg} (${use}) is at least ${min}:1`, () => {
+        expect(contrastRatio(colors[fg], colors[bg])).toBeGreaterThanOrEqual(min)
+      })
+    }
+  }
+
+  it('gold is not a text colour on bronze (below AA), so text on the learn theme is cream', () => {
+    expect(contrastRatio(colors.gold, colors.bronze)).toBeLessThan(AA_TEXT)
+  })
+})

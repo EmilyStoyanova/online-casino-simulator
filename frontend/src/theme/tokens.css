@@ -1,0 +1,86 @@
+/*
+ * Design tokens: the single source of truth (ADR-0007).
+ *
+ * Tailwind reads this block and generates the utilities (`bg-surface`, `text-gold`, `rounded-card`, …).
+ * TypeScript reads the same file as text (`themeColors.ts`) for the contrast tests and, later, Phaser.
+ *
+ * Rules that keep the TypeScript parser trivial:
+ * - a colour is a 6-digit hex value, or `var(--color-…)` naming another colour of this file;
+ * - every colour token is listed in `THEME_COLOR_NAMES` (`themeColors.ts`); a test checks both ways;
+ * - change a value here only, and let `npm test` check the contrast pairs.
+ */
+@theme static {
+  /* Approved palette */
+  --color-navy-950: #12162e;
+  --color-royal: #4d2b73;
+  --color-felt: #155448;
+  --color-bronze: #75491f;
+  --color-gold: #e5b85c;
+  --color-cream: #fff0ce;
+
+  /* Derived shades: raised surfaces, the dark ends of the card gradients, the top glow, muted text */
+  --color-navy-900: #191e3b;
+  --color-navy-800: #222a4d;
+  --color-navy-700: #2f3863;
+  --color-royal-900: #2a1a45;
+  --color-felt-900: #0c332d;
+  --color-wine-900: #3f1b2a;
+  --color-glow: #34235a;
+  --color-lavender: #c8bfe2;
+
+  /* Semantic roles: what components use */
+  --color-surface: var(--color-navy-950);
+  --color-surface-raised: var(--color-navy-900);
+  --color-surface-overlay: var(--color-navy-800);
+  --color-ink: var(--color-cream);
+  --color-ink-muted: var(--color-lavender);
+  --color-line: var(--color-navy-700);
+  --color-line-accent: var(--color-gold);
+  --color-focus: var(--color-gold);
+  --color-action: var(--color-gold);
+  --color-action-ink: var(--color-navy-950);
+
+  /* Roulette: the wheel's colours, unchanged (games/roulette/wheelConfig.ts) */
+  --color-pocket-red: #be123c;
+  --color-pocket-black: #18181b;
+  --color-pocket-green: #047857;
+  --color-pocket-numeral: #ffffff;
+
+  /* Typography: Manrope (self-hosted, fonts.css), then today's system stack */
+  --font-sans:
+    'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+
+  /* Spacing (`p-card`, `gap-section`, `px-gutter`, …) */
+  --spacing-gutter: 1rem;
+  --spacing-card: 1.5rem;
+  --spacing-section: 2.5rem;
+
+  /* Radii (`rounded-control`, `rounded-panel`, `rounded-card`) */
+  --radius-control: 0.75rem;
+  --radius-panel: 1rem;
+  --radius-card: 1.25rem;
+
+  /* Shadows; colours are mixed from the tokens above, never repeated */
+  --shadow-panel: 0 12px 32px -16px color-mix(in srgb, black 70%, transparent);
+  --shadow-card: 0 20px 44px -22px color-mix(in srgb, black 80%, transparent);
+  --shadow-gold: 0 0 0 1px color-mix(in srgb, var(--color-gold) 35%, transparent),
+    0 12px 32px -16px color-mix(in srgb, var(--color-gold) 30%, transparent);
+
+  /* Motion: short, one-shot, transform/opacity only; the reduced-motion rule (index.css) applies */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: var(--ease-out-soft);
+  --animate-fade-in: fade-in 240ms var(--ease-out-soft) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

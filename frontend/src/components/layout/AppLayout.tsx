@@ -18,7 +18,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n()
 
   return (
-    <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100">
+    // No background of its own: the page background and glow come from `index.css` (design tokens).
+    <div className="flex min-h-dvh flex-col text-ink">
       <a
         href={`#${MAIN_ID}`}
         onClick={skipToMain}
