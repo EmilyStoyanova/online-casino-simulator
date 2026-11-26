@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { compactGhostButton, compactPrimaryButton, compactSecondaryButton } from '../../components/buttonStyles'
+import { currentPageStyle } from '../../components/selectedStyles'
 import { useI18n } from '../../i18n/useI18n'
 import { useAuth } from './useAuth'
 import { useSignOut } from './useSignOut'
@@ -18,17 +19,17 @@ export function UserMenu() {
     return (
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
         {/* NavLink sets aria-current="page" on the profile page. */}
-        <NavLink to="/profile" className={`${compactGhostButton} aria-[current=page]:bg-zinc-800 aria-[current=page]:text-zinc-50`}>
+        <NavLink to="/profile" className={`${compactGhostButton} ${currentPageStyle}`}>
           {t('menu.myProfile')}
         </NavLink>
         <span className="flex min-w-0 items-center gap-2 text-sm">
           <span
             aria-hidden="true"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500/15 font-semibold uppercase text-emerald-300 ring-1 ring-emerald-500/40"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-gold/15 font-bold uppercase text-gold ring-1 ring-line-accent/50"
           >
             {displayName.charAt(0)}
           </span>
-          <span className="max-w-40 truncate font-medium text-zinc-100">
+          <span className="max-w-40 truncate font-medium text-ink">
             <span className="sr-only">{t('menu.signedInAs')}</span>
             {displayName}
           </span>
@@ -47,8 +48,8 @@ export function UserMenu() {
 
   if (state.status === 'checking') {
     return (
-      <span className="flex items-center gap-2 text-sm text-zinc-400">
-        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400/70" />
+      <span className="flex items-center gap-2 text-sm text-ink-muted">
+        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-gold/70" />
         {t('menu.checking')}
       </span>
     )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AA_NON_TEXT, AA_TEXT, contrastRatio, relativeLuminance } from './contrast'
+import { AA_NON_TEXT, AA_TEXT, blend, contrastRatio, relativeLuminance } from './contrast'
 import tokensCss from './tokens.css?raw'
 import { parseThemeColors, type ThemeColorName } from './themeColors'
 
@@ -13,6 +13,12 @@ describe('contrastRatio (WCAG 2.x)', () => {
     // #767676 is the lightest grey with 4.5:1 on white; #777777 just misses it.
     expect(contrastRatio('#767676', '#ffffff')).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio('#777777', '#ffffff')).toBeLessThan(4.5)
+  })
+
+  it('blends a translucent colour over a surface', () => {
+    expect(blend('#ffffff', '#000000', 0.5)).toBe('#808080')
+    expect(blend('#e5b85c', '#12162e', 0)).toBe('#12162e')
+    expect(blend('#e5b85c', '#12162e', 1)).toBe('#e5b85c')
   })
 })
 
@@ -61,6 +67,19 @@ describe('design token contrast', () => {
         expect(contrastRatio(colors[fg], colors[bg])).toBeGreaterThanOrEqual(min)
       })
     }
+  }
+
+  // Translucent states of the header and navigation (R3), on the surfaces they appear on.
+  for (const base of ['surface', 'surface-raised'] as const) {
+    it(`gold text on the selected tint (gold/15) over ${base} is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.gold, blend(colors.gold, colors[base], 0.15))).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+    it(`gold text on the hover tint (gold/10) over ${base} is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.gold, blend(colors.gold, colors[base], 0.1))).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+    it(`ink on the hover surface (surface-overlay/70) over ${base} is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.ink, blend(colors['surface-overlay'], colors[base], 0.7))).toBeGreaterThanOrEqual(AA_TEXT)
+    })
   }
 
   it('gold is not a text colour on bronze (below AA), so text on the learn theme is cream', () => {

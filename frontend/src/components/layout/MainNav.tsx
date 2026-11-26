@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 import { useAuth } from '../../features/auth/useAuth'
 import { useI18n } from '../../i18n/useI18n'
 import { focusRing } from '../focusRing'
+import { currentPageStyle } from '../selectedStyles'
 
 const destinations = [
   { to: '/', label: 'nav.lobby', end: true },
@@ -10,9 +11,8 @@ const destinations = [
 ] as const
 
 const link =
-  'rounded-lg px-3 py-2 text-center text-sm font-medium text-zinc-300 transition hover:bg-zinc-800/70 hover:text-zinc-100 ' +
-  `${focusRing} ` +
-  'aria-[current=page]:bg-emerald-500/15 aria-[current=page]:text-emerald-200 aria-[current=page]:ring-1 aria-[current=page]:ring-emerald-500/40'
+  'rounded-control px-3 py-2 text-center text-sm font-semibold text-ink-muted transition hover:bg-surface-overlay/70 hover:text-ink ' +
+  `${focusRing} ${currentPageStyle}`
 
 /**
  * The main navigation of the player experience: Lobby, Roulette, Wallet. Rendered only for a confirmed

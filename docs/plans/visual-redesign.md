@@ -277,3 +277,51 @@ later in the stylesheet, so the compact size never applied. They now use the com
 | CSS | 44.55 kB (8.73 kB gzip) | 47.44 kB (9.17 kB gzip) | +0.44 kB gzip |
 | Main JavaScript | 427.67 kB (126.47 kB gzip) | 424.12 kB (126.52 kB gzip) | +0.05 kB gzip |
 | Phaser chunk, fonts | unchanged | unchanged | none |
+
+## 10. Implemented in R3 (2026-11-26, awaiting review)
+
+**Typography decision (owner, 2026-11-26).** Manrope stays, with standard Cyrillic letterforms in
+Bulgarian:
+- `index.css` switches off the font's localized Bulgarian forms (`:root:lang(bg) { font-feature-settings: 'locl' 0 }`);
+- verified in Chrome 157 at 320–1440 px: the computed value is `"locl" 0` under `lang="bg"` and
+  `normal` in English, and the screenshots show standard д, т, и;
+- fonts, subsets, licence and CSP are unchanged.
+
+**Application shell:**
+
+| File | Change |
+|---|---|
+| `components/CoinIcon.tsx` (new) | An original SVG coin: a gold disc, an inner rim, the wordmark's diamond. `aria-hidden`; colours from token classes, no inline styles |
+| `components/selectedStyles.ts` (new) | The selected state shared by navigation (`aria-current="page"`) and toggles (`aria-pressed`): gold tint, gold text, thin gold ring |
+| `components/layout/AppLayout.tsx` | Header and footer: a `line` border over a light navy band. The wordmark diamond is gold (the name is unchanged, gold on hover). The footer text is `ink-muted` |
+| `features/wallet/BalanceBadge.tsx` | A gold-edged pill with the coin, the amount and the word "coins" (`<Coins>`, formatting and plurals unchanged) in gold. "Balance" stays in the accessible name, visually hidden. Loading, failed, refreshing and stale states and the wallet link are unchanged; the retry button is gold |
+| `components/layout/LanguageSwitcher.tsx` | Token colours; the selected language is gold (`pressedStyle`); `aria-pressed`, `lang` and the names are unchanged |
+| `components/layout/MainNav.tsx` | Token colours; the current page is gold (`currentPageStyle`); routes unchanged |
+| `features/auth/UserMenu.tsx` | A gold avatar; "My profile" uses the shared current-page style; the checking indicator is gold |
+| `theme/contrast.ts`, `contrast.test.ts` | `blend()` (a translucent tint over a surface) and 7 tests for the tinted states: gold text on gold/15 and gold/10, ink on the hover surface, each over `surface` and `surface-raised` |
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **648 tests in 51 files**, green.
+  - The first full run had one **timeout** in
+    `RoulettePage.spin.test.tsx › "a late answer for Alice after she signed out…"` (5 s limit).
+  - Alone, the test takes 1.9 s with R3 and 1.96 s without R3, and the file passed 3/3 alone.
+  - The full suite then passed.
+  - Recorded as an existing load-dependent flaky test, probably the unidentified failure of the
+    localization run (§1). It is not caused by R3.
+- Playwright: whole suite **16/16** (6.0 min).
+- Isolated real stack, EN and BG at 320, 375, 768 and 1440 px:
+  - no horizontal overflow on `/`, `/wallet` and `/profile`;
+  - the balance reads "Balance 1,000 coins" / „Баланс 1000 монети";
+  - the EN/BG buttons switch `lang` and `aria-pressed` both ways;
+  - "My profile" opens `/profile` with `aria-current="page"`;
+  - the keyboard focus ring is visible and gold (screenshot). The outline colour fades in with the
+    180 ms transition, so a reading taken at once shows the starting colour.
+
+**Build against R2:**
+
+| Asset | R2 | R3 | Change |
+|---|---|---|---|
+| CSS | 47.44 kB (9.17 kB gzip) | 48.46 kB (9.35 kB gzip) | +0.18 kB gzip |
+| Main JavaScript | 424.12 kB (126.52 kB gzip) | 424.64 kB (126.75 kB gzip) | +0.23 kB gzip |
+| Phaser chunk, fonts | unchanged | unchanged | none |

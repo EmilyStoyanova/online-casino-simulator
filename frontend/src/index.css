@@ -12,6 +12,12 @@
     color: var(--color-ink);
   }
 
+  /* Standard Cyrillic letterforms in Bulgarian: Manrope's localized Bulgarian forms ("locl", applied
+     because of lang="bg") are switched off (owner decision 2026-11-26). */
+  :root:lang(bg) {
+    font-feature-settings: 'locl' 0;
+  }
+
   /* The page glow: a soft purple light at the top, fading into navy. A fixed layer behind the content,
      so it neither scrolls nor repaints with the page (no `background-attachment: fixed`). */
   body::before {

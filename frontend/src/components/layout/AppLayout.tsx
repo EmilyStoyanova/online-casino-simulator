@@ -29,15 +29,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
       >
         {t('layout.skipToMain')}
       </a>
-      <header className="border-b border-zinc-800">
+      <header className="border-b border-line/70 bg-surface/40">
         <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link
                 to="/"
-                className={`rounded-md text-lg font-bold tracking-tight ${focusRing}`}
+                className={`rounded-md text-lg font-bold tracking-tight text-ink transition hover:text-gold ${focusRing}`}
               >
-                <span className="text-emerald-400" aria-hidden="true">
+                <span className="text-gold" aria-hidden="true">
                   ◆
                 </span>{' '}
                 {t('app.name')}
@@ -66,8 +66,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-zinc-800">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-relaxed text-zinc-400">{t('layout.footer')}</p>
+      <footer className="border-t border-line/70 bg-surface/40">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-ink-muted">{t('layout.footer')}</p>
       </footer>
     </div>
   )
