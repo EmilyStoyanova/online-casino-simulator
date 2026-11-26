@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { admin, alice, startingWallet, upStatus } from '../test/fixtures'
@@ -60,7 +60,13 @@ describe('Home page', () => {
     expect(within(games).getAllByRole('link')).toHaveLength(1)
 
     expect(within(screen.getByRole('region', { name: 'Your account' })).getByText('alice@example.com')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Platform status' })).toBeInTheDocument()
+    // The platform status stays on `/` (AC-W5-03.4), collapsed under "Diagnostics" for a player.
+    const diagnostics = screen.getByRole('button', { name: 'Diagnostics' })
+    expect(diagnostics).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Platform status' })).not.toBeInTheDocument()
+    await userEvent.setup().click(diagnostics)
+    expect(diagnostics).toHaveAttribute('aria-expanded', 'true')
+    expect(await within(screen.getByRole('region', { name: 'Platform status' })).findAllByText('UP')).not.toHaveLength(0)
     // The balance is the server's, in the header (a link to the wallet) and the lobby card; no other amount.
     expect(await screen.findByRole('link', { name: 'Balance 1,000 coins' })).toHaveAttribute('href', '/wallet')
     expect(await within(screen.getByRole('region', { name: 'Your balance' })).findByText('1,000 coins')).toBeInTheDocument()
@@ -77,6 +83,9 @@ describe('Home page', () => {
     renderApp('/')
 
     await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice' })
+    // Loaded while "Diagnostics" is still collapsed (the roulette availability check depends on it).
+    await waitFor(() => expect(api.requestsTo('GET /api/v1/system/status')).toHaveLength(1))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Diagnostics' }))
     expect(await within(screen.getByRole('region', { name: 'Platform status' })).findAllByText('UP')).not.toHaveLength(0)
 
     expect(api.requestsTo('GET /api/v1/system/status')).toHaveLength(1)

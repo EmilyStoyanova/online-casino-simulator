@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { card } from '../../components/cardStyles'
 import { useI18n } from '../../i18n/useI18n'
 import { loginPath } from './returnPath'
 import { CheckingSession, SessionUnavailable } from './SessionStatus'
@@ -8,11 +9,8 @@ import { useAuth } from './useAuth'
 function StatusCard({ title, busy, children }: { title: string; busy?: boolean; children: ReactNode }) {
   return (
     <div className="flex flex-1 items-start justify-center sm:items-center">
-      <section
-        aria-labelledby="require-auth-heading"
-        className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 shadow-xl shadow-black/30 sm:p-8"
-      >
-        <h1 id="require-auth-heading" className="mb-4 text-xl font-semibold tracking-tight text-zinc-50">
+      <section aria-labelledby="require-auth-heading" className={`${card} max-w-md sm:p-8`}>
+        <h1 id="require-auth-heading" className="mb-4 text-xl font-semibold tracking-tight text-gold">
           {title}
         </h1>
         <div aria-live="polite" aria-busy={busy}>

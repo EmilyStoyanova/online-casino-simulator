@@ -15,8 +15,8 @@ function SignedIn({ user }: { user: UserProfile }) {
 
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-300">
-        {rich('account.signedInAs', { name: <span className="font-semibold text-emerald-300">{user.displayName}</span> })}
+      <p className="mb-3 text-sm text-ink">
+        {rich('account.signedInAs', { name: <span className="font-semibold text-gold">{user.displayName}</span> })}
       </p>
       <dl className={cardDivider}>
         <Row label={t('common.email')}>{user.email}</Row>
@@ -24,7 +24,7 @@ function SignedIn({ user }: { user: UserProfile }) {
         <Row label={t('common.memberSince')}>{formatDate(user.createdAt, locale)}</Row>
         <Row label={t('common.adultConfirmed')}>{formatDate(user.adultConfirmedAt, locale)}</Row>
       </dl>
-      <p className="mt-4 text-xs leading-relaxed text-zinc-400">{t('account.sessionInfo')}</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink-muted">{t('account.sessionInfo')}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Link to="/profile" className={primaryButton}>
           {t('common.editProfile')}
@@ -46,7 +46,7 @@ function SignedOut({ expired }: { expired: boolean }) {
   const { t } = useI18n()
   return (
     <>
-      <p className="text-sm leading-relaxed text-zinc-300">
+      <p className="text-sm leading-relaxed text-ink">
         {expired ? t('session.ended') : t('account.signedOut')} {t('account.joinPrompt')}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">

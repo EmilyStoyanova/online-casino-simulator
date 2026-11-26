@@ -1,5 +1,6 @@
-import { card } from '../components/cardStyles'
+import { card, cardDivider } from '../components/cardStyles'
 import { DetailRow } from '../components/DetailRow'
+import { PageHeader } from '../components/layout/PageHeader'
 import { formatDate, roleLabel } from '../features/auth/profileFormat'
 import { useAuth } from '../features/auth/useAuth'
 import { interestName } from '../features/profile/interestText'
@@ -22,32 +23,32 @@ function AccountDetails({ user, catalog }: { user: UserProfile; catalog: Interes
 
   return (
     <section aria-labelledby="profile-details-heading" className={card}>
-      <h2 id="profile-details-heading" className="mb-4 text-lg font-semibold text-zinc-100">
+      <h2 id="profile-details-heading" className="mb-4 text-lg font-semibold text-ink">
         {t('profile.details')}
       </h2>
-      <dl className="divide-y divide-zinc-800">
+      <dl className={cardDivider}>
         <DetailRow label={t('common.displayName')}>{user.displayName}</DetailRow>
         <DetailRow label={t('common.email')}>{user.email}</DetailRow>
         <DetailRow label={t('common.role')}>{roleLabel(user.role, locale)}</DetailRow>
         <DetailRow label={t('common.memberSince')}>{formatDate(user.createdAt, locale)}</DetailRow>
         <DetailRow label={t('common.adultConfirmed')}>{formatDate(user.adultConfirmedAt, locale)}</DetailRow>
       </dl>
-      <h3 className="mt-5 text-sm font-medium text-zinc-300">{t('profile.interests')}</h3>
+      <h3 className="mt-5 text-sm font-medium text-ink-muted">{t('profile.interests')}</h3>
       {names.length === 0 ? (
-        <p className="mt-2 text-sm text-zinc-400">{t('profile.noInterests')}</p>
+        <p className="mt-2 text-sm text-ink-muted">{t('profile.noInterests')}</p>
       ) : (
         <ul aria-label={t('profile.savedInterests')} className="mt-2 flex flex-wrap gap-2">
           {names.map((name) => (
             <li
               key={name}
-              className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200 ring-1 ring-emerald-500/30"
+              className="rounded-full bg-gold/10 px-3 py-1 text-xs font-semibold text-gold ring-1 ring-line-accent/40"
             >
               {name}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-5 text-xs leading-relaxed text-zinc-400">{t('profile.readOnly')}</p>
+      <p className="mt-5 text-xs leading-relaxed text-ink-muted">{t('profile.readOnly')}</p>
     </section>
   )
 }
@@ -64,15 +65,12 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">{t('profile.title')}</h1>
-        <p className="text-sm text-zinc-400">{t('profile.intro')}</p>
-      </div>
+      <PageHeader title={t('profile.title')}>{t('profile.intro')}</PageHeader>
       {/* grid-cols-1 = minmax(0, 1fr): a long email wraps instead of widening the page. */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <AccountDetails user={user} catalog={catalog} />
         <section aria-labelledby="profile-edit-heading" className={card}>
-          <h2 id="profile-edit-heading" className="mb-4 text-lg font-semibold text-zinc-100">
+          <h2 id="profile-edit-heading" className="mb-4 text-lg font-semibold text-ink">
             {t('common.editProfile')}
           </h2>
           <ProfileForm key={user.id} user={user} catalog={catalog} onRetryCatalog={reload} />

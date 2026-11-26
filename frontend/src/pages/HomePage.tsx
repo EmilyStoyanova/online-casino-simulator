@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, useState } from 'react'
+import { compactGhostButton } from '../components/buttonStyles'
 import { GameCard } from '../components/GameCard'
 import { CardsArt } from '../components/illustrations/CardsArt'
 import { LearnArt } from '../components/illustrations/LearnArt'
@@ -17,19 +18,44 @@ import type { UserProfile } from '../types/user'
 const art = 'size-28 sm:size-32'
 
 /**
- * Account panel and platform status, shown on both versions of the home page; for a player the balance
- * card comes first (AC-W5-04.2). The `null` slot keeps the panel and the status at the same place in the
- * tree in both versions, so they are not remounted.
+ * The platform status. Visitors see it as before; in a player's lobby it is a collapsed "Diagnostics"
+ * section, still on `/` (AC-W5-03.4) and still mounted, so the status is loaded once and the roulette
+ * availability check keeps working. The wrapper and the card keep their place in the tree in both
+ * versions (the button slot is `null` for visitors), so nothing is remounted or requested twice.
  */
-function AccountAndStatus({ balance }: { balance: ReactNode }) {
+function Diagnostics({ collapsible }: { collapsible: boolean }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  return (
+    <div className={collapsible ? 'flex w-full flex-col items-center gap-4 md:col-span-full' : 'contents'}>
+      {collapsible ? (
+        <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={compactGhostButton}>
+          {t('home.diagnostics')}
+          <span aria-hidden="true" className={`text-xs transition ${open ? 'rotate-180' : ''}`}>
+            ▾
+          </span>
+        </button>
+      ) : null}
+      <div id={panelId} hidden={collapsible && !open} className="w-full max-w-md">
+        <SystemStatusCard />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Below the games (players) or the introduction (visitors): the balance card (players, AC-W5-04.2), the
+ * account panel and the platform status. The `null` slot keeps the panel and the status at the same place
+ * in the tree in both versions.
+ */
+function AccountAndStatus({ player }: { player: boolean }) {
   return (
     // grid-cols-1 = minmax(0, 1fr): a long email wraps instead of widening the page.
-    <div
-      className={`grid w-full grid-cols-1 items-start justify-items-center gap-6 md:grid-cols-2 ${balance ? 'lg:grid-cols-3' : ''}`}
-    >
-      {balance}
+    <div className="grid w-full grid-cols-1 items-start justify-items-center gap-6 md:grid-cols-2">
+      {player ? <BalanceCard /> : null}
       <AccountPanel />
-      <SystemStatusCard />
+      <Diagnostics collapsible={player} />
     </div>
   )
 }
@@ -38,19 +64,24 @@ function AccountAndStatus({ balance }: { balance: ReactNode }) {
 function Welcome({ administrator }: { administrator: boolean }) {
   const { t } = useI18n()
   return (
-    <div className="max-w-2xl space-y-4">
-      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-        {t('home.welcome.lead')} <span className="text-emerald-400">{t('home.welcome.accent')}</span>
+    <div className="max-w-2xl space-y-6">
+      <div className="flex items-end justify-center gap-3 sm:gap-5" aria-hidden="true">
+        <CardsArt className="size-16 -rotate-6 sm:size-20" />
+        <RouletteArt className="size-24 sm:size-28" />
+        <LearnArt className="size-16 rotate-6 sm:size-20" />
+      </div>
+      <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+        {t('home.welcome.lead')} <span className="text-gold">{t('home.welcome.accent')}</span>
       </h1>
-      <p className="text-base text-zinc-400 sm:text-lg">{t('home.welcome.intro')}</p>
-      {administrator && <p className="text-sm text-zinc-400">{t('home.welcome.admin')}</p>}
+      <p className="text-base text-ink-muted sm:text-lg">{t('home.welcome.intro')}</p>
+      {administrator && <p className="text-sm text-ink-muted">{t('home.welcome.admin')}</p>}
     </div>
   )
 }
 
 /**
  * The lobby of a signed-in player: the games as cards. Roulette is the one playable game; Blackjack and
- * Learn are previews with their status, without a link. The balance card follows below the games.
+ * Learn are previews with their status, without a link.
  */
 function PlayerLobby({ user }: { user: UserProfile }) {
   const { t, locale } = useI18n()
@@ -110,8 +141,8 @@ export function HomePage() {
   return (
     <div className={player ? 'flex flex-col gap-12' : 'flex flex-col items-center gap-10 text-center'}>
       {player ? <PlayerLobby user={player} /> : <Welcome administrator={state.status === 'authenticated'} />}
-      <div className={player ? 'w-full' : 'w-full max-w-4xl'}>
-        <AccountAndStatus balance={player ? <BalanceCard /> : null} />
+      <div className={player ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-4xl'}>
+        <AccountAndStatus player={player !== null} />
       </div>
     </div>
   )

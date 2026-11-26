@@ -427,3 +427,66 @@ Keys change in English and Bulgarian together; the `Dictionary` type enforces co
 | CSS | 48.46 kB (9.35 kB gzip) | 51.99 kB (9.99 kB gzip) | +0.64 kB gzip |
 | Main JavaScript | 424.64 kB (126.75 kB gzip) | 426.62 kB (127.58 kB gzip) | +0.83 kB gzip |
 | Phaser chunk, fonts | unchanged | unchanged | none |
+
+## 13. Implemented in R5 (2026-11-26, awaiting review)
+
+**Lobby refinement**
+- **Cards:** every card's text block has the same height, so names and statuses line up across a row.
+- **Illustrations:** lightweight SVG depth: gradients for the metal rim, bowl, hub, card faces and lesson
+  screen, a sheen on the wheel and a soft ground shadow. Gradient colours come from token classes
+  (`[stop-color:var(--color-…)]`); ids are unique per copy (`useSvgIds`). No raster images, no inline
+  styles.
+- **Panels:**
+  - the platform status is a collapsed "Diagnostics" section for players. It stays on `/`
+    (AC-W5-03.4) and stays mounted, so the status is still loaded once and the roulette availability
+    check still works;
+  - visitors see the status as before;
+  - the balance card and the account panel stay visible: see the requirement conflicts below.
+
+**Pages and states:**
+- **Welcome:** three small illustrations; the accent is gold instead of emerald.
+- **Sign-in and registration:** gold text links (`linkStyles.textLink`); the virtual-coin notice and the
+  "registration closed" box use the shared status tones.
+- **Profile:** gold page title (`PageHeader`); token colours for details, dividers and the saved-interest
+  pills; interest options with a gold selected state.
+- **Wallet:**
+  - the balance card shows the coin and the amount in gold;
+  - the history drops its intro sentence `history.intro`: the caption "Wallet entries, newest first"
+    remains for screen readers, and the status line remains visible;
+  - token colours everywhere.
+- **Notices:** "Sign in required", "For players only" and 404 use token colours; 404 has a large gold
+  number.
+- **Loading and error states:** gold pulse dots, navy skeletons, token text. Error, warning and success
+  colours unchanged.
+- **Kept on purpose:** credit and debit amounts stay emerald and rose (meaningful).
+
+**Focus.** The focus ring now appears **at once**: `focusRing`, `programmaticFocusRing` and the game card
+leave the outline out of the transition. Measured in Chrome 157: the outline colour read immediately
+after Tab is gold (`rgb(229, 184, 92)`).
+
+**Requirement conflicts (not implemented; amendments proposed for the owner)**
+
+| Wish | Conflicting requirement | Smallest proposed amendment |
+|---|---|---|
+| Remove "Your balance" from the lobby | **AC-W5-04.2**: "the header badge, lobby and roulette page show the same balance". **AC-W5-04.5**: card retries. `WalletProvider.test.tsx` checks the lobby card. | The header balance (on every player page, the lobby included) together with the balance card on `/wallet` and `/roulette` satisfies AC-W5-04.2 and 04.5. Move the card checks of `WalletProvider.test.tsx` from `/` to `/wallet`, with the same assertions |
+| Move account details out of the lobby | **W2-16** browser scenarios 2 and 6 (`w2-16-acceptance.spec.ts`) expect the "Your account" panel with the new name and the email on `/` after signing in. `HomePage.test.tsx` checks it too | Check the name and the email in the header and in "Account details" on `/profile`, which already exists and is already checked in scenario 2. Keep the signed-out account panel for visitors on `/` |
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **652 tests in 51 files**, green;
+  - `HomePage.test.tsx` opens "Diagnostics" before checking the status;
+  - new: `aria-expanded`, and the status is requested once while still collapsed;
+- Playwright: whole suite **16/16** (6.4 min);
+- isolated real stack, EN and BG at 1440 and 375 px:
+  - pages `/`, `/login`, `/register`, lobby, `/profile`, `/wallet`;
+  - no horizontal overflow;
+  - **no Phaser chunk requested** on any of them;
+  - the focus ring is gold at once.
+
+**Build against R4:**
+
+| Asset | R4 | R5 | Change |
+|---|---|---|---|
+| CSS | 51.99 kB (9.99 kB gzip) | 52.78 kB (10.20 kB gzip) | +0.21 kB gzip |
+| Main JavaScript | 426.62 kB (127.58 kB gzip) | 430.86 kB (128.44 kB gzip) | +0.86 kB gzip |
+| Phaser chunk, fonts | unchanged | unchanged | none |

@@ -33,10 +33,10 @@ export function PlayerOnly() {
   return (
     <div className="flex flex-1 items-start justify-center sm:items-center">
       <section aria-labelledby="player-only-heading" className={`${card} max-w-md sm:p-8`}>
-        <h1 id="player-only-heading" className="mb-3 text-xl font-semibold tracking-tight text-zinc-50">
+        <h1 id="player-only-heading" className="mb-3 text-xl font-semibold tracking-tight text-gold">
           {t('playerOnly.title')}
         </h1>
-        <p className="text-sm leading-relaxed text-zinc-300">{t('playerOnly.text')}</p>
+        <p className="text-sm leading-relaxed text-ink">{t('playerOnly.text')}</p>
         <div className="mt-5">
           <Link to="/" className={secondaryButton}>
             {t('common.backHome')}

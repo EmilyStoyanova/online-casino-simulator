@@ -10,13 +10,15 @@ const themes = {
 
 export type GameTheme = keyof typeof themes
 
-const base = 'relative flex min-h-72 flex-col items-center justify-between gap-5 rounded-card border p-card text-center shadow-card'
+const base = 'relative flex min-h-72 flex-col items-center gap-4 rounded-card border p-card text-center shadow-card'
 
 // Only an available game reacts: a 2 px lift, a brighter edge, a gold glow; the focus ring of its link is
-// drawn around the whole card. With reduced motion the global rule makes the change instant.
+// drawn around the whole card, at once (the outline is left out of the transition). With reduced motion
+// the global rule makes the change instant.
 const interactive =
   'border-line-accent/50 transition hover:-translate-y-0.5 hover:border-line-accent hover:shadow-gold ' +
-  'has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus'
+  'has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus ' +
+  'has-[a:focus-visible]:[transition-property:color,background-color,border-color,box-shadow,opacity,transform,translate]'
 
 const preview = 'border-line-accent/25'
 
@@ -45,8 +47,9 @@ export function GameCard({
   const headingId = `${id}-heading`
   return (
     <section aria-labelledby={headingId} className={`${base} ${themes[theme]} ${to ? interactive : preview}`}>
-      <div className={`grid flex-1 place-items-center ${to ? '' : 'opacity-80'}`}>{art}</div>
-      <div className="space-y-2">
+      <div className={`grid flex-1 place-items-center ${to ? '' : 'opacity-85'}`}>{art}</div>
+      {/* The same height in every card, so names and statuses line up across a row. */}
+      <div className="flex min-h-24 flex-col items-center gap-2">
         <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
           {to ? (
             <Link to={to} className="outline-hidden after:absolute after:inset-0 after:rounded-card after:content-['']">

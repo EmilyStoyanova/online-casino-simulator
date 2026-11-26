@@ -4,9 +4,8 @@ import { AuthCard } from '../components/layout/AuthCard'
 import { LoginForm } from '../features/auth/LoginForm'
 import { registerPath, useReturnPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
+import { textLink as linkClasses } from '../components/linkStyles'
 import { useI18n } from '../i18n/useI18n'
-
-const linkClasses = 'font-semibold text-emerald-300 underline-offset-2 hover:underline'
 
 export function LoginPage() {
   const { state } = useAuth()
