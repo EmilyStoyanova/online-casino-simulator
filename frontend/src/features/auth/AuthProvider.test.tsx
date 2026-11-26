@@ -52,7 +52,7 @@ async function signIn() {
   await user.type(screen.getByLabelText('Email'), 'alice@example.com')
   await user.type(screen.getByLabelText('Password'), PASSWORD)
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
-  await within(await screen.findByRole('region', { name: 'Your account' })).findByText('alice@example.com')
+  await within(header()).findByText('Alice')
   return user
 }
 
@@ -70,8 +70,8 @@ describe('Session restoration on start-up', () => {
 
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText('alice@example.com')).toBeInTheDocument()
-    expect(within(header()).getByText('Alice')).toBeInTheDocument()
+    expect(await within(header()).findByText('Alice')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your account' })).not.toBeInTheDocument()
     expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     // One request, sent with the cookies; the identity comes from the session, nothing is sent with it.
     expect(api.requestsTo(CURRENT_USER)).toHaveLength(1)
@@ -132,7 +132,7 @@ describe('Session restoration on start-up', () => {
 
     await userEvent.setup().click(within(accountPanel()).getByRole('button', { name: 'Try again' }))
 
-    expect(await within(accountPanel()).findByText('alice@example.com')).toBeInTheDocument()
+    expect(await within(header()).findByText('Alice')).toBeInTheDocument()
     expect(api.requestsTo(CURRENT_USER)).toHaveLength(2)
   })
 
@@ -153,7 +153,7 @@ describe('Session restoration on start-up', () => {
 
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText('alice@example.com')).toBeInTheDocument()
+    expect(await within(header()).findByText('Alice')).toBeInTheDocument()
     expect(api.requestsTo(CURRENT_USER)).toHaveLength(2)
   })
 
@@ -166,14 +166,13 @@ describe('Session restoration on start-up', () => {
     await user.type(screen.getByLabelText('Email'), 'alice@example.com')
     await user.type(screen.getByLabelText('Password'), PASSWORD)
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    const account = await screen.findByRole('region', { name: 'Your account' })
-    expect(await within(account).findByText('alice@example.com')).toBeInTheDocument()
+    expect(await within(header()).findByText('Alice')).toBeInTheDocument()
 
     // The check was sent before the sign-in, with the old (missing) session.
     await check.respond(problemResponse(401, 'AUTHENTICATION_REQUIRED'))
 
-    expect(within(accountPanel()).getByText('alice@example.com')).toBeInTheDocument()
     expect(within(header()).getByText('Alice')).toBeInTheDocument()
+    expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
 
   it('keeps a sign-in when a slow start-up check reports the old session as ended', async () => {
@@ -185,13 +184,12 @@ describe('Session restoration on start-up', () => {
     await user.type(screen.getByLabelText('Email'), 'alice@example.com')
     await user.type(screen.getByLabelText('Password'), PASSWORD)
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await within(await screen.findByRole('region', { name: 'Your account' })).findByText('alice@example.com'))
-      .toBeInTheDocument()
+    expect(await within(header()).findByText('Alice')).toBeInTheDocument()
 
     // SESSION_EXPIRED concerns the cookie the check was sent with, not the new session.
     await check.respond(problemResponse(401, 'SESSION_EXPIRED'))
 
-    expect(within(accountPanel()).getByText('alice@example.com')).toBeInTheDocument()
+    expect(within(header()).getByText('Alice')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Your session has ended/)).not.toBeInTheDocument()
   })
@@ -215,8 +213,9 @@ describe('Authentication state', () => {
 
     await user.click(within(header()).getByRole('button', { name: 'Sign out' }))
 
-    expect(await within(accountPanel()).findByText(/You are signed out\./)).toBeInTheDocument()
-    expect(screen.queryByText('alice@example.com')).not.toBeInTheDocument()
+    // The visitor's account panel appears again on `/` (signed-in players have none since 2026-11-26).
+    expect(await within(await screen.findByRole('region', { name: 'Your account' })).findByText(/You are signed out\./)).toBeInTheDocument()
+    expect(within(header()).queryByText('Alice')).not.toBeInTheDocument()
     // Tokens: 1 for login, 2 after login, 3 after logout (each operation deletes the previous one).
     expect(api.requestsTo(LOGOUT)[0]?.headers['X-XSRF-TOKEN']).toBe('csrf-2')
     expect(api.requestsTo('GET /api/v1/auth/csrf')).toHaveLength(3)
@@ -227,10 +226,10 @@ describe('Authentication state', () => {
     renderApp('/')
     const user = await signIn()
 
-    await user.click(within(accountPanel()).getByRole('button', { name: 'Sign out' }))
+    await user.click(within(header()).getByRole('button', { name: 'Sign out' }))
 
-    expect(await within(accountPanel()).findByRole('alert')).toHaveTextContent('The server could not be reached.')
-    expect(within(accountPanel()).getByText('Alice')).toBeInTheDocument()
+    expect(await within(header()).findByRole('alert')).toHaveTextContent('The server could not be reached.')
+    expect(within(header()).getByText('Alice')).toBeInTheDocument()
   })
 
   it('goes to the login page with an explanation when the session ends while signed in', async () => {

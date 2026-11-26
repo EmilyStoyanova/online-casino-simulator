@@ -490,3 +490,33 @@ after Tab is gold (`rgb(229, 184, 92)`).
 | CSS | 51.99 kB (9.99 kB gzip) | 52.78 kB (10.20 kB gzip) | +0.21 kB gzip |
 | Main JavaScript | 426.62 kB (127.58 kB gzip) | 430.86 kB (128.44 kB gzip) | +0.86 kB gzip |
 | Phaser chunk, fonts | unchanged | unchanged | none |
+
+## 14. Lobby simplification (2026-11-26)
+
+The owner approved both amendments of §13:
+
+| Requirement | Amendment |
+|---|---|
+| **AC-W5-04.2** | The header badge shows the balance on every player page, the lobby included. The balance card is shown on the wallet and roulette pages, not in the lobby (week-05 revision 21) |
+| **AC-W5-04.5** | The balance card and its retry are checked on the wallet page (week-05 revision 21) |
+| **W2-16 scenarios 2 and 6** | Account information is checked in the header and in "Account details" on `/profile`; the lobby has no account panel for a signed-in player (week-02, W2-16 table) |
+
+**Implemented:**
+- the player lobby shows the games and the collapsed "Diagnostics" section only;
+- the balance card and the authenticated account panel are not rendered there;
+- visitors keep the signed-out account panel and the platform status;
+- an administrator keeps the welcome page with the account panel.
+
+**Tests adjusted:** the same assertions now run where the information lives.
+- the lobby card checks of `WalletProvider.test.tsx` and `LanguageSwitching.test.tsx` run on `/wallet`;
+- `HomePage.test.tsx` checks that the lobby has no balance card and no account panel;
+- `w2-16-acceptance.spec.ts` scenarios 2 and 6 check `/profile` and the header.
+- The W2-16 administrator check (`w2-16-admin-bootstrap.spec.ts`) checks a new player's role in "Account details" on `/profile`. The administrator's own checks stay on the welcome page's account panel.
+- The Week 2 unit tests that read a signed-in player from the lobby panel read the header instead (`AuthProvider`, `LoginForm`, `RequireAuth`, `ProfileForm`). `RegisterForm` checks the name, email, role and both dates in "Account details" on `/profile`. The visitor and "could not be checked" states still use the panel, which is still shown to them.
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **652 tests in 51 files**, green;
+- Playwright: **16/16** (5.9 min).
+  - The first run failed the administrator check: its player-role step still read the lobby panel.
+  - That step was moved to `/profile`, and the whole suite then passed.

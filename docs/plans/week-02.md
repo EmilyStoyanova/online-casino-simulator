@@ -1434,11 +1434,11 @@ New dependencies: `spring-boot-starter-security`, `spring-boot-starter-session-j
 | # | Scenario | Manual | Automated (real browser) |
 |---|---|---|---|
 | 1 | Anonymous `/profile` → login → back; foreign `returnTo` ignored | ✅ | ✅ |
-| 2 | Display name → details, header, account panel; after a reload | ✅ | ✅ |
+| 2 | Display name → details, header, account panel; after a reload. *Amended 2026-11-26:* details on `/profile` and the header; the lobby has no account panel any more | ✅ | ✅ |
 | 3 | Interests saved, still selected after a reload | ✅ | ✅ |
 | 4 | Two tabs: sequential saves send only their changes and the last write wins (4 × `200`); simultaneous saves → genuine `409` with the conflict message, edits kept, latest version loaded, then saved | — | ✅ |
 | 5 | Backend stopped: error "Saving failed on our side … still in the form", edits kept; backend restarted → "Try again" saves | — | ✅ |
-| 6 | 375 px without horizontal overflow (also signed in with a 63-character email); login and profile edit with Tab, Space and Enter only; every control labelled | — | ✅ |
+| 6 | 375 px without horizontal overflow (also signed in with a 63-character email); login and profile edit with Tab, Space and Enter only; every control labelled. *Amended 2026-11-26:* the signed-in email is checked in "Account details" on `/profile` | — | ✅ |
 | 7 | Real 1-minute idle timeout → save → login with "Your session has ended" → back on `/profile` | — | ✅ |
 | 8 | Register → logout → login → logout → login: correct UI each time, `GET /users/me` 401 after each logout, three different session ids | — | ✅ |
 | 9 | Display name of 2 characters and missing 18+ confirmation (checked in the browser, nothing sent, focus on display name); `Password1234` (server, focus on password); then registration succeeds | — | ✅ |

@@ -35,15 +35,17 @@ describe('Registration', () => {
     const user = await fillIn()
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    // Back on the home page, signed in with the profile from the response.
-    const account = await screen.findByRole('region', { name: 'Your account' })
+    // Back on the home page, signed in with the profile from the response: the header names the player,
+    // and the profile page shows the details (W2-16 as amended 2026-11-26: no account panel in the lobby).
+    const header = screen.getByRole('navigation', { name: 'Account' })
+    expect(await within(header).findByText('Alice')).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    await user.click(within(header).getByRole('link', { name: 'My profile' }))
+    const account = await screen.findByRole('region', { name: 'Account details' })
     expect(within(account).getByText('Alice')).toBeInTheDocument()
     expect(within(account).getByText('alice@example.com')).toBeInTheDocument()
     expect(within(account).getByText('Player')).toBeInTheDocument()
     expect(within(account).getAllByText('2 November 2026')).toHaveLength(2)
-    const header = screen.getByRole('navigation', { name: 'Account' })
-    expect(within(header).getByText('Alice')).toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
 
     expect(api.requestsTo(REGISTER)).toEqual([
       expect.objectContaining({

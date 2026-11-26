@@ -31,10 +31,10 @@ describe('Login', () => {
 
     await signIn()
 
-    const account = await screen.findByRole('region', { name: 'Your account' })
-    expect(within(account).getByText('Alice')).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Account' })).getByRole('button', { name: 'Sign out' }))
-      .toBeInTheDocument()
+    // The header shows the signed-in player (W2-16 as amended 2026-11-26: no account panel in the lobby).
+    const header = screen.getByRole('navigation', { name: 'Account' })
+    expect(await within(header).findByText('Alice')).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     expect(api.requestsTo(LOGIN)).toEqual([
       expect.objectContaining({
         headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'csrf-1' }),

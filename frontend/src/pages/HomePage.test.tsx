@@ -59,7 +59,10 @@ describe('Home page', () => {
     }
     expect(within(games).getAllByRole('link')).toHaveLength(1)
 
-    expect(within(screen.getByRole('region', { name: 'Your account' })).getByText('alice@example.com')).toBeInTheDocument()
+    // Account details live on the profile page (W2-16 as amended 2026-11-26): no account panel here; the
+    // header still names the player.
+    expect(screen.queryByRole('region', { name: 'Your account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Account' })).toHaveTextContent('Signed in as Alice')
     // The platform status stays on `/` (AC-W5-03.4), collapsed under "Diagnostics" for a player.
     const diagnostics = screen.getByRole('button', { name: 'Diagnostics' })
     expect(diagnostics).toHaveAttribute('aria-expanded', 'false')
@@ -67,10 +70,11 @@ describe('Home page', () => {
     await userEvent.setup().click(diagnostics)
     expect(diagnostics).toHaveAttribute('aria-expanded', 'true')
     expect(await within(screen.getByRole('region', { name: 'Platform status' })).findAllByText('UP')).not.toHaveLength(0)
-    // The balance is the server's, in the header (a link to the wallet) and the lobby card; no other amount.
+    // The balance is the server's, in the header (a link to the wallet; AC-W5-04.2 as amended 2026-11-26):
+    // no balance card in the lobby, and no other coin amount.
     expect(await screen.findByRole('link', { name: 'Balance 1,000 coins' })).toHaveAttribute('href', '/wallet')
-    expect(await within(screen.getByRole('region', { name: 'Your balance' })).findByText('1,000 coins')).toBeInTheDocument()
-    expect(screen.getAllByText(/\d[\d,]* coins/).map((element) => element.textContent)).toEqual(['1,000 coins', '1,000 coins'])
+    expect(screen.queryByRole('region', { name: 'Your balance' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/\d[\d,]* coins/).map((element) => element.textContent)).toEqual(['1,000 coins'])
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([
       'GET /api/v1/system/status',
       'GET /api/v1/users/me',

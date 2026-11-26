@@ -11,7 +11,6 @@ import { useAuth } from '../features/auth/useAuth'
 import { houseEdgePercent } from '../features/roulette/oddsRules'
 import { useRouletteAvailability } from '../features/roulette/rouletteAvailability'
 import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
-import { BalanceCard } from '../features/wallet/BalanceCard'
 import { useI18n } from '../i18n/useI18n'
 import type { UserProfile } from '../types/user'
 
@@ -45,16 +44,17 @@ function Diagnostics({ collapsible }: { collapsible: boolean }) {
 }
 
 /**
- * Below the games (players) or the introduction (visitors): the balance card (players, AC-W5-04.2), the
- * account panel and the platform status. The `null` slot keeps the panel and the status at the same place
- * in the tree in both versions.
+ * Below the introduction (visitors, administrators): the account panel and the platform status. In a
+ * player's lobby only the collapsed "Diagnostics" remain: the balance is in the header and the balance
+ * card on the wallet and roulette pages (AC-W5-04.2 as amended 2026-11-26); account details are on the
+ * profile page (W2-16 as amended). The status keeps its place in the tree in both versions, so it is
+ * neither remounted nor requested twice.
  */
 function AccountAndStatus({ player }: { player: boolean }) {
   return (
     // grid-cols-1 = minmax(0, 1fr): a long email wraps instead of widening the page.
     <div className="grid w-full grid-cols-1 items-start justify-items-center gap-6 md:grid-cols-2">
-      {player ? <BalanceCard /> : null}
-      <AccountPanel />
+      {player ? null : <AccountPanel />}
       <Diagnostics collapsible={player} />
     </div>
   )

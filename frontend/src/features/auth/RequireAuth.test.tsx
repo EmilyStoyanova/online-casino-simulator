@@ -155,7 +155,7 @@ describe('RequireAuth', () => {
 
     await signIn()
 
-    expect(await screen.findByRole('region', { name: 'Your account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice' })).toBeInTheDocument()
     expect(router.current()).toBe('/')
   })
 

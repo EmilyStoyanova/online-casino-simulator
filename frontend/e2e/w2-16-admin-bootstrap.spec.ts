@@ -111,8 +111,9 @@ test.describe('Administrator bootstrap', () => {
             role: 'ADMIN', roles: ['ADMIN'], authorities: ['ROLE_ADMIN'] },
         })
         expect(registered).toMatchObject({ status: 201, role: 'PLAYER' })
-        await player.goto('/')
-        await expect(roleIn(accountPanel(player))).toHaveText('Player')
+        // W2-16 as amended 2026-11-26: a player's account details are on /profile (no account panel in the lobby).
+        await player.goto('/profile')
+        await expect(roleIn(details(player))).toHaveText('Player')
 
         for (const path of ['/api/v1/admin', ADMIN_PATH, '/api/v1/admin/test/probe']) {
           expect(await browserRequest(player, path), path).toMatchObject({ status: 403, code: 'ACCESS_DENIED' })
