@@ -34,7 +34,7 @@ function stubReducedMotion(initial: boolean) {
 const canvasHost = () => screen.getByTestId('roulette-wheel-canvas')
 
 describe('RouletteWheel', () => {
-  it('creates one Phaser game inside its decorative canvas host and hides the loading note when drawn', async () => {
+  it('creates one wheel game inside its decorative canvas host and hides the loading note when drawn', async () => {
     render(<RouletteWheel />)
 
     expect(screen.getByText('Loading the wheel…')).toBeInTheDocument()
@@ -71,7 +71,7 @@ describe('RouletteWheel', () => {
     expect(fakeWheel.live()).toHaveLength(0)
   })
 
-  it('does not create a game when it unmounts before Phaser has loaded', async () => {
+  it('does not create a game when it unmounts before the renderer has loaded', async () => {
     const { unmount } = render(<RouletteWheel />)
 
     unmount()
@@ -126,7 +126,7 @@ describe('RouletteWheel', () => {
     expect(fakeWheel.live()).toHaveLength(0)
   })
 
-  it('without canvas support shows the notice before loading Phaser at all', async () => {
+  it('without canvas support shows the notice before loading a renderer at all', async () => {
     fakeWheel.canvasSupported = false
     render(<RouletteWheel />)
 

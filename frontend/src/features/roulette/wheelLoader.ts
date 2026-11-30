@@ -8,19 +8,17 @@ export interface WheelModule {
 }
 
 /**
- * The wheel renderer, chosen at build time (R6a prototype switch, ADR-0008): `VITE_WHEEL_RENDERER=three`
- * builds the Three.js wheel (with the SVG fallback when WebGL is missing); anything else keeps Phaser.
+ * The wheel renderer, chosen at build time (ADR-0008, R6c): the Three.js wheel (with the SVG fallback
+ * without WebGL); `VITE_WHEEL_RENDERER=phaser` builds the previous Phaser wheel, kept until R6d.
  * One build never requests both engines, so they are never loaded in the same session.
  */
-export const WHEEL_RENDERER: 'phaser' | 'three' = import.meta.env.VITE_WHEEL_RENDERER === 'three' ? 'three' : 'phaser'
+export const WHEEL_RENDERER: 'phaser' | 'three' = import.meta.env.VITE_WHEEL_RENDERER === 'phaser' ? 'phaser' : 'three'
 
 let wheelModule: Promise<WheelModule> | null = null
 
 function importRenderer(doc: Document): Promise<WheelModule> {
-  if (import.meta.env.VITE_WHEEL_RENDERER === 'three') {
-    return hasWebGL(doc) ? import('../../games/roulette3d/createWheel3D') : import('../../games/roulette3d/createWheelSvg')
-  }
-  return import('../../games/roulette/createWheelGame')
+  if (import.meta.env.VITE_WHEEL_RENDERER === 'phaser') return import('../../games/roulette/createWheelGame')
+  return hasWebGL(doc) ? import('../../games/roulette3d/createWheel3D') : import('../../games/roulette3d/createWheelSvg')
 }
 
 /**

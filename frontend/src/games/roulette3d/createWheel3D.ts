@@ -37,11 +37,12 @@ import tokensCss from '../../theme/tokens.css?raw'
 import type { RouletteNumberColor } from '../../types/roulette'
 import type { WheelGame } from '../roulette/createWheelGame'
 import { NEUTRAL_ROTATION, pocketIndex, POCKET_ANGLE } from '../roulette/wheelConfig'
+import { createWheelGame as createSvgWheel } from './createWheelSvg'
 import { BALL_RADII, planSpin, poseAt, restingPose, type SpinPlan, type WheelPose } from './wheel3dMotion'
 
 /**
- * The R6a prototype: a European single-zero wheel in real 3D with imperative Three.js (ADR-0008), behind
- * the same `WheelGame` interface as the Phaser wheel. Everything is procedural (no models, no image
+ * The roulette wheel: a European single-zero wheel in real 3D with imperative Three.js (ADR-0008), behind
+ * the same `WheelGame` interface as the Phaser wheel, with the SVG wheel as its fallback. Everything is procedural (no models, no image
  * files); the colours come from `tokens.css`, the reflections from a small panorama drawn in code.
  *
  * - It never decides an outcome: `spinTo` receives the server's number; the motion is `wheel3dMotion`.
@@ -415,15 +416,26 @@ const FONT = '"Manrope Variable", ui-sans-serif, system-ui, sans-serif'
 const FONT_WAIT_MS = 700
 
 /**
- * Creates the 3D wheel inside `parent` (the roulette page loads this module only in the R6a prototype
- * build, `VITE_WHEEL_RENDERER=three`, and only when WebGL exists). Throws when the renderer cannot start.
+ * The Three.js wheel inside `parent`. Throws when it cannot start (after releasing whatever it had
+ * created); calls `onContextLost` when the browser takes its WebGL context away.
  */
-export function createWheelGame(parent: HTMLElement, { reducedMotion }: { reducedMotion: boolean }): WheelGame {
-  const doc = parent.ownerDocument
-  const win = doc.defaultView ?? window
+function createThreeWheel(parent: HTMLElement, { reducedMotion }: { reducedMotion: boolean }, onContextLost: () => void): WheelGame {
   performance.mark('wheel3d:create')
 
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' })
+  try {
+    return startThreeWheel(parent, renderer, reducedMotion, onContextLost)
+  } catch (error) {
+    renderer.dispose()
+    renderer.forceContextLoss()
+    renderer.domElement.remove()
+    throw error
+  }
+}
+
+function startThreeWheel(parent: HTMLElement, renderer: WebGLRenderer, reducedMotion: boolean, onContextLost: () => void): WheelGame {
+  const doc = parent.ownerDocument
+  const win = doc.defaultView ?? window
   renderer.toneMapping = NeutralToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.outputColorSpace = SRGBColorSpace
@@ -512,6 +524,11 @@ export function createWheelGame(parent: HTMLElement, { reducedMotion }: { reduce
     }
   }
   doc.addEventListener('visibilitychange', onVisibility)
+  // Lost by the browser (GPU reset, too many contexts, …): the caller switches to the SVG wheel.
+  const onLost = () => {
+    if (!destroyed) queueMicrotask(onContextLost)
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
   const observer = new ResizeObserver(() => {
     resize()
     requestRender()
@@ -581,11 +598,78 @@ export function createWheelGame(parent: HTMLElement, { reducedMotion }: { reduce
       markGone()
       observer.disconnect()
       doc.removeEventListener('visibilitychange', onVisibility)
+      canvas.removeEventListener('webglcontextlost', onLost)
       disposeScene(scene)
       textures.forEach((texture) => texture.dispose())
       renderer.dispose()
       renderer.forceContextLoss()
       canvas.remove()
+    },
+  }
+}
+
+/**
+ * The roulette wheel (ADR-0008): the Three.js wheel, or the still SVG wheel when the 3D one cannot start
+ * or loses its WebGL context later. Only the picture changes: the wheel never sends a request, so a
+ * fallback can neither repeat a bet nor change a balance, and it always shows the server's number.
+ *
+ * - The renderer cannot start (no context, a failing shader, no 2D canvas for the numerals): the SVG
+ *   wheel at once.
+ * - The context is lost while the wheel waits: the SVG wheel in its neutral position.
+ * - The context is lost during a spin: the spin ends, and the SVG wheel shows the server's number with
+ *   the ball in its pocket before `spinTo` resolves.
+ */
+export function createWheelGame(parent: HTMLElement, options: { reducedMotion: boolean }): WheelGame {
+  let destroyed = false
+  let svg: WheelGame | null = null
+  let three: WheelGame | null = null
+  let markReady: () => void = () => undefined
+  const ready = new Promise<void>((resolve) => {
+    markReady = resolve
+  })
+  let markGone: () => void = () => undefined
+  const gone = new Promise<void>((resolve) => {
+    markGone = resolve
+  })
+
+  const toSvg = () => {
+    if (destroyed || svg) return
+    svg = createSvgWheel(parent)
+    markReady()
+    // Ends a running 3D spin (its promise resolves); `spinTo` below then shows the number on the SVG.
+    three?.destroy()
+  }
+
+  try {
+    three = createThreeWheel(parent, options, toSvg)
+    void three.ready.then(markReady)
+  } catch {
+    three = null
+    toSvg()
+  }
+
+  const notShown = () => new Error('The wheel is not shown.')
+  return {
+    ready,
+    spinTo: async (winningNumber) => {
+      pocketIndex(winningNumber) // RangeError for anything but 0–36
+      if (destroyed) throw notShown()
+      await Promise.race([ready, gone])
+      if (destroyed) throw notShown()
+      if (!svg && three) await three.spinTo(winningNumber).catch(() => undefined)
+      if (destroyed) throw notShown()
+      if (svg) await svg.spinTo(winningNumber)
+    },
+    setReducedMotion: (value) => {
+      if (destroyed) return
+      ;(svg ?? three)?.setReducedMotion(value)
+    },
+    destroy: () => {
+      if (destroyed) return
+      destroyed = true
+      markGone()
+      three?.destroy()
+      svg?.destroy()
     },
   }
 }

@@ -32,13 +32,14 @@ function pendingGame() {
 }
 
 /**
- * The European roulette wheel, drawn by Phaser (W5-P01). React owns the page, the data and the API
- * calls; Phaser only draws the wheel and, when asked through the ref, animates it to a number the
- * server returned. The canvas is decorative (`aria-hidden`); the caption (visually hidden) and the
- * pocket order describe it in HTML.
+ * The European roulette wheel, drawn by Three.js in 3D (ADR-0008, R6c; the SVG wheel without WebGL or
+ * after a lost context; Phaser in a `VITE_WHEEL_RENDERER=phaser` build until R6d). React owns the page,
+ * the data and the API calls; the renderer only draws the wheel and, when asked through the ref, turns
+ * it to a number the server returned. The canvas is decorative (`aria-hidden`); the caption (visually
+ * hidden) and the pocket order describe it in HTML.
  *
- * The roulette page mounts it only in the spin scene, after the bets were confirmed; the Phaser chunk is
- * loaded on demand (`wheelLoader`, preloaded on "Review bets"), so other pages never download it.
+ * The roulette page mounts it only in the spin scene, after the bets were confirmed; the renderer's chunk
+ * is loaded on demand (`wheelLoader`, preloaded on "Review bets"), so other pages never download it.
  * Exactly one game exists per mounted component, also under StrictMode's trial mount, and it is
  * destroyed (canvas removed) on unmount. Without canvas support, or if the chunk cannot be loaded, the
  * wheel is replaced by a short notice and the description stays.
@@ -66,7 +67,7 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
     const pending = pendingGame()
     waiting.current = pending
 
-    // Without canvas the Phaser chunk is not even downloaded (its feature detection would fail).
+    // Without canvas no renderer chunk is downloaded (Phaser's feature detection would even fail).
     const loaded = canRenderWheel(parent.ownerDocument)
       ? loadWheelModule()
       : Promise.reject(new Error('This browser cannot draw the roulette wheel.'))
@@ -108,7 +109,7 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
 
   return (
     <figure aria-labelledby={captionId} className="flex flex-col items-center gap-4">
-      {/* The 3D prototype (R6a) is seen at an angle from above, so its stage is wider than tall. */}
+      {/* The 3D wheel is seen at an angle from above, so its stage is wider than tall. */}
       <div
         className={
           WHEEL_RENDERER === 'three'

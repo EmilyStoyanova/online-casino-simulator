@@ -2,8 +2,9 @@ import { vi } from 'vitest'
 import type { WheelGame } from '../games/roulette/createWheelGame'
 
 /**
- * Test double of `games/roulette/createWheelGame` (installed for every test in `setup.ts`): jsdom has no
- * canvas or WebGL, so Phaser itself is never loaded in unit tests. It records every game the
+ * Test double of the wheel modules `games/roulette3d/createWheel3D` and `games/roulette/createWheelGame`
+ * (installed for every test in `setup.ts`): jsdom has no canvas or WebGL, so neither Three.js nor
+ * Phaser is loaded in unit tests. It records every game the
  * `RouletteWheel` component creates, so tests can check the lifecycle.
  */
 export interface FakeWheelGame extends WheelGame {
@@ -20,10 +21,13 @@ export const fakeWheel = {
   failWith: null as Error | null,
   /** What `canRenderWheel` answers (jsdom has no real canvas; installed in `setup.ts`). */
   canvasSupported: true,
+  /** What `hasWebGL` answers; without WebGL the page loads the real SVG wheel instead of this fake. */
+  webglSupported: true,
   reset(): void {
     this.instances = []
     this.failWith = null
     this.canvasSupported = true
+    this.webglSupported = true
   },
   /** The games that have not been destroyed. */
   live(): FakeWheelGame[] {

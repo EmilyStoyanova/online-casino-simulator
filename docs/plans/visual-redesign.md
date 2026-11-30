@@ -706,3 +706,56 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 - Vitest: **723 tests in 55 files**, green;
 - default and prototype builds: green;
 - Playwright `w5-roulette` and `bg-language`: 3/3 with Phaser and 3/3 with `VITE_WHEEL_RENDERER=three`.
+
+## 18. Implemented in R6c: Three.js as the default renderer (2026-11-30, awaiting visual approval)
+
+**Git:**
+- R6a committed on `prototype/r6a-threejs` (`3413a45`);
+- merged into `feature/visual-redesign` with a merge commit (`d5bb4d5`);
+- R6c is uncommitted on `feature/visual-redesign`.
+
+**Default renderer:**
+- **Default:** Three.js (`wheelLoader.ts`); `VITE_WHEEL_RENDERER=phaser` builds the Phaser wheel, kept until R6d.
+- **One engine per build** (checked in the build output):
+  - the default build has `createWheel3D` (140.72 kB gzip, with the SVG wheel in its own 0.96 kB chunk) and no Phaser;
+  - the Phaser build has only `createWheelGame` (358.89 kB).
+
+**SVG fallback** (`createWheel3D.ts`): the exported `createWheelGame` wraps the Three.js wheel.
+- **The renderer cannot start** (no context, a failing constructor, a failure while building the scene): the SVG wheel at once, and whatever the 3D wheel had created is released.
+- **`webglcontextlost` while waiting:** the SVG wheel in its neutral position.
+- **`webglcontextlost` during a spin:** the 3D spin ends and the SVG wheel shows the server's number before `spinTo` resolves.
+- **No requests:** the wheel never sends one, so a fallback cannot repeat a bet or touch the wallet.
+
+**Tests:**
+- `createWheel3D.fallback.test.ts` (real module, `WebGLRenderer` replaced): a failing constructor, and a renderer released after a failure while building the scene.
+- `wheelLoader.test.ts`: Three.js by default, SVG without WebGL, never Phaser.
+- **Test setup:** the fake wheel replaces `createWheel3D` (and still the Phaser module); `hasWebGL` is controlled by `fakeWheel.webglSupported`.
+
+**Real Chrome** (isolated stack, production build under the Vercel CSP unless noted):
+
+| Check | Result |
+|---|---|
+| Context lost while waiting (`WEBGL_lose_context`) | SVG wheel; 1 spin request; the SVG shows the server's number; header balance = "balance after this round"; 0 canvases and 0 live contexts afterwards; 0 CSP violations |
+| Context lost during a spin | Same: 1 request, the server's number on the SVG, balances consistent, nothing left behind |
+| Renderer initialisation failure (renderer's WebGL context refused) | SVG wheel; 1 request; the server's number; 0 canvases |
+| StrictMode (Vite development server, without the CSP, which blocks the dev server's inline preamble) | 3 rounds: one canvas and one live context during each spin, 0 of both after each round, no extra visibility listener; 3 requests with 3 distinct keys |
+| Resize, reduced motion, hidden document (simulated), 10 mount/unmount cycles, no WebGL | As in R6a (table below) |
+| All scenes, EN and BG, 1440 / 375 / 320 px | Betting, rules, confirmation, spin, result, unresolved and retry reached; no horizontal overflow |
+
+**Performance** (same machine and method as R6a):
+
+| | Three.js (default) | Phaser (`VITE_WHEEL_RENDERER=phaser`) |
+|---|---|---|
+| First frame, desktop / phone 4× CPU | 456 ms / 623 ms; longest task 144 / 154 ms | not instrumented |
+| rAF while idle (2 s), desktop / phone | **0 / 0** | 120 / 118 |
+| Spin, desktop | 59.9 fps, p95 17.1 ms, 0 frames > 50 ms | 59.9 fps, p95 16.8 ms, 0 |
+| Spin, phone 4× CPU | 59.3 fps, p95 16.8 ms, 0 | 56.7 fps, p95 33.2 ms, 0 |
+| After the cycles | 10 cycles: 0 canvases, 0 live contexts of 11, heap 14.4 MB | 3 cycles: 4 live contexts of 4, heap 22.7 MB |
+| Reduced motion | result 108 ms after the answer, 2 frames | — |
+| Hidden document (simulated) | 0 frames while hidden; the spin resumed (ended 2 s later) | — |
+| Without WebGL | SVG wheel; only its chunk requested; 0 CSP violations | — |
+
+**Pending:**
+- a physical phone test (not performed);
+- R6d (removing Phaser), after approval;
+- NVDA stays deferred.
