@@ -1,9 +1,9 @@
 # ADR-0008: Three.js roulette renderer with an SVG fallback (conditional)
 
-- **Status:** Proposed (2026-11-26). The direction was approved by the owner on 2026-11-26. Adoption is
-  **conditional**: Three.js replaces Phaser only after the R6a prototype meets the criteria below and
-  the integrated renderer (R6c) is implemented, tested and approved. Until then Phaser stays.
-- **Date:** 2026-11-26
+- **Status:** Accepted with conditions (2026-11-30).
+  - **History:** proposed and direction approved on 2026-11-26; on 2026-11-30 the owner approved the R6a prototype, a conditional "go", and the amendments below (Phong materials, procedural reflections, revised pixel ratio limit, on-demand rendering).
+  - **Phaser:** stays in the repository until R6d is approved.
+- **Date:** 2026-11-26; amended 2026-11-30 (R6a results)
 - **Amends:**
   - Week 5 decision Q13 (Phaser for the roulette wheel);
   - implementation plan v1.1 §2 ("Game visualisation: Phaser"), for roulette;
@@ -58,10 +58,19 @@ Options compared (plan §11):
 6. **Performance contract:**
    - a separate lazy chunk, prefetched on "Review bets";
    - rendering on demand only (0 animation frames while idle);
-   - device pixel ratio capped at 1.5 (1.25 on small screens);
+   - a device pixel ratio limited by the drawing buffer: at most 900 px wide and a ratio of 2 (amended
+     2026-11-30; see below);
    - no shadow maps;
    - a paused loop while the tab is hidden;
    - full disposal on leave: geometries, materials, textures, renderer and WebGL context.
+7. **Materials and reflections (amended 2026-11-30):** Phong materials (`MeshPhongMaterial`) for the
+   gold, the lacquer and the ball, with a procedural cube map (six 64 px canvases in the token colours)
+   as their reflection; `MeshStandardMaterial` without an environment for the pockets and the number
+   ring. **No PMREM** (`scene.environment`, `RoomEnvironment`, `fromEquirectangular`): its shaders
+   compile synchronously. Other shaders are compiled with `compileAsync` before the first frame.
+8. **Spin duration:** the same as the Phaser wheel's (`SPIN_DURATION_MS`, 4.5 s) for every outcome, so
+   the page's reveal limit (`REVEAL_LIMIT_MS` = duration + 3 s) still covers loading and the whole spin.
+9. **Renderer selection:** at build time (`VITE_WHEEL_RENDERER`); one engine chunk per build.
 
 ## Adoption criteria (R6a prototype, measured and recorded)
 
@@ -77,6 +86,36 @@ Options compared (plan §11):
 
 If a criterion is missed, Phaser stays (option A) and the scene redesign (R6b) is kept, because it does
 not depend on the renderer.
+
+## R6a results (2026-11-30)
+
+Measured in real Chrome on an Intel Iris Plus GPU (ANGLE, Direct3D 11), on an isolated stack, with
+production builds under the Vercel CSP. "Phone" means phone emulation (390 × 844, ratio 3) with 4× CPU
+throttling: Chrome throttles the CPU only, not the GPU.
+
+| Criterion | Result | Met |
+|---|---|---|
+| Correctness | Ball in the server's pocket for all 37 numbers from five start angles (unit test); launched only after the answer; same launch point and duration for every number | yes |
+| Chunk size | **140.44 kB gzip** against Phaser's 358.89 kB (−61 %) | yes |
+| Idle cost | **0** `requestAnimationFrame` calls per 2 s while idle (Phaser: 121 on desktop, 91 on the phone) | yes |
+| Spin frames | Desktop 59.9 fps, p95 16.8 ms. Phone 53.3 fps, p95 33.4 ms, 4 frames > 50 ms (Phaser: 47.2 fps, p95 49.9 ms, 7) | yes |
+| First frame | 336 ms desktop (cold browser), 972 ms phone; longest main-thread task 118 ms and 256 ms | yes |
+| Lifecycle | Resize; hidden document (simulated: 0 frames while hidden, the spin resumes where it stopped); 10 mount/unmount cycles: 0 canvases, **0 live WebGL contexts** of 11, no extra visibility listener, heap 15.9 MB (Phaser after 3 cycles: 4 live contexts of 4, 22.7 MB) | yes; StrictMode in a real browser is checked in R6c |
+| CSP | 0 violations (3D, SVG fallback and Phaser) | yes |
+| Fallback | `--disable-webgl`: the SVG wheel; only its 0.97 kB chunk is requested | yes |
+
+**Deviations from the decision as first written:**
+- **No PMREM:** the first prototype used `RoomEnvironment` through PMREM and blocked the page for 1.6–1.9 s on a cold start; a PMREM panorama still took 1.4 s. Its shaders compile synchronously. Hence Phong materials with a procedural cube map (decision 7).
+- **Pixel ratio:** ADR's cap of 1.25 on small screens blurred the numerals on a 390 px phone with a ratio of 3. The drawing-buffer limit (900 px, ratio ≤ 2) keeps the phone's cost near the desktop's.
+- **Spin duration:** 4.5 s, as with Phaser, instead of the prototype's first 5.2 s, which together with loading could exceed the reveal limit.
+- **While the request is pending,** the wheel stands still (allowed but not required by decision 3), so nothing animates continuously.
+
+**Known limitations:**
+- Phong is not physically based: the gold is convincing but simpler than a PBR metal.
+- The numerals on the far side of the wheel are upside down and small, as on a real wheel.
+- `@types/three` (development only) brings type-only packages, among them `@dimforge/rapier3d-compat`; none is imported or bundled.
+- **Not measured:** physical phones (pending) and GPU throttling.
+- **Context loss and initialisation failures:** a lost WebGL context and a failure to initialise the renderer fall back to the SVG wheel; implemented and checked in R6c.
 
 ## Consequences
 

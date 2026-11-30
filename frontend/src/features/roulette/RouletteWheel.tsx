@@ -4,7 +4,7 @@ import type { WheelGame } from '../../games/roulette/createWheelGame'
 import { useI18n } from '../../i18n/useI18n'
 import { PocketList } from './PocketList'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
-import { loadWheelModule } from './wheelLoader'
+import { loadWheelModule, WHEEL_RENDERER } from './wheelLoader'
 
 /** What the spin flow may do with the wheel: show the number the server returned. */
 export interface RouletteWheelHandle {
@@ -108,8 +108,15 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
 
   return (
     <figure aria-labelledby={captionId} className="flex flex-col items-center gap-4">
-      <div className="relative aspect-square w-full max-w-md">
-        {/* Phaser owns this element's children (its canvas); React renders nothing inside it. */}
+      {/* The 3D prototype (R6a) is seen at an angle from above, so its stage is wider than tall. */}
+      <div
+        className={
+          WHEEL_RENDERER === 'three'
+            ? 'relative aspect-[5/4] w-full max-w-xl bg-radial from-glow/80 via-glow/25 to-transparent to-70%'
+            : 'relative aspect-square w-full max-w-md'
+        }
+      >
+        {/* The renderer owns this element's children (its canvas or SVG); React renders nothing inside it. */}
         <div ref={container} aria-hidden="true" data-testid="roulette-wheel-canvas" className="absolute inset-0" />
         <div aria-live="polite" className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
           {status === 'loading' && <p className="text-sm text-ink-muted">{t('wheel.loading')}</p>}
