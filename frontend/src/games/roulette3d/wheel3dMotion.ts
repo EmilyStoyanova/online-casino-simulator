@@ -6,7 +6,7 @@ import { POCKET_ANGLE, pocketIndex, restingRotation, SPIN_DURATION_MS, spinTarge
  *
  * Angles are clockwise seen from above, measured from the front of the wheel (the side nearest the
  * camera). The rotor's rotation `R` moves a pocket at local angle `α` to the world angle `α + R`, as in
- * the 2D wheel (`wheelConfig`), so `restingRotation` and `spinTargetRotation` are reused unchanged.
+ * the shared wheel geometry (`wheelConfig`), so `restingRotation` and `spinTargetRotation` are reused.
  *
  * Nothing here chooses a number: a spin is always planned for the server's `winningNumber`, every
  * outcome takes the same time, and the ball is launched from the same world angle whatever the number.
@@ -14,7 +14,7 @@ import { POCKET_ANGLE, pocketIndex, restingRotation, SPIN_DURATION_MS, spinTarge
  */
 
 /**
- * One duration for every outcome, the same as the Phaser wheel's, so the page's reveal limit
+ * One duration for every outcome (`SPIN_DURATION_MS`), so the page's reveal limit
  * (`REVEAL_LIMIT_MS` = this + 3 s for loading) still covers the whole spin.
  */
 export const SPIN3D_DURATION_MS = SPIN_DURATION_MS

@@ -1,10 +1,10 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { canRenderWheel } from '../../games/roulette/canvasSupport'
-import type { WheelGame } from '../../games/roulette/createWheelGame'
+import type { WheelGame } from '../../games/roulette/wheelGame'
 import { useI18n } from '../../i18n/useI18n'
 import { PocketList } from './PocketList'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
-import { loadWheelModule, WHEEL_RENDERER } from './wheelLoader'
+import { loadWheelModule } from './wheelLoader'
 
 /** What the spin flow may do with the wheel: show the number the server returned. */
 export interface RouletteWheelHandle {
@@ -32,8 +32,8 @@ function pendingGame() {
 }
 
 /**
- * The European roulette wheel, drawn by Three.js in 3D (ADR-0008, R6c; the SVG wheel without WebGL or
- * after a lost context; Phaser in a `VITE_WHEEL_RENDERER=phaser` build until R6d). React owns the page,
+ * The European roulette wheel, drawn by Three.js in 3D (ADR-0008; the SVG wheel without WebGL or after
+ * a lost context). React owns the page,
  * the data and the API calls; the renderer only draws the wheel and, when asked through the ref, turns
  * it to a number the server returned. The canvas is decorative (`aria-hidden`); the caption (visually
  * hidden) and the pocket order describe it in HTML.
@@ -67,7 +67,7 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
     const pending = pendingGame()
     waiting.current = pending
 
-    // Without canvas no renderer chunk is downloaded (Phaser's feature detection would even fail).
+    // Without canvas no wheel chunk is downloaded (the numerals of the 3D wheel need a 2D canvas).
     const loaded = canRenderWheel(parent.ownerDocument)
       ? loadWheelModule()
       : Promise.reject(new Error('This browser cannot draw the roulette wheel.'))
@@ -110,13 +110,7 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
   return (
     <figure aria-labelledby={captionId} className="flex flex-col items-center gap-4">
       {/* The 3D wheel is seen at an angle from above, so its stage is wider than tall. */}
-      <div
-        className={
-          WHEEL_RENDERER === 'three'
-            ? 'relative aspect-[5/4] w-full max-w-xl bg-radial from-glow/80 via-glow/25 to-transparent to-70%'
-            : 'relative aspect-square w-full max-w-md'
-        }
-      >
+      <div className="relative aspect-[5/4] w-full max-w-xl bg-radial from-glow/80 via-glow/25 to-transparent to-70%">
         {/* The renderer owns this element's children (its canvas or SVG); React renders nothing inside it. */}
         <div ref={container} aria-hidden="true" data-testid="roulette-wheel-canvas" className="absolute inset-0" />
         <div aria-live="polite" className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">

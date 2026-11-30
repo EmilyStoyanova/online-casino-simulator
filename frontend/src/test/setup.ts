@@ -6,11 +6,9 @@ import { resetSpinFlights } from '../features/roulette/useSpin'
 import { fakeWheel } from './fakeWheelGame'
 import { clearCookies } from './http'
 
-// jsdom has no canvas/WebGL: every test gets the recording fake instead of the wheel (the Three.js wheel
-// by default, and the Phaser one if a test builds with it), and canvas and WebGL checks the test controls
-// (`fakeWheel.canvasSupported`, `fakeWheel.webglSupported`).
+// jsdom has no canvas/WebGL: every test gets the recording fake instead of the Three.js wheel, and canvas
+// and WebGL checks the test controls (`fakeWheel.canvasSupported`, `fakeWheel.webglSupported`).
 vi.mock('../games/roulette3d/createWheel3D', () => import('./fakeWheelGame'))
-vi.mock('../games/roulette/createWheelGame', () => import('./fakeWheelGame'))
 vi.mock('../games/roulette/canvasSupport', () => ({ canRenderWheel: () => fakeWheel.canvasSupported }))
 vi.mock('../games/roulette3d/webglSupport', () => ({ hasWebGL: () => fakeWheel.webglSupported }))
 

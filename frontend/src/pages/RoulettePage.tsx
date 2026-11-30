@@ -68,7 +68,7 @@ function Unavailable() {
  *
  * A spin needs "Review bets" and then "Confirm and spin" in the dialog. Only then does the wheel appear:
  * the server draws the number, computes every payout and the balance; the page shows its result after
- * the wheel turned to the server's number. React owns all state and the request; Phaser only draws the
+ * the wheel turned to the server's number. React owns all state and the request; Three.js only draws the
  * wheel and is told the server's number.
  */
 function RouletteTable({ userId }: { userId: string }) {

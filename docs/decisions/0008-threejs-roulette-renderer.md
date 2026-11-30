@@ -1,8 +1,9 @@
 # ADR-0008: Three.js roulette renderer with an SVG fallback (conditional)
 
-- **Status:** Accepted with conditions (2026-11-30).
+- **Status:** Accepted (2026-11-30). Three.js is the only roulette renderer; Phaser was removed in R6d.
   - **History:** proposed and direction approved on 2026-11-26; on 2026-11-30 the owner approved the R6a prototype, a conditional "go", and the amendments below (Phong materials, procedural reflections, revised pixel ratio limit, on-demand rendering).
-  - **Phaser:** stays in the repository until R6d is approved.
+  - **R6c** (Three.js by default, SVG fallback on initialisation failure and context loss) was approved on 2026-11-30.
+  - **R6d** removed Phaser: the dependency (and `eventemitter3`), `RouletteScene`, `createWheelGame`, their tests and the `VITE_WHEEL_RENDERER` switch.
 - **Date:** 2026-11-26; amended 2026-11-30 (R6a results)
 - **Amends:**
   - Week 5 decision Q13 (Phaser for the roulette wheel);
@@ -70,7 +71,11 @@ Options compared (plan §11):
    compile synchronously. Other shaders are compiled with `compileAsync` before the first frame.
 8. **Spin duration:** the same as the Phaser wheel's (`SPIN_DURATION_MS`, 4.5 s) for every outcome, so
    the page's reveal limit (`REVEAL_LIMIT_MS` = duration + 3 s) still covers loading and the whole spin.
-9. **Renderer selection:** at build time (`VITE_WHEEL_RENDERER`); one engine chunk per build.
+9. **Renderer selection:** Three.js only (R6d removed the build-time switch used during the migration);
+   the loader requests the Three.js chunk with WebGL and only the SVG chunk without it.
+10. **Fallback after the start (R6c):** a renderer that cannot start, or a lost WebGL context, falls back
+   to the SVG wheel; a spin in progress ends on it with the server's number. The wheel never sends a
+   request, so a fallback cannot repeat a bet or change the wallet.
 
 ## Adoption criteria (R6a prototype, measured and recorded)
 
@@ -114,14 +119,15 @@ throttling: Chrome throttles the CPU only, not the GPU.
 - Phong is not physically based: the gold is convincing but simpler than a PBR metal.
 - The numerals on the far side of the wheel are upside down and small, as on a real wheel.
 - `@types/three` (development only) brings type-only packages, among them `@dimforge/rapier3d-compat`; none is imported or bundled.
-- **Not measured:** physical phones (pending) and GPU throttling.
+- **Not measured:** physical phones (deferred by the owner; pending) and GPU throttling.
 - **Context loss and initialisation failures:** a lost WebGL context and a failure to initialise the renderer fall back to the SVG wheel; implemented and checked in R6c.
+- **Bundle:** the Three.js chunk (558.66 kB raw) is above Vite's 500 kB warning limit; it is lazy and only loaded on the roulette page. The chunk budget belongs to R7.
 
 ## Consequences
 
 - ✅ A genuine 3D wheel with a smaller, idle-free renderer, if the prototype confirms the estimates.
 - ✅ The scene redesign is independent of the renderer and is delivered first (R6b).
-- ⚠️ A dependency swap (`phaser` → `three`) and the rewrite of the renderer and its tests. The
-  Phaser lifecycle fixes (`WheelPhaserGame`) are no longer needed afterwards.
-- ⚠️ The architecture documentation (`architecture.md` §4.6, README) changes only when Three.js is
-  adopted.
+- ✅ Done in R6d: the dependency swap (`phaser` → `three`); the Phaser lifecycle fixes
+  (`WheelPhaserGame`) and their tests were removed with it, and the behaviour they covered (validation,
+  destroy, reduced motion, cleanup) is tested on the Three.js wheel (`createWheel3D.lifecycle.test.ts`).
+- ✅ `architecture.md` §4.6 and the README describe the Three.js wheel.

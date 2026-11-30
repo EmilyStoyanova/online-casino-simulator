@@ -1,35 +1,26 @@
 import { canRenderWheel } from '../../games/roulette/canvasSupport'
-import type { WheelGame } from '../../games/roulette/createWheelGame'
+import type { WheelGame } from '../../games/roulette/wheelGame'
 import { hasWebGL } from '../../games/roulette3d/webglSupport'
 
-/** What every wheel renderer module exports (Phaser, the R6a Three.js prototype, its SVG fallback). */
+/** What both wheel modules export: the Three.js wheel and its SVG fallback (ADR-0008). */
 export interface WheelModule {
   createWheelGame: (parent: HTMLElement, options: { reducedMotion: boolean }) => WheelGame
 }
 
-/**
- * The wheel renderer, chosen at build time (ADR-0008, R6c): the Three.js wheel (with the SVG fallback
- * without WebGL); `VITE_WHEEL_RENDERER=phaser` builds the previous Phaser wheel, kept until R6d.
- * One build never requests both engines, so they are never loaded in the same session.
- */
-export const WHEEL_RENDERER: 'phaser' | 'three' = import.meta.env.VITE_WHEEL_RENDERER === 'phaser' ? 'phaser' : 'three'
-
 let wheelModule: Promise<WheelModule> | null = null
 
-function importRenderer(doc: Document): Promise<WheelModule> {
-  if (import.meta.env.VITE_WHEEL_RENDERER === 'phaser') return import('../../games/roulette/createWheelGame')
-  return hasWebGL(doc) ? import('../../games/roulette3d/createWheel3D') : import('../../games/roulette3d/createWheelSvg')
-}
-
 /**
- * Loads the renderer's chunk once for the whole page (StrictMode's trial mount, the real mount and an
- * early preload share one request). A failed load is forgotten, so a later mount can try again.
+ * Loads the wheel's chunk once for the whole page (StrictMode's trial mount, the real mount and an early
+ * preload share one request): the Three.js wheel, or only the small SVG wheel when the browser has no
+ * WebGL. A failed load is forgotten, so a later mount can try again.
  */
 export function loadWheelModule(doc: Document = document): Promise<WheelModule> {
-  wheelModule ??= importRenderer(doc).catch((error: unknown) => {
-    wheelModule = null
-    throw error
-  })
+  wheelModule ??= (hasWebGL(doc) ? import('../../games/roulette3d/createWheel3D') : import('../../games/roulette3d/createWheelSvg')).catch(
+    (error: unknown) => {
+      wheelModule = null
+      throw error
+    },
+  )
   return wheelModule
 }
 

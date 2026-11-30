@@ -327,7 +327,7 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
   })
 })
 
-describe('Phaser: the wheel only shows the server’s number', () => {
+describe('The wheel only shows the server’s number', () => {
   it('a failed animation does not hide the result and sends nothing again', async () => {
     const spin = controlled()
     const api = backend({ spin: spin.handler })

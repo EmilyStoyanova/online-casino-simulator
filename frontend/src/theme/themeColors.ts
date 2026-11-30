@@ -1,6 +1,6 @@
 /**
  * The colour tokens of `tokens.css`, read from the file itself (ADR-0007): the CSS is the only place
- * where a value is written. Used by the contrast tests and, from R6, by Phaser, which cannot read CSS
+ * where a value is written. Used by the contrast tests and by the Three.js wheel, which cannot read CSS
  * variables. Importing this module adds the raw text of `tokens.css` (< 3 KB) to the chunk that
  * imports it.
  */
@@ -89,9 +89,4 @@ export function parseThemeColors(css: string): Record<ThemeColorName, HexColor> 
     ThemeColorName,
     HexColor
   >
-}
-
-/** `#rrggbb` as the number Phaser expects (`0xrrggbb`). */
-export function hexToNumber(hex: HexColor): number {
-  return Number.parseInt(hex.slice(1), 16)
 }

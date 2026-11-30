@@ -35,14 +35,14 @@ import { EUROPEAN_WHEEL_ORDER, numberColor } from '../../features/roulette/roule
 import { parseThemeColors } from '../../theme/themeColors'
 import tokensCss from '../../theme/tokens.css?raw'
 import type { RouletteNumberColor } from '../../types/roulette'
-import type { WheelGame } from '../roulette/createWheelGame'
+import type { WheelGame } from '../roulette/wheelGame'
 import { NEUTRAL_ROTATION, pocketIndex, POCKET_ANGLE } from '../roulette/wheelConfig'
 import { createWheelGame as createSvgWheel } from './createWheelSvg'
 import { BALL_RADII, planSpin, poseAt, restingPose, type SpinPlan, type WheelPose } from './wheel3dMotion'
 
 /**
  * The roulette wheel: a European single-zero wheel in real 3D with imperative Three.js (ADR-0008), behind
- * the same `WheelGame` interface as the Phaser wheel, with the SVG wheel as its fallback. Everything is procedural (no models, no image
+ * the `WheelGame` interface, with the SVG wheel as its fallback. Everything is procedural (no models, no image
  * files); the colours come from `tokens.css`, the reflections from a small panorama drawn in code.
  *
  * - It never decides an outcome: `spinTo` receives the server's number; the motion is `wheel3dMotion`.

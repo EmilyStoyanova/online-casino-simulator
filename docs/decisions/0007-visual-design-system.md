@@ -74,6 +74,7 @@ Constraints that stay in force:
    - The reduced-motion rule and `usePrefersReducedMotion` stay.
    - Phaser remains the only animation engine, for game visuals only. *Amended 2026-11-26:* ADR-0008
      proposes replacing it with imperative Three.js, conditional on a prototype; one engine at a time.
+     *Amended 2026-11-30:* Three.js is the only graphics engine; Phaser was removed (ADR-0008, R6d).
    - Motion and Rive are not used.
 6. **Illustrations:**
    - Original SVGs as small React components.

@@ -9,7 +9,7 @@ import { cellFor, cellText } from './rouletteTable'
 
 const COLOR_NAME: Record<RouletteNumberColor, MessageKey> = { RED: 'color.RED', BLACK: 'color.BLACK', GREEN: 'color.GREEN' }
 
-/** The wheel's pocket colours (design tokens, identical to the Phaser wheel). */
+/** The wheel's pocket colours (design tokens, the same as on the 3D wheel). */
 const badgeColor: Record<RouletteNumberColor, string> = {
   RED: 'bg-pocket-red',
   BLACK: 'bg-pocket-black ring-1 ring-line-strong',

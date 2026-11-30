@@ -24,7 +24,7 @@ const cellBase =
   'aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
 
 /**
- * The wheel's pocket colours (design tokens, identical to the Phaser wheel) with white numerals, and the
+ * The wheel's pocket colours (design tokens, the same as on the 3D wheel) with white numerals, and the
  * printed felt boxes of the dozens and outside bets with cream text; every pair is at least 4.5:1.
  */
 const cellColor = {

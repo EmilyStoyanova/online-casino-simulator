@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { WHEEL_COLORS } from '../games/roulette/wheelConfig'
 import tokensCss from './tokens.css?raw'
-import { colorDeclarations, hexToNumber, parseThemeColors, THEME_COLOR_NAMES } from './themeColors'
+import { colorDeclarations, parseThemeColors, THEME_COLOR_NAMES } from './themeColors'
 
 /** A complete token file in which every colour is black, except the overrides. */
 function tokenFile(overrides: Record<string, string> = {}, omit: readonly string[] = []): string {
@@ -43,10 +42,6 @@ describe('parseThemeColors', () => {
   it('rejects a token declared twice', () => {
     expect(() => parseThemeColors(`${tokenFile()}\n--color-gold: #ffffff;`)).toThrow('declared twice')
   })
-
-  it('converts hex to the number Phaser expects', () => {
-    expect(hexToNumber('#be123c')).toBe(0xbe123c)
-  })
 })
 
 describe('tokens.css', () => {
@@ -67,10 +62,10 @@ describe('tokens.css', () => {
     ])
   })
 
-  it('keeps the roulette colours of the wheel unchanged', () => {
-    expect(hexToNumber(colors['pocket-red'])).toBe(WHEEL_COLORS.pocket.RED)
-    expect(hexToNumber(colors['pocket-black'])).toBe(WHEEL_COLORS.pocket.BLACK)
-    expect(hexToNumber(colors['pocket-green'])).toBe(WHEEL_COLORS.pocket.GREEN)
-    expect(colors['pocket-numeral']).toBe(WHEEL_COLORS.numeral)
+  it('keeps the roulette colours of the wheel unchanged (the values of the original Week 5 wheel)', () => {
+    expect(colors['pocket-red']).toBe('#be123c')
+    expect(colors['pocket-black']).toBe('#18181b')
+    expect(colors['pocket-green']).toBe('#047857')
+    expect(colors['pocket-numeral']).toBe('#ffffff')
   })
 })

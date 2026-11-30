@@ -1,11 +1,7 @@
 /**
- * Whether this browser can draw the wheel at all. Phaser's `AUTO` renderer uses WebGL when it can and
- * falls back to the Canvas renderer otherwise, so a 2D canvas context is the minimum. Checking WebGL
- * here as well would create (and waste) a GPU context just for the test.
- *
- * This module does not import Phaser: `RouletteWheel` calls it before loading the Phaser chunk,
- * because Phaser's own feature detection fails with an uncaught error while the module loads in a
- * browser without canvas (seen in Chrome during the W5-P01 review).
+ * Whether this browser can draw the wheel at all: the 3D wheel draws its numerals on a 2D canvas, so a
+ * 2D context is the minimum (WebGL is checked separately, `roulette3d/webglSupport`; without it the
+ * SVG wheel is used). `RouletteWheel` calls it before loading any wheel chunk.
  */
 export function canRenderWheel(doc: Document = document): boolean {
   try {

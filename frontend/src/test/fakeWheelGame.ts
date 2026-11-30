@@ -1,10 +1,9 @@
 import { vi } from 'vitest'
-import type { WheelGame } from '../games/roulette/createWheelGame'
+import type { WheelGame } from '../games/roulette/wheelGame'
 
 /**
- * Test double of the wheel modules `games/roulette3d/createWheel3D` and `games/roulette/createWheelGame`
- * (installed for every test in `setup.ts`): jsdom has no canvas or WebGL, so neither Three.js nor
- * Phaser is loaded in unit tests. It records every game the
+ * Test double of `games/roulette3d/createWheel3D` (installed for every test in `setup.ts`): jsdom has no
+ * canvas or WebGL, so Three.js is not loaded in unit tests. It records every game the
  * `RouletteWheel` component creates, so tests can check the lifecycle.
  */
 export interface FakeWheelGame extends WheelGame {
@@ -34,8 +33,6 @@ export const fakeWheel = {
     return this.instances.filter((instance) => instance.destroy.mock.calls.length === 0)
   },
 }
-
-export class WheelUnavailableError extends Error {}
 
 export function createWheelGame(parent: HTMLElement, options: { reducedMotion: boolean }): WheelGame {
   if (fakeWheel.failWith) throw fakeWheel.failWith

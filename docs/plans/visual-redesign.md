@@ -707,7 +707,7 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 - default and prototype builds: green;
 - Playwright `w5-roulette` and `bg-language`: 3/3 with Phaser and 3/3 with `VITE_WHEEL_RENDERER=three`.
 
-## 18. Implemented in R6c: Three.js as the default renderer (2026-11-30, awaiting visual approval)
+## 18. Implemented in R6c: Three.js as the default renderer (2026-11-30, approved, commit `ca931f3`)
 
 **Git:**
 - R6a committed on `prototype/r6a-threejs` (`3413a45`);
@@ -759,3 +759,70 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 - a physical phone test (not performed);
 - R6d (removing Phaser), after approval;
 - NVDA stays deferred.
+
+## 19. Implemented in R6d and R6f: Phaser removed, final roulette verification (2026-11-30, awaiting approval)
+
+### R6d: Phaser removed
+
+- **Dependencies:** `npm uninstall phaser` removed `phaser` 4.2.1 and `eventemitter3` 5.0.4 from the lockfile.
+  - Runtime dependencies are now `react`, `react-dom`, `react-router` and `three`.
+  - `npm audit --omit=dev`: 0 vulnerabilities.
+- **Removed:**
+  - `games/roulette/RouletteScene.ts`, `createWheelGame.ts` and `createWheelGame.test.ts` (13 Phaser-specific tests: game configuration and the handlers Phaser left on `document` and `window`);
+  - `WHEEL_COLORS` and `WHEEL_RADII` (`wheelConfig.ts`);
+  - `hexToNumber` and its test (`themeColors.ts`);
+  - the `VITE_WHEEL_RENDERER` switch (`wheelLoader.ts`, `vite-env.d.ts`);
+  - the Phaser mock in the test setup.
+- **Kept:**
+  - the shared geometry (`wheelConfig.ts`: pocket order, angles, `restingRotation`, `spinTargetRotation`, `SPIN_DURATION_MS`);
+  - `canvasSupport.ts`;
+  - the `WheelGame` interface, moved to `games/roulette/wheelGame.ts`.
+- **Loader:** the Three.js chunk with WebGL, only the SVG chunk without it.
+- **Coverage kept:**
+  - The pocket colours are now asserted against their original values.
+  - The behaviour the Phaser tests covered for the wheel is tested on the real Three.js wheel in `createWheel3D.lifecycle.test.ts` (8 tests; only the WebGL renderer, the 2D context and `ResizeObserver` are replaced): one frame when drawn and none while idle; validation before drawing; a spin waiting for a destroyed wheel; a single, complete release; frames only during a spin; reduced motion at once and during a spin; context loss while waiting and during a spin.
+- **No Phaser left:**
+  - no import, configuration or dependency in the frontend;
+  - the production build contains no "phaser" string;
+  - Vitest 713 tests (727 − 13 Phaser tests − 1 `hexToNumber` test) plus the 8 lifecycle tests = **721**.
+- **Documentation:**
+  - ADR-0008 accepted (final);
+  - ADR-0007 decision 5 amended;
+  - `architecture.md` (diagram, source tree, §4.6 rewritten for the Three.js wheel);
+  - README (feature list, technology table, manual check);
+  - `user-scenarios.md`.
+  - Historical records (week plans, progress notes) are unchanged.
+
+### R6f: final roulette verification
+
+| Area | How | Result |
+|---|---|---|
+| Lint, typecheck, production build | npm scripts | green |
+| Unit and component tests | Vitest | **721 tests in 56 files**, green |
+| Acceptance | Playwright, whole suite | **16/16** (W2-16, admin bootstrap, W5 roulette, Bulgarian) |
+| Betting, confirmation dialog, spin, result, unresolved and retry | Playwright W5 + Bulgarian; real Chrome scene check EN/BG at 1440, 375 and 320 px | all reached; one request per round; the same key and body on "Retry spin"; no horizontal overflow; no slip in the result, no summary bar in the spin scene |
+| All 37 numbers | `wheel3dMotion.test.ts` (five start angles each) | the ball rests in the server's pocket for every number |
+| SVG fallback, context loss | real Chrome (production build, CSP) | while waiting and during a spin, and on a renderer that cannot start: the SVG wheel shows the server's number; 1 request each; header balance = balance after the round; 0 canvases and 0 live contexts afterwards |
+| StrictMode | Vite development server | 3 rounds: one canvas and one live context during each spin, none after; 3 requests with 3 distinct keys |
+| Reduced motion | real Chrome | result 113 ms after the answer, 2 frames |
+| Resource disposal | real Chrome, 10 mount/unmount cycles | 0 canvases, 0 live WebGL contexts of 11, no extra visibility listener, heap 14.6 MB (desktop) / 19.7 MB (phone emulation) |
+| Idle rendering | real Chrome | 0 `requestAnimationFrame` calls per 2 s while the wheel stands still, also after the result |
+| Spin smoothness | real Chrome | desktop 59.9 fps, p95 16.9 ms; phone emulation (4× CPU) 57.0 fps, p95 17.0 ms, 2 frames > 50 ms |
+| First frame | real Chrome | 290 ms desktop, 855 ms phone emulation; longest task 94 / 287 ms |
+| Not loaded elsewhere | network log | no wheel chunk on the lobby, wallet, profile or on opening the roulette page; requested on "Review bets" |
+| Keyboard, visible focus | scene check, W2-16 scenario 6 | dialogs open at their title, Escape returns the focus; focus on the table is `:focus-visible` with the gold outline |
+| CSP | Vercel CSP injected on production builds | 0 violations (3D, SVG fallback, context loss) |
+
+**Bundle** (Vite gzip figures):
+
+| Asset | Phaser baseline (R6e, `0c23360`) | R6c (`ca931f3`) | R6d |
+|---|---|---|---|
+| Main JavaScript | 129.61 kB | 129.66 kB | 129.66 kB (434.93 kB raw) |
+| CSS | 10.09 kB | 10.31 kB | 10.29 kB |
+| Wheel | Phaser 358.89 kB | Three.js 140.72 kB + SVG 0.96 kB | Three.js 140.72 kB (558.66 kB raw) + SVG 0.96 kB |
+| Wheel download on the roulette page | 358.89 kB | 141.68 kB | **141.68 kB (−60.5 %)** |
+
+**Deferred and not performed:**
+- manual NVDA testing (deferred by the owner);
+- a physical phone (pending: the phone figures above are Chrome emulation with CPU throttling only);
+- a real hidden tab (headless Chrome keeps background tabs visible; the hidden state was simulated).

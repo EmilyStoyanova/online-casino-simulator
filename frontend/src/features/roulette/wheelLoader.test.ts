@@ -4,28 +4,24 @@ import { fakeWheel } from '../../test/fakeWheelGame'
 /** Marks which renderer module was loaded. */
 const renderer = (name: string) => () => ({ createWheelGame: () => name })
 
-describe('wheelLoader (ADR-0008, R6c)', () => {
+describe('wheelLoader (ADR-0008)', () => {
   beforeEach(() => {
     vi.resetModules() // the loader keeps the loaded module for the page
   })
 
-  it('loads the Three.js wheel by default when WebGL exists, never Phaser', async () => {
+  it('loads the Three.js wheel when WebGL exists', async () => {
     vi.doMock('../../games/roulette3d/createWheel3D', renderer('three'))
     vi.doMock('../../games/roulette3d/createWheelSvg', renderer('svg'))
-    vi.doMock('../../games/roulette/createWheelGame', renderer('phaser'))
-    const { loadWheelModule, WHEEL_RENDERER } = await import('./wheelLoader')
+    const { loadWheelModule } = await import('./wheelLoader')
 
-    expect(import.meta.env.VITE_WHEEL_RENDERER).toBeUndefined()
-    expect(WHEEL_RENDERER).toBe('three')
     const { createWheelGame } = await loadWheelModule()
     expect(createWheelGame(document.createElement('div'), { reducedMotion: false })).toBe('three')
   })
 
-  it('loads the SVG wheel without WebGL, and neither engine', async () => {
+  it('loads only the SVG wheel without WebGL', async () => {
     fakeWheel.webglSupported = false
     vi.doMock('../../games/roulette3d/createWheel3D', renderer('three'))
     vi.doMock('../../games/roulette3d/createWheelSvg', renderer('svg'))
-    vi.doMock('../../games/roulette/createWheelGame', renderer('phaser'))
     const { loadWheelModule } = await import('./wheelLoader')
 
     const { createWheelGame } = await loadWheelModule()

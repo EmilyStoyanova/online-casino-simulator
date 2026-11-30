@@ -2,7 +2,7 @@
  * Design tokens: the single source of truth (ADR-0007).
  *
  * Tailwind reads this block and generates the utilities (`bg-surface`, `text-gold`, `rounded-card`, …).
- * TypeScript reads the same file as text (`themeColors.ts`) for the contrast tests and, later, Phaser.
+ * TypeScript reads the same file as text (`themeColors.ts`) for the contrast tests and the 3D wheel.
  *
  * Rules that keep the TypeScript parser trivial:
  * - a colour is a 6-digit hex value, or `var(--color-…)` naming another colour of this file;
@@ -44,7 +44,7 @@
   --color-action-hover: var(--color-gold-soft);
   --color-action-ink: var(--color-navy-950);
 
-  /* Roulette: the wheel's colours, unchanged (games/roulette/wheelConfig.ts) */
+  /* Roulette: the pocket colours of the original wheel, unchanged (themeColors.test.ts) */
   --color-pocket-red: #be123c;
   --color-pocket-black: #18181b;
   --color-pocket-green: #047857;

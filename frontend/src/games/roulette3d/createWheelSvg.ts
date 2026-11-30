@@ -1,6 +1,6 @@
 import { EUROPEAN_WHEEL_ORDER, numberColor } from '../../features/roulette/rouletteNumbers'
 import type { RouletteNumberColor } from '../../types/roulette'
-import type { WheelGame } from '../roulette/createWheelGame'
+import type { WheelGame } from '../roulette/wheelGame'
 import { NEUTRAL_ROTATION, POCKET_ANGLE, restingRotation } from '../roulette/wheelConfig'
 
 /**
