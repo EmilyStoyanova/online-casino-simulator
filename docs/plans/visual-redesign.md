@@ -520,3 +520,67 @@ The owner approved both amendments of §13:
 - Playwright: **16/16** (5.9 min).
   - The first run failed the administrator check: its player-role step still read the lobby panel.
   - That step was moved to `/profile`, and the whole suite then passed.
+
+## 15. Implemented in R6b: scene-based roulette (2026-11-27, awaiting visual approval)
+
+**Scenes** (`features/roulette/scene.ts`, from the existing `useSpin` phases; no new state library):
+
+| Scene | Phases | Main stage | Side column |
+|---|---|---|---|
+| Betting | `editing`, `confirming`, `unresolved` | Chips and the table (no wheel) | Balance card and bet slip |
+| Confirmation | `confirming` | Native modal `<dialog>` inside the slip | — |
+| Spin | `submitting` (also a retry), `revealing` | The Phaser wheel and a visible status: "Waiting for the server…", then "The wheel is turning…" | Balance card; the slip shows the bets in play with an inert "Waiting for the server…" |
+| Result | `editing` with a result not yet dismissed | The result and a neutral "Back to the table" | Balance card and the empty slip |
+
+The unresolved state is unchanged: the table is locked with its reason, and the slip offers "Retry spin" (same key and body) and "Check balance".
+
+**Behaviour:**
+- **Wheel:** mounted only in the spin scene. Its chunk is preloaded on "Review bets" (`wheelLoader.ts`); `RouletteWheel.spinTo` waits while the wheel loads (bounded by the existing `REVEAL_LIMIT_MS`) and still rejects once the wheel is gone or cannot be shown.
+- **Confirmation dialog:**
+  - modal in the browser (`showModal`); Escape is "Back to bets";
+  - the focus starts at its title and returns to "Review bets";
+  - a second click during the request sends nothing (unchanged guard).
+- **Focus:** the wheel's heading when the spin scene opens; the result heading when the result appears (unchanged); the table heading after "Back to the table".
+- **"Odds and rules" dialog** (`OddsInfo.tsx`, with `ModalDialog.tsx` and `PocketList.tsx`) contains:
+  - how to play;
+  - the five bet types with cover, chance, odds and return;
+  - zero, the house edge, independence;
+  - limits;
+  - who decides the result;
+  - the pocket order.
+- **Still visible on the page:** the virtual-coin disclosure (short intro, AC-W5-08.4), the house edge (`Pill`) and the header badge.
+- **Result:**
+  - always visible: the winning number in its pocket colour (tokens), the totals, the net result and the balance after the round;
+  - behind "Round details": every bet and the round line;
+  - wins and losses keep one layout (test unchanged).
+- **Removed from the page:**
+  - the table's how-to paragraph, the wheel's visible caption and the note under the wheel (all now in the dialog; the caption stays for screen readers);
+  - the slip's limits line (in the dialog and the existing refusal messages).
+- **Not changed:** `useSpin`, idempotency, retry, pending-spin storage, wallet, API, backend.
+
+**Tests:** behaviour assertions unchanged; queries follow the new structure.
+- **Wheel turns:** checked over every wheel the page created (`wheelTurns()`), e.g. exactly `[17]`.
+- **Tests that configure the wheel:** the spin answer is held until the spin scene's wheel exists.
+- **Second rounds:** start with "Back to the table".
+- **Rules text:** read inside the dialog.
+- **Wheel lifecycle:** the test now checks that no wheel exists before a confirmed spin, also after leaving and returning. Teardown while leaving is covered by the spin tests.
+- **New:** `scene.test.ts` (every phase); Escape in the confirmation dialog; the spin scene while waiting (focus, visible status, no table, no dialog); the "Odds and rules" dialog (open from the keyboard, title focused, Escape and "Close" return the focus; limits, result, pocket order).
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **657 tests in 52 files**, green;
+- Playwright: whole suite **16/16** (5.9 min). An earlier full run timed out in W2-16 scenario 5 (backend restart under 77 % CPU load; the test took 4 min instead of 25 s). It passed alone (35 s) and in the next full run; R6b does not touch it.
+- Real Chrome, isolated stack, EN and BG at 1440 and 375 px:
+  - no canvas before the confirmation and none in the result;
+  - the confirmation dialog is `:modal`; a real Escape returns the focus to "Review bets";
+  - the rules dialog returns the focus to its button and opens at its title;
+  - pending, result, unresolved and retry all reached;
+  - no horizontal overflow in any scene.
+
+**Build against the lobby simplification (R5 + §14):**
+
+| Asset | Before | R6b | Change |
+|---|---|---|---|
+| CSS | 10.20 kB gzip | 10.41 kB gzip | +0.21 kB |
+| Main JavaScript | 128.44 kB gzip | 129.29 kB gzip | +0.85 kB |
+| Phaser chunk | 358.89 kB gzip | 358.89 kB gzip | unchanged; now loaded on "Review bets" instead of on page load |

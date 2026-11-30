@@ -82,7 +82,7 @@ describe('RouletteWheel', () => {
     expect(fakeWheel.instances).toHaveLength(0)
   })
 
-  it('is torn down when the player leaves /roulette and created anew on return', async () => {
+  it('is not created on /roulette before a confirmed spin, also not after leaving and coming back (R6b)', async () => {
     stubApi({
       'GET /api/v1/users/me': () => jsonResponse(alice),
       'GET /api/v1/wallet': () => jsonResponse(startingWallet),
@@ -90,17 +90,16 @@ describe('RouletteWheel', () => {
     })
     renderApp('/roulette')
     const user = userEvent.setup()
-    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
+    await screen.findByRole('region', { name: 'Place your bets' })
     const main = () => screen.getByRole('navigation', { name: 'Main' })
+    // The spin scene creates the wheel; its teardown on leaving is covered in RoulettePage.spin.test.tsx.
+    expect(fakeWheel.instances).toHaveLength(0)
 
     await user.click(within(main()).getByRole('link', { name: 'Lobby' }))
     await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice' })
-    expect(fakeWheel.live()).toHaveLength(0)
-    expect(fakeWheel.instances[0]?.destroy).toHaveBeenCalledTimes(1)
-
     await user.click(within(main()).getByRole('link', { name: 'Roulette' }))
-    await waitFor(() => expect(fakeWheel.instances).toHaveLength(2))
-    expect(fakeWheel.live()).toHaveLength(1)
+    await screen.findByRole('region', { name: 'Place your bets' })
+    expect(fakeWheel.instances).toHaveLength(0)
   })
 
   it('describes the wheel in HTML: caption and all 37 pockets in order with their colours', async () => {

@@ -3,26 +3,50 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { OddsInfo } from './OddsInfo'
 
-const panel = () => screen.getByText('Odds and rules').closest('details') as HTMLDetailsElement
+const panel = () => screen.getByRole('dialog', { name: 'Odds and rules' })
+
+/** Opens the dialog (R6b: progressive disclosure behind a button on the table). */
+async function open() {
+  render(<OddsInfo />)
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Odds and rules' }))
+}
 
 describe('AC-W5-08.5: Odds and rules', () => {
-  it('is a native disclosure (details/summary), closed at first, reached with Tab and opened by its summary', async () => {
+  it('is a button that opens a native modal dialog, reached with Tab; Escape and "Close" close it and return the focus', async () => {
     render(<OddsInfo />)
     const user = userEvent.setup()
-    const summary = screen.getByText('Odds and rules').closest('summary') as HTMLElement
-    expect(panel().tagName).toBe('DETAILS')
-    expect(panel().open).toBe(false)
+    const button = screen.getByRole('button', { name: 'Odds and rules' })
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await user.tab()
-    expect(summary).toHaveFocus()
-    // jsdom does not run the browser's Enter/Space activation of <summary>; Chrome does (W5-08 walkthrough).
-    await user.click(summary)
+    expect(button).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(panel().tagName).toBe('DIALOG')
+    expect(panel()).toHaveAttribute('open')
+    // It starts at its title (not at 'Close', the last control).
+    expect(screen.getByRole('heading', { name: 'Odds and rules' })).toHaveFocus()
 
-    expect(panel().open).toBe(true)
+    // Escape fires the dialog's "cancel" event (jsdom does not dispatch it for a key press).
+    panel().dispatchEvent(new Event('cancel', { cancelable: true }))
+    expect(await screen.findByRole('button', { name: 'Odds and rules' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(button)
+    await user.click(within(panel()).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
   })
 
-  it('lists the five categories with what they cover, the chance of a win, the odds and what a win returns', () => {
-    render(<OddsInfo />)
+  it('also explains the limits, who decides the result and the pocket order', async () => {
+    await open()
+    expect(screen.getByRole('heading', { name: 'Limits' }).nextElementSibling).toHaveTextContent('Up to 10 different bets per spin')
+    expect(screen.getByRole('heading', { name: 'Who decides the result' }).nextElementSibling).toHaveTextContent(/never decides a result/)
+    expect(within(screen.getByRole('list', { name: 'Pockets clockwise from zero' })).getAllByRole('listitem')).toHaveLength(37)
+  })
+
+  it('lists the five categories with what they cover, the chance of a win, the odds and what a win returns', async () => {
+    await open()
     const types = within(screen.getByRole('list', { name: 'Bet types' })).getAllByRole('listitem')
 
     expect(types.map((item) => within(item).getByRole('heading').textContent)).toEqual([
@@ -38,8 +62,8 @@ describe('AC-W5-08.5: Odds and rules', () => {
     expect(panel()).not.toHaveTextContent(/column|split|street|corner/i)
   })
 
-  it('explains zero, the house edge of 1/37 and that spins are independent', () => {
-    render(<OddsInfo />)
+  it('explains zero, the house edge of 1/37 and that spins are independent', async () => {
+    await open()
     expect(screen.getByRole('heading', { name: 'Zero' }).nextElementSibling).toHaveTextContent(/wins only a straight bet on 0/)
     expect(screen.getByRole('heading', { name: 'House edge' }).nextElementSibling).toHaveTextContent(
       'Every bet has the same house edge of 1/37, about 2.70 %: on average, 36/37 of all stakes (about 97.30 %) comes back.',

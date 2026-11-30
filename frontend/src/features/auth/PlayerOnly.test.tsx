@@ -132,8 +132,11 @@ describe('Placeholder pages', () => {
     backend({ currentUser: () => jsonResponse(alice) })
     renderApp('/roulette')
 
-    const table = await screen.findByRole('region', { name: 'Place your bets' })
-    expect(within(table).getByText(/The server draws the number/)).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Place your bets' })
+    // R6b: who draws the number is explained in "Odds and rules"; the page states the virtual currency.
+    expect(screen.getByText(/virtual coins only; they have no monetary value/)).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Odds and rules' }))
+    expect(within(screen.getByRole('dialog', { name: 'Odds and rules' })).getByText(/The server draws the number/)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Refresh' })).toBeInTheDocument()
     // "Confirm and spin" exists only inside the review (W5-07); opening the page offers none.
     expect(screen.queryByRole('button', { name: /spin|confirm/i })).not.toBeInTheDocument()

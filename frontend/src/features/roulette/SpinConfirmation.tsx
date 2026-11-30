@@ -21,10 +21,11 @@ export function BalanceLine({ wallet }: { wallet: WalletState }) {
 }
 
 /**
- * The inline confirmation (§5.6, Q4): the exact bets and total stake, the balance, and the deliberate
- * second step "Confirm and spin". While the request is in flight the button says "Waiting for the
- * server…" and stays focusable but inert (`aria-disabled` and a guarded handler), so the focus is not
- * lost; "Back to bets" is inert as well.
+ * The confirmation (§5.6, Q4): the exact bets and total stake, the balance, and the deliberate second
+ * step "Confirm and spin". The bet slip shows it in a modal dialog while the player decides, and inline
+ * (the bets in play) while the request is in flight: then the heading and the button say "Waiting for the
+ * server", the button stays inert (`aria-disabled` and a guarded handler, so a second click sends
+ * nothing), and "Back to bets" is inert as well.
  */
 export function SpinConfirmation({
   bets,
@@ -32,6 +33,7 @@ export function SpinConfirmation({
   reason,
   reasonId,
   submitting,
+  headingId,
   headingRef,
   onConfirm,
   onBack,
@@ -42,6 +44,8 @@ export function SpinConfirmation({
   reason: string | null
   reasonId: string
   submitting: boolean
+  /** The heading's id, which names the dialog. */
+  headingId: string
   headingRef: Ref<HTMLHeadingElement>
   onConfirm: () => void
   onBack: () => void
@@ -50,8 +54,8 @@ export function SpinConfirmation({
   const inert = submitting || reason !== null
   return (
     <div className="space-y-4" aria-busy={submitting}>
-      <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-zinc-100 focus:outline-none">
-        {t('confirm.heading')}
+      <h3 id={headingId} ref={headingRef} tabIndex={-1} className="text-base font-semibold text-ink focus:outline-none">
+        {submitting ? t('spin.waiting') : t('confirm.heading')}
       </h3>
       <BetRows bets={bets} />
       <Totals bets={bets} />

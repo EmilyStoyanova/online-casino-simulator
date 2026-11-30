@@ -288,8 +288,7 @@ export const en = {
 
   // Roulette page
   'roulette.title': 'European roulette',
-  'roulette.intro':
-    'Single-zero roulette with virtual coins only; they have no monetary value. Every number is drawn by the server, never in your browser.',
+  'roulette.intro': 'Single-zero roulette with virtual coins only; they have no monetary value.',
   'roulette.placeBets': 'Place your bets',
   'roulette.howTo':
     'Choose a chip, place your bets, then review and confirm them. The server draws the number and settles your virtual coins.',
@@ -346,6 +345,9 @@ export const en = {
   'betType.LOW_HIGH': 'Low or high bet',
   'odds.toOne': '{odds} to 1',
   'odds.summary': 'Odds and rules',
+  'rules.limitsHeading': 'Limits',
+  'rules.resultsHeading': 'Who decides the result',
+  'rules.close': 'Close',
   'odds.intro':
     'The server draws one of {pockets} numbers, 0 to 36, each equally likely. The figures below explain the rules; the server computes every result and payout.',
   'odds.betTypes': 'Bet types',
@@ -406,6 +408,8 @@ export const en = {
   'confirm.submit': 'Confirm and spin',
   'confirm.back': 'Back to bets',
   'result.heading': 'Result',
+  'result.back': 'Back to the table',
+  'result.details': 'Round details',
   'result.revealing': 'The server has confirmed the round. The wheel is turning to the number it drew…',
   'result.summary': 'Staked {stake}, returned {payout}, net {net}.',
   'result.betsLabel': 'Your bets in this round',
