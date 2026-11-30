@@ -521,7 +521,7 @@ The owner approved both amendments of §13:
   - The first run failed the administrator check: its player-role step still read the lobby panel.
   - That step was moved to `/profile`, and the whole suite then passed.
 
-## 15. Implemented in R6b: scene-based roulette (2026-11-27, awaiting visual approval)
+## 15. Implemented in R6b: scene-based roulette (2026-11-27, approved 2026-11-30, commit `cad6fb0`)
 
 **Scenes** (`features/roulette/scene.ts`, from the existing `useSpin` phases; no new state library):
 
@@ -584,3 +584,58 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 | CSS | 10.20 kB gzip | 10.41 kB gzip | +0.21 kB |
 | Main JavaScript | 128.44 kB gzip | 129.29 kB gzip | +0.85 kB |
 | Phaser chunk | 358.89 kB gzip | 358.89 kB gzip | unchanged; now loaded on "Review bets" instead of on page load |
+
+## 16. Implemented in R6e: table, chips and slip in the design tokens (2026-11-30, awaiting visual approval)
+
+**Scene refinements (owner's review of R6b):**
+- **Result scene:** shows no bet slip. After a settled round the slip is empty and its "Review bets" would be inert; the side column keeps the balance card. Back at the table, the slip is empty (Q7: no repeat bet).
+- **Mobile summary bar:** shown only in the betting scene. In the spin scene it covered the wheel; the wheel's visible status ("Waiting for the server…", then "The wheel is turning…") and the slip's bets in play stay. In the unresolved state (a betting scene) it still shows "Spin not confirmed".
+
+**Table** (`RouletteBoard.tsx`):
+- **Felt panel:** a felt gradient (`felt` → `felt-900`) with a gold edge; the groups are separated by fine gold rules. Each group name is in gold, with its odds in cream.
+- **Number cells:** the wheel's pocket tokens (`pocket-red`, `pocket-black`, `pocket-green`) with white numerals, so the table and the wheel share one source.
+- **Dozens and outside bets:** printed felt boxes with a gold hairline.
+- **Placed amount:** a gold chip-coloured marker.
+- **Hover:** a gold inner ring; the background, and so the text contrast, does not change.
+- **Keyboard focus:** the gold `focus` outline, 2 px outside the cell, plus a dark (`navy-950`) inner ring, because gold alone is 2.96:1 on the green pocket. The gaps are 6 px, so the outline lies only on the felt (4.74:1 and 7.43:1).
+- **Locked table:** cells stay `aria-disabled` with the visible reason, and get no hover ring.
+- **Unchanged:** the structure (zero, twelve columns of three, dozens, outside bets), the DOM order, the names and the keyboard operation.
+
+**Chips** (`ChipSelector.tsx`, new `ChipGraphic.tsx`):
+- **Graphic:** an original flat SVG chip (disc, eight edge marks, fine inner ring), coloured by six new tokens `chip-1` … `chip-500` (ivory, blue, purple, bronze, gold, wine). The numeral is always shown.
+- **Selected chip:** lifted, with a gold ring.
+- **Focus:** a separate gold outline further out (offset 6 px).
+- **Accessibility:** the native radio group and its names are unchanged.
+
+**Slip, confirmation, unresolved, summary bar:**
+- the Tailwind zinc and emerald colours are replaced by semantic tokens (`ink`, `ink-muted`, `line`, `gold`, `statusTones`);
+- the slip is more compact: no totals while it is empty, tighter rows, and a 36 px remove button from `md` (44 px below);
+- the total stake is shown in gold.
+
+**Contrast tests added** (`theme/contrast.test.ts`):
+- **Focus:** the gold outline on both felt tones; gold on the green pocket stays below 3:1, which is why the dark inner ring exists (tested); the dark ring on green, and gold against it.
+- **Table text:** cream text on the felt boxes, also with the hover tint; the gold group names on the felt; navy on the gold amount marker.
+- **Chips:** every chip numeral on its chip; the selected ring on the panel.
+
+**Not changed:**
+- `useSpin`, idempotency, retry, pending-spin storage, wallet, API and backend;
+- the Phaser wheel's own colours (it is replaced in R6c, or recoloured from the tokens if R6a is a "no-go").
+
+**Verification:**
+- lint, typecheck and build: green;
+- Vitest: **673 tests in 52 files**, green on the rerun. The first full run had 10 tests time out at 5 s under external machine load (45 % CPU); among them were unrelated files (registration, profile, wallet). All 10 passed when rerun alone and in the next full run.
+- Real Chrome, isolated stack, EN and BG at 1440, 375 and 320 px:
+  - every scene reached;
+  - no horizontal overflow;
+  - keyboard focus on the zero cell is `:focus-visible`;
+  - no summary bar in the spin scene;
+  - no slip in the result scene.
+- Playwright: the roulette and Bulgarian scenarios (`w5-roulette.spec.ts`, `bg-language.spec.ts`) **3/3** against the real backend.
+
+**Build** (R6b `cad6fb0` → R6e, Vite's gzip figures):
+
+| Asset | R6b | R6e | Change |
+|---|---|---|---|
+| CSS | 10.41 kB gzip | 10.09 kB gzip | −0.32 kB (zinc, emerald and other palette utilities removed) |
+| Main JavaScript | 129.29 kB gzip | 129.61 kB gzip | +0.32 kB (the chip graphic and the new class strings) |
+| Phaser chunk | 358.89 kB gzip | 358.89 kB gzip | unchanged |

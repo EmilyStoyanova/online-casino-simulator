@@ -93,6 +93,50 @@ describe('design token contrast', () => {
     })
   }
 
+  // Roulette table (R6e). The board is a felt gradient (felt → felt-900); the gaps between cells are
+  // at least as wide as the focus outline and its offset, so the gold outline only ever touches felt.
+  for (const felt of ['felt', 'felt-900'] as const) {
+    it(`the gold focus outline on the table (${felt}) is at least ${AA_NON_TEXT}:1`, () => {
+      expect(contrastRatio(colors.focus, colors[felt])).toBeGreaterThanOrEqual(AA_NON_TEXT)
+    })
+    it(`ink on an outside-bet cell (${felt}, and its hover tint gold/10) is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.ink, colors[felt])).toBeGreaterThanOrEqual(AA_TEXT)
+      expect(contrastRatio(colors.ink, blend(colors.gold, colors[felt], 0.1))).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+    it(`the gold group names on the table (${felt}) are at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors.gold, colors[felt])).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+  }
+
+  it('gold alone is below 3:1 on the green pocket, so a focused cell also gets a dark inner ring', () => {
+    expect(contrastRatio(colors.focus, colors['pocket-green'])).toBeLessThan(AA_NON_TEXT)
+    expect(contrastRatio(colors['navy-950'], colors['pocket-green'])).toBeGreaterThanOrEqual(AA_NON_TEXT)
+    expect(contrastRatio(colors.focus, colors['navy-950'])).toBeGreaterThanOrEqual(AA_NON_TEXT)
+  })
+
+  it('the amount placed on a cell (navy on gold) is at least 4.5:1', () => {
+    expect(contrastRatio(colors['action-ink'], colors.gold)).toBeGreaterThanOrEqual(AA_TEXT)
+  })
+
+  // Chips: the numeral is the value, so it needs text contrast on its chip; the selected chip's gold
+  // ring sits on the panel behind a gap of that panel.
+  const CHIP_NUMERALS = [
+    ['chip-1', 'action-ink'],
+    ['chip-5', 'ink'],
+    ['chip-10', 'ink'],
+    ['chip-25', 'ink'],
+    ['chip-100', 'action-ink'],
+    ['chip-500', 'ink'],
+  ] as const satisfies readonly (readonly [ThemeColorName, ThemeColorName])[]
+  for (const [chip, numeral] of CHIP_NUMERALS) {
+    it(`the numeral of ${chip} (${numeral}) is at least ${AA_TEXT}:1`, () => {
+      expect(contrastRatio(colors[numeral], colors[chip])).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+  }
+  it(`the selected chip's gold ring on the panel (surface-raised) is at least ${AA_NON_TEXT}:1`, () => {
+    expect(contrastRatio(colors.gold, colors['surface-raised'])).toBeGreaterThanOrEqual(AA_NON_TEXT)
+  })
+
   it('gold is not a text colour on bronze (below AA), so text on the learn theme is cream', () => {
     expect(contrastRatio(colors.gold, colors.bronze)).toBeLessThan(AA_TEXT)
   })

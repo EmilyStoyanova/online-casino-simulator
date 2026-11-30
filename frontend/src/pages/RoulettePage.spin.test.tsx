@@ -232,10 +232,15 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     expect(within(result).getByText('Net result').nextElementSibling).toHaveTextContent('+330 coins')
     expect(within(result).getByText('Balance after this round').nextElementSibling).toHaveTextContent('1,330 coins')
     expect(within(result).getByText(/^Played/)).toHaveTextContent(/^Played 20 Nov 2026, \d\d:15 · round 6f1c2a0e\. Drawn and settled by the server\.$/)
-    // Q7: the slip is empty, no repeat-bet control; the record is gone.
+    // Q7: no repeat-bet control; the result scene shows no slip (R6e); the record is gone.
+    expect(screen.queryByRole('button', { name: /repeat|again|rebet/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Bet slip' })).not.toBeInTheDocument()
+    expect(stored()).toBeNull()
+
+    // Back at the table, the slip is empty: nothing of the round carries over.
+    await backToTable(user)
     expect(within(slip()).getByText(/No bets yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /repeat|again|rebet/i })).not.toBeInTheDocument()
-    expect(stored()).toBeNull()
   })
 
   it('shows the server balance at once, then the reconciled wallet read; never a guess before the answer', async () => {
@@ -247,9 +252,13 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     await openRoulette()
     const user = userEvent.setup()
     await placeExampleBets(user)
+    // The summary bar (below md) belongs to the table…
+    expect(screen.getByText(/^2 bets ·/)).toBeInTheDocument()
     await reviewAndConfirm(user)
     await waitFor(() => expect(spin.count()).toBe(1))
 
+    // …and is gone in the spin scene, where it would cover the wheel (R6e).
+    expect(screen.queryByText(/^2 bets ·/)).not.toBeInTheDocument()
     // R6b: the spin scene replaces the table; the pending request is visible to everyone, the dialog is gone.
     const stage = screen.getByRole('region', { name: 'The wheel' })
     expect(within(stage).getByRole('heading', { name: 'The wheel' })).toHaveFocus()

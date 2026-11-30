@@ -59,7 +59,7 @@ describe('AC-W5-06.2: colours and names', () => {
     groupButtons('Numbers').forEach((button, number) => {
       const expected = number === 0 ? 'GREEN' : CONTRACT_RED.has(number) ? 'RED' : 'BLACK'
       expect(button, String(number)).toHaveAttribute('data-color', expected)
-      expect(button.className).toContain({ GREEN: 'bg-emerald-700', RED: 'bg-rose-700', BLACK: 'bg-zinc-900' }[expected])
+      expect(button.className).toContain({ GREEN: 'bg-pocket-green', RED: 'bg-pocket-red', BLACK: 'bg-pocket-black' }[expected])
       expect(button).toHaveAccessibleName(`${number}, ${expected.toLowerCase()}. Straight bet, pays 35 to 1.`)
     })
   })

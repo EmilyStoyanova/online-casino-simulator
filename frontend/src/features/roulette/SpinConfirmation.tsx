@@ -10,14 +10,14 @@ export function BalanceLine({ wallet }: { wallet: WalletState }) {
   const { t, rich } = useI18n()
   if (wallet.status === 'loaded') {
     return (
-      <p className="text-sm text-zinc-300">
-        {rich('balance.line', { amount: <Coins amount={wallet.balance} className="font-semibold text-zinc-100" /> })}
-        {wallet.refresh === 'failed' && <span className="text-zinc-400"> {t('balance.mayBeStale')}</span>}
+      <p className="text-sm text-ink-muted">
+        {rich('balance.line', { amount: <Coins amount={wallet.balance} className="font-semibold text-ink" /> })}
+        {wallet.refresh === 'failed' && <span> {t('balance.mayBeStale')}</span>}
       </p>
     )
   }
-  if (wallet.status === 'loading') return <p className="text-sm text-zinc-400">{t('balance.checking')}</p>
-  return <p className="text-sm text-zinc-400">{t('balance.unknown')}</p>
+  if (wallet.status === 'loading') return <p className="text-sm text-ink-muted">{t('balance.checking')}</p>
+  return <p className="text-sm text-ink-muted">{t('balance.unknown')}</p>
 }
 
 /**
@@ -60,7 +60,7 @@ export function SpinConfirmation({
       <BetRows bets={bets} />
       <Totals bets={bets} />
       <BalanceLine wallet={wallet} />
-      <p className="text-sm leading-relaxed text-zinc-300">{t('confirm.note')}</p>
+      <p className="text-sm leading-relaxed text-ink-muted">{t('confirm.note')}</p>
       {reason && (
         <p id={reasonId} className="text-sm text-amber-200">
           {reason}

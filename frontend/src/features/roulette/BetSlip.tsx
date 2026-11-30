@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef } from 'react'
 import { primaryButton, secondaryButton, touchTarget } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
 import { ModalDialog } from '../../components/ModalDialog'
+import { statusTones } from '../../components/statusTones'
 import type { Message } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
 import type { WalletState } from '../wallet/walletContext'
@@ -167,12 +168,12 @@ export function BetSlip({
     )
   } else {
     content = (
-      <div className="space-y-4">
+      <div className="space-y-3">
         {error && (
           <div ref={errorRef} tabIndex={-1} className="focus:outline-none">
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-3 text-sm leading-relaxed text-rose-200"
+              className={`rounded-control border px-3.5 py-3 text-sm leading-relaxed ${statusTones.danger}`}
             >
               <p>{t(error.message)}</p>
               {generalErrors.map((message) => (
@@ -184,11 +185,13 @@ export function BetSlip({
           </div>
         )}
         {bets.length === 0 ? (
-          <p className="text-sm text-zinc-400">{t('slip.empty')}</p>
+          <p className="text-sm text-ink-muted">{t('slip.empty')}</p>
         ) : (
-          <BetRows bets={bets} onRemove={remove} errors={rowErrors} />
+          <>
+            <BetRows bets={bets} onRemove={remove} errors={rowErrors} />
+            <Totals bets={bets} />
+          </>
         )}
-        <Totals bets={bets} />
         <BalanceLine wallet={wallet} />
         <div className="flex flex-col gap-2">
           <button
@@ -202,7 +205,7 @@ export function BetSlip({
             {t('slip.review')}
           </button>
           {reason && (
-            <p id={reasonId} className="text-sm text-zinc-400">
+            <p id={reasonId} className="text-xs text-ink-muted">
               {reason}
             </p>
           )}
@@ -217,8 +220,8 @@ export function BetSlip({
   }
 
   return (
-    <section ref={sectionRef} aria-labelledby={headingId} className={`${card} space-y-4 max-sm:p-4`}>
-      <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
+    <section ref={sectionRef} aria-labelledby={headingId} className={`${card} space-y-3 max-sm:p-4`}>
+      <h2 id={headingId} className="text-base font-semibold text-gold">
         {t('slip.heading')}
       </h2>
 
@@ -227,7 +230,7 @@ export function BetSlip({
       {/* One polite live region for every change and refusal; the key re-announces a repeated message. */}
       <p role="status" className="text-sm">
         {feedback && (
-          <span key={feedback.id} className={feedback.tone === 'refused' ? 'text-amber-200' : 'text-zinc-300'}>
+          <span key={feedback.id} className={feedback.tone === 'refused' ? 'text-amber-200' : 'text-ink-muted'}>
             {t(feedback.message)}
           </span>
         )}

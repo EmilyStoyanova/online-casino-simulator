@@ -61,9 +61,9 @@ function Unavailable() {
 }
 
 /**
- * The table of one player (§9.1), as scenes (visual redesign R6b): the main stage shows the betting
- * table, the wheel or the result; the side column always shows the shared balance and the bet slip (the
- * bets, the confirmation dialog, the bets in play and an unresolved spin). Chip value and bet slip are
+ * The table of one player (§9.1), as scenes (visual redesign R6b, R6e): the main stage shows the betting
+ * table, the wheel or the result; the side column shows the shared balance and, except in the result
+ * scene, the bet slip (the bets, the confirmation dialog, the bets in play and an unresolved spin). Chip value and bet slip are
  * local state, the spin attempt is `useSpin`, unchanged.
  *
  * A spin needs "Review bets" and then "Confirm and spin" in the dialog. Only then does the wheel appear:
@@ -162,31 +162,37 @@ function RouletteTable({ userId }: { userId: string }) {
 
         <div className="space-y-6">
           <BalanceCard />
-          <BetSlip
-            bets={slip.bets}
-            feedback={slip.feedback}
-            wallet={wallet}
-            block={block}
-            reasonId={reasonId}
-            spin={spin.state}
-            onRemove={(key) => change({ type: 'remove', key })}
-            onClear={() => change({ type: 'clear' })}
-            onReview={review}
-            onBack={spin.back}
-            onConfirm={() => spin.confirm(slip.bets)}
-            onRetry={spin.retry}
-            onCheckBalance={spin.checkBalance}
-          />
+          {/* The result scene needs no slip: it is empty after a settled round and its actions do nothing there. */}
+          {scene !== 'result' && (
+            <BetSlip
+              bets={slip.bets}
+              feedback={slip.feedback}
+              wallet={wallet}
+              block={block}
+              reasonId={reasonId}
+              spin={spin.state}
+              onRemove={(key) => change({ type: 'remove', key })}
+              onClear={() => change({ type: 'clear' })}
+              onReview={review}
+              onBack={spin.back}
+              onConfirm={() => spin.confirm(slip.bets)}
+              onRetry={spin.retry}
+              onCheckBalance={spin.checkBalance}
+            />
+          )}
         </div>
       </div>
-      <BetSummaryBar
-        bets={slip.bets}
-        feedback={slip.feedback}
-        block={block}
-        reasonId={reasonId}
-        phase={phase.kind}
-        onReview={review}
-      />
+      {/* Only with the table: in the spin scene it would cover the wheel, whose status is shown under it. */}
+      {scene === 'betting' && (
+        <BetSummaryBar
+          bets={slip.bets}
+          feedback={slip.feedback}
+          block={block}
+          reasonId={reasonId}
+          phase={phase.kind}
+          onReview={review}
+        />
+      )}
     </div>
   )
 }

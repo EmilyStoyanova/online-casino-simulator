@@ -1,4 +1,5 @@
 import { Coins } from '../../components/Coins'
+import { focusRing } from '../../components/focusRing'
 import type { Message } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
 import { ROULETTE_LIMITS } from '../../types/roulette'
@@ -20,29 +21,29 @@ export function BetRows({
 }) {
   const { t, locale, coins } = useI18n()
   return (
-    <ul aria-label={t('slip.yourBets')} className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+    <ul aria-label={t('slip.yourBets')} className="divide-y divide-line rounded-control border border-line bg-surface/40">
       {bets.map((bet) => {
         const text = cellText(cellFor(bet.selection), locale)
         const messages = (errors?.get(bet.key) ?? []).map((message) => t(message))
         return (
-          <li key={bet.key} className="px-3 py-2">
+          <li key={bet.key} className="py-1.5 pr-1 pl-3">
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words text-zinc-100">{text.name}</p>
-                <p className="text-xs text-zinc-400">
+                <p className="text-sm font-semibold break-words text-ink">{text.name}</p>
+                <p className="text-xs text-ink-muted">
                   {text.betType} · <span className="whitespace-nowrap">{t('slip.pays', { odds: text.odds })}</span>
                 </p>
               </div>
-              <Coins amount={bet.amount} className="shrink-0 text-sm font-semibold text-zinc-100" />
+              <Coins amount={bet.amount} className="shrink-0 text-sm font-semibold text-ink" />
               {onRemove && (
                 <button
                   type="button"
                   onClick={() => onRemove(bet.key)}
                   data-bet-key={bet.key}
                   aria-label={t('slip.remove', { name: text.name, amount: coins(bet.amount) })}
-                  className="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 max-md:scroll-mb-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition hover:bg-surface-overlay/70 hover:text-ink max-md:scroll-mb-24 md:size-9 ${focusRing}`}
                 >
-                  <span aria-hidden="true" className="text-lg leading-none">
+                  <span aria-hidden="true" className="text-base leading-none">
                     ✕
                   </span>
                 </button>
@@ -65,12 +66,12 @@ export function Totals({ bets }: { bets: readonly SlipBet[] }) {
   const { t } = useI18n()
   return (
     <dl className="grid grid-cols-2 gap-y-1 text-sm">
-      <dt className="text-zinc-400">{t('slip.bets')}</dt>
-      <dd className="text-right tabular-nums text-zinc-200">
+      <dt className="text-ink-muted">{t('slip.bets')}</dt>
+      <dd className="text-right tabular-nums text-ink">
         {t('slip.betsCount', { count: bets.length, max: ROULETTE_LIMITS.maxBets })}
       </dd>
-      <dt className="text-zinc-400">{t('slip.totalStake')}</dt>
-      <dd className="text-right font-semibold text-zinc-50">
+      <dt className="text-ink-muted">{t('slip.totalStake')}</dt>
+      <dd className="text-right font-semibold text-gold">
         <Coins amount={totalStake(bets)} />
       </dd>
     </dl>

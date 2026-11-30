@@ -39,6 +39,12 @@ export const THEME_COLOR_NAMES = [
   'pocket-black',
   'pocket-green',
   'pocket-numeral',
+  'chip-1',
+  'chip-5',
+  'chip-10',
+  'chip-25',
+  'chip-100',
+  'chip-500',
 ] as const
 
 export type ThemeColorName = (typeof THEME_COLOR_NAMES)[number]
