@@ -585,7 +585,7 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 | Main JavaScript | 128.44 kB gzip | 129.29 kB gzip | +0.85 kB |
 | Phaser chunk | 358.89 kB gzip | 358.89 kB gzip | unchanged; now loaded on "Review bets" instead of on page load |
 
-## 16. Implemented in R6e: table, chips and slip in the design tokens (2026-11-30, awaiting visual approval)
+## 16. Implemented in R6e: table, chips and slip in the design tokens (2026-11-30, approved, commit `0c23360`)
 
 **Scene refinements (owner's review of R6b):**
 - **Result scene:** shows no bet slip. After a settled round the slip is empty and its "Review bets" would be inert; the side column keeps the balance card. Back at the table, the slip is empty (Q7: no repeat bet).
@@ -639,3 +639,70 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 | CSS | 10.41 kB gzip | 10.09 kB gzip | −0.32 kB (zinc, emerald and other palette utilities removed) |
 | Main JavaScript | 129.29 kB gzip | 129.61 kB gzip | +0.32 kB (the chip graphic and the new class strings) |
 | Phaser chunk | 358.89 kB gzip | 358.89 kB gzip | unchanged |
+
+## 17. R6a: Three.js prototype (2026-11-30, branch `prototype/r6a-threejs`; approved with a conditional "go" on 2026-11-30, ADR-0008 amended)
+
+**Dependencies** (versions checked against npm on 2026-11-30):
+- `three` 0.187.0 (latest, MIT, no dependencies): runtime;
+- `@types/three` 0.187.0: development only.
+  - It pulls in type-only packages: `@dimforge/rapier3d-compat`, `meshoptimizer`, `fflate`, `@tweenjs/tween.js`, `@types/webxr`, `@types/stats.js`.
+  - None is imported or bundled.
+- `npm audit --omit=dev`: 0 vulnerabilities.
+
+**Renderer switch:** build time.
+- `VITE_WHEEL_RENDERER=three` builds the 3D wheel; anything else keeps Phaser (`wheelLoader.ts`).
+- Each build contains only one engine chunk (checked in the build output), so Phaser and Three.js are never loaded in one session.
+
+**Implementation** (`games/roulette3d/`):
+- `createWheel3D.ts`: imperative Three.js behind `WheelGame` (`ready`, `spinTo`, `setReducedMotion`, `destroy`).
+  - **Geometry (procedural):** a lathe-turned bowl with the ball track, a gold rim and deflectors; 37 recessed pockets merged into one mesh per colour; gold frets; the number ring as one canvas texture in the wheel order (numerals in Manrope); a lacquered cone; a gold turret; the ball.
+  - **Colours:** from `tokens.css`.
+  - **Lighting:** hemisphere, a cream key light and a lavender rim light.
+  - **Reflections:** a procedural 6 × 64 px cube map used directly by Phong materials. There is no PMREM pass: its shaders compiled synchronously and blocked the page for 1.4–1.6 s on a cold start (measured with `RoomEnvironment` and with a panorama).
+  - **Shaders:** compiled with `compileAsync` before the first frame.
+  - **Rendering:** on demand, frames only during a spin; paused while the document is hidden, then resumed where it stopped.
+  - **Pixel ratio:** limited to a 900 px wide drawing buffer and a ratio of 2. ADR-0008's 1.25 cap on phones blurred the numerals.
+  - **Cleanup:** `destroy` releases geometries, materials, textures, the observer, the listener, the renderer and its WebGL context.
+- `wheel3dMotion.ts`: pure motion.
+  - The rotor turns forward; the ball runs against it from the same launch angle for every number, then drops and rests in the server's pocket at the front.
+  - One duration for every outcome, equal to the Phaser spin (4.5 s), so `REVEAL_LIMIT_MS` still covers it.
+  - No random source, no bounce across pockets.
+- `createWheelSvg.ts`: a still SVG wheel without WebGL (token classes, `transform` attributes, no inline style).
+- `webglSupport.ts`: checks WebGL before any chunk is requested, and releases its test context.
+- `RouletteWheel.tsx`: a 5:4 stage with a soft glow for the 3D wheel; otherwise unchanged.
+
+**Tests:**
+- `wheel3dMotion.test.ts`: all 37 numbers from five start angles; same launch point and duration for every number; no change of pocket after the drop; no `Math.random`; reduced motion; RangeError.
+- `createWheelSvg.test.ts`.
+- `wheelLoader.test.ts`: Phaser by default.
+
+**Measured** (real Chrome, Intel Iris Plus via ANGLE/D3D11, isolated stack, production builds under the Vercel CSP):
+
+| | Three.js | Phaser |
+|---|---|---|
+| Wheel chunk (gzip) | **140.44 kB** | 358.89 kB |
+| Requested on lobby, wallet, profile, roulette load | none | none |
+| First frame, cold browser (desktop) | 336 ms; longest task 118 ms | not instrumented |
+| First frame, phone emulation with 4× CPU throttle | 972 ms; longest task 256 ms | not instrumented |
+| rAF calls while idle (2 s) | **0** | 121 (desktop), 91 (phone) |
+| rAF calls for two resizes | 0 (desktop; stage size unchanged), 2 (phone) | 73, 53 |
+| Spin, desktop | 59.9 fps, p95 16.8 ms, 0 frames > 50 ms | 59.9 fps, p95 16.8 ms, 0 |
+| Spin, phone with 4× CPU throttle | 53.3 fps, p95 33.4 ms, 4 frames > 50 ms | 47.2 fps, p95 49.9 ms, 7 |
+| After mount/unmount cycles | 10 cycles: 0 canvases, **0 live WebGL contexts** of 11, 0 extra visibility listeners | 3 cycles: 0 canvases, 4 live contexts of 4 |
+| JS heap after the cycles | 15.9 MB | 22.7 MB |
+| CSP violations | 0 | 0 |
+
+- **Reduced motion:** the result 113 ms after the answer, 2 frames.
+- **Hidden document:** simulated, because headless Chrome keeps a background tab visible. 0 frames while hidden; the spin resumed and ended 2 s later, as expected.
+- **Without WebGL** (`--disable-webgl`): the SVG fallback; only its 0.97 kB chunk is requested; no CSP violation.
+- **Variance:** an earlier full run under heavier machine load gave the phone emulation 34 fps (Three.js) and 13.7 fps (Phaser), with the first version of the renderer.
+- **Not measured:**
+  - real phones;
+  - GPU throttling: Chrome throttles the CPU only, so the phone figures are an emulation;
+  - a StrictMode remount in a real browser (production builds mount once; the fake-wheel unit tests cover StrictMode).
+
+**Verification:**
+- lint, typecheck: green;
+- Vitest: **723 tests in 55 files**, green;
+- default and prototype builds: green;
+- Playwright `w5-roulette` and `bg-language`: 3/3 with Phaser and 3/3 with `VITE_WHEEL_RENDERER=three`.
