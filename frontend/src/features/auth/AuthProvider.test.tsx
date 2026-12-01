@@ -56,8 +56,9 @@ async function signIn() {
   return user
 }
 
+/** The account panel of `/`, shown once the first session check has an answer (R7/R8). */
 function accountPanel() {
-  return screen.getByRole('region', { name: 'Your account' })
+  return screen.findByRole('region', { name: 'Your account' })
 }
 
 function header() {
@@ -91,14 +92,37 @@ describe('Session restoration on start-up', () => {
 
     expect(within(header()).getByText('Checking sign-in…')).toBeInTheDocument()
     expect(within(header()).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
-    expect(within(accountPanel()).getByText('Checking your sign-in status…')).toBeInTheDocument()
-    expect(within(accountPanel()).getByText('Checking your sign-in status…').parentElement).toHaveAttribute('aria-busy', 'true')
+    // `/` is neutral until the answer: neither the welcome page (a returning player would see it first)
+    // nor the lobby, only a polite loading status.
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…')
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your account' })).not.toBeInTheDocument()
 
     await check.respond(problemResponse(401, 'AUTHENTICATION_REQUIRED'))
 
-    expect(within(accountPanel()).getByText(/You are signed out\./)).toBeInTheDocument()
+    expect(within(await accountPanel()).getByText(/You are signed out\./)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Learn the odds. Play without risk.')
     expect(within(header()).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
-    expect(screen.queryByText(/Checking/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Checking|Loading/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the page on "Try again" after a failed check: the welcome page stays and its panel says it is checking', async () => {
+    const retry = deferred()
+    const api = backend({ currentUser: [() => problemResponse(500, 'INTERNAL_ERROR'), retry.handler] })
+    renderApp('/')
+
+    const tryAgain = within(await accountPanel()).getByRole('button', { name: 'Try again' })
+    await userEvent.setup().click(tryAgain)
+
+    const panel = await accountPanel()
+    expect(within(panel).getByText('Checking your sign-in status…').parentElement).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Learn the odds. Play without risk.')
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+
+    await retry.respond(problemResponse(401, 'AUTHENTICATION_REQUIRED'))
+
+    expect(await within(panel).findByText(/You are signed out\./)).toBeInTheDocument()
+    expect(api.requestsTo(CURRENT_USER)).toHaveLength(2)
   })
 
   it('shows the signed-out state for a confirmed 401 and stays on the page', async () => {
@@ -106,8 +130,8 @@ describe('Session restoration on start-up', () => {
 
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText(/You are signed out\./)).toBeInTheDocument()
-    expect(within(accountPanel()).getByRole('link', { name: 'Create account' })).toBeInTheDocument()
+    expect(await within(await accountPanel()).findByText(/You are signed out\./)).toBeInTheDocument()
+    expect(within(await accountPanel()).getByRole('link', { name: 'Create account' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
@@ -116,7 +140,7 @@ describe('Session restoration on start-up', () => {
 
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText(/Your session has ended\./)).toBeInTheDocument()
+    expect(await within(await accountPanel()).findByText(/Your session has ended\./)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
@@ -126,11 +150,11 @@ describe('Session restoration on start-up', () => {
     })
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText(/could not be checked/)).toBeInTheDocument()
+    expect(await within(await accountPanel()).findByText(/could not be checked/)).toBeInTheDocument()
     expect(screen.queryByText(/You are signed out/)).not.toBeInTheDocument()
-    expect(within(accountPanel()).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(within(await accountPanel()).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
 
-    await userEvent.setup().click(within(accountPanel()).getByRole('button', { name: 'Try again' }))
+    await userEvent.setup().click(within(await accountPanel()).getByRole('button', { name: 'Try again' }))
 
     expect(await within(header()).findByText('Alice')).toBeInTheDocument()
     expect(api.requestsTo(CURRENT_USER)).toHaveLength(2)
@@ -141,7 +165,7 @@ describe('Session restoration on start-up', () => {
 
     renderApp('/')
 
-    expect(await within(accountPanel()).findByText(/could not be checked/)).toBeInTheDocument()
+    expect(await within(await accountPanel()).findByText(/could not be checked/)).toBeInTheDocument()
     expect(screen.queryByText(/You are signed out/)).not.toBeInTheDocument()
   })
 
@@ -200,9 +224,9 @@ describe('Authentication state', () => {
     const api = backend({ currentUser: () => Promise.reject(new TypeError('Failed to fetch')) })
     renderApp('/')
 
-    await userEvent.setup().click(await within(accountPanel()).findByRole('button', { name: 'Sign out' }))
+    await userEvent.setup().click(await within(await accountPanel()).findByRole('button', { name: 'Sign out' }))
 
-    expect(await within(accountPanel()).findByText(/You are signed out\./)).toBeInTheDocument()
+    expect(await within(await accountPanel()).findByText(/You are signed out\./)).toBeInTheDocument()
     expect(api.requestsTo(LOGOUT)[0]?.headers['X-XSRF-TOKEN']).toBe('csrf-1')
   })
 

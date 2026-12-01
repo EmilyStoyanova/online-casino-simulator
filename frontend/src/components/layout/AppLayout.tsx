@@ -44,11 +44,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </Link>
               <Pill tone="warning">{t('layout.virtualOnly')}</Pill>
             </div>
-            {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu. */}
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu.
+                Below `sm` it is a full-width row, so its right edge is the page's in every session state (R8). */}
+            <div className="flex flex-wrap items-center justify-end gap-3 max-sm:basis-full">
               <LanguageSwitcher />
               <BalanceBadge />
-              <nav aria-label={t('layout.accountNav')}>
+              {/* Below `sm` the account menu has its own row of a fixed minimum height in every state (checking,
+                  visitor, player), so the header keeps its height when the session check ends (R7). */}
+              <nav aria-label={t('layout.accountNav')} className="max-sm:flex max-sm:min-h-11 max-sm:basis-full max-sm:items-center max-sm:justify-end">
                 <UserMenu />
               </nav>
             </div>

@@ -142,6 +142,33 @@ describe('Main navigation', () => {
     expect(mainNav()).not.toBeInTheDocument()
   })
 
+  it('offers no link while the session of a player-only page is being checked', async () => {
+    const check = deferred()
+    backend(check.handler)
+    renderApp('/wallet')
+
+    expect(within(accountNav()).getByText('Checking sign-in…')).toBeInTheDocument()
+    expect(mainNav()).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Roulette' })).not.toBeInTheDocument()
+
+    await check.respond(jsonResponse(alice))
+
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+  })
+
+  it('still gives an administrator none once the session of the profile page is confirmed', async () => {
+    const check = deferred()
+    backend(check.handler)
+    renderApp('/profile')
+
+    expect(mainNav()).not.toBeInTheDocument()
+
+    await check.respond(jsonResponse(admin))
+
+    expect(await screen.findByRole('heading', { name: 'My profile', level: 1 })).toBeInTheDocument()
+    expect(mainNav()).not.toBeInTheDocument()
+  })
+
   it('disappears when the player signs out from the account menu', async () => {
     backend(() => jsonResponse(alice))
     renderApp('/wallet')

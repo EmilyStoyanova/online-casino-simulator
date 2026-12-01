@@ -760,7 +760,7 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 - R6d (removing Phaser), after approval;
 - NVDA stays deferred.
 
-## 19. Implemented in R6d and R6f: Phaser removed, final roulette verification (2026-11-30, awaiting approval)
+## 19. Implemented in R6d and R6f: Phaser removed, final roulette verification (2026-11-30, approved, commit `263615d`)
 
 ### R6d: Phaser removed
 
@@ -826,3 +826,190 @@ The unresolved state is unchanged: the table is locked with its reason, and the 
 - manual NVDA testing (deferred by the owner);
 - a physical phone (pending: the phone figures above are Chrome emulation with CPU throttling only);
 - a real hidden tab (headless Chrome keeps background tabs visible; the hidden state was simulated).
+
+## 20. Implemented in R7 and R8: performance and final verification (2026-11-30 to 2026-12-01, approved with corrections)
+
+The owner approved R7/R8 on 2026-12-01 with three corrections, all implemented below:
+- the lobby layout shift, fixed with option B;
+- a favicon;
+- the `react-router` patch, in a separate commit.
+
+No new dependency; no backend, contract, database, CI, `vercel.json` or test-infrastructure change; no test
+weakened and no timeout raised.
+
+### R7: route-level code splitting
+
+- **Lazy pages:** `ProfilePage`, `RoulettePage` and `WalletPage` are `React.lazy` chunks (`routes/playerPages.ts`).
+  - The public pages, the layout and the providers stay in the main chunk.
+  - The Three.js wheel stays a separate chunk loaded at "Review bets". Its behaviour is unchanged: frames on demand, 0 idle frames, SVG fallback, reduced motion, context loss, disposal.
+- **Loading state:** `components/PageLoading` (a polite status line of screen height) inside `<Suspense>` in the
+  layout, so the header and footer stay while a chunk loads.
+- **No waterfall:**
+  - `main.tsx` calls `preloadRoute(location.pathname)` before the first render, so the page chunk downloads together with the main chunk and the session check.
+  - After a sign-in, `PreloadPlayerPages` loads the other page chunks when the browser is idle.
+- **Tests:** `routes/playerPages.test.ts`, 2 tests: only the requested page is preloaded; each page is loaded once.
+
+### Layout stability (R7, and the owner's option B)
+
+- **On a page load, `/` is neutral until the session is known.** While `GET /api/v1/users/me` is pending, `HomePage` shows only `PageLoading`.
+  - It shows neither the welcome page, which a returning player used to see first, nor the lobby.
+  - The welcome page follows a confirmed visitor, an administrator, or a failed check (`unknown`, with its message and "Try again").
+  - The lobby follows a confirmed player.
+  - The first check is recognized by `features/auth/useInitialSessionCheck`, which keeps a component-local state only. The same session request is used; no request is added.
+- **"Try again" after a failed check keeps the welcome page.** Its account panel shows "Checking your sign-in status…", as before.
+- **The navigation row is kept during that first check.**
+  - On `/`, `/profile`, `/roulette` and `/wallet`, `MainNav` keeps its place with an empty row of the same height (no links, `aria-hidden`). It closes for a visitor or an administrator.
+  - The account menu has a row of fixed height below `sm`, and the session-check card of `RequireAuth` is screen-high.
+- **The welcome version of `/` is at least screen-high,** so the footer stays below the fold when the kept row closes for a visitor.
+  - Without this, the footer moved into view in the same frame as the page, and a desktop visitor's CLS was 0.17.
+  - The cost: on desktop the welcome page's footer is below the fold. The virtual-currency notices in the header and the introduction stay in view.
+- **No browser storage.** Nothing about the session is stored (AC-W5-10.4 / A2). A hint in storage was tried in R7 and reverted for this reason.
+- **Tests:**
+  - `AuthProvider`: `/` shows only a loading status during the check, then the welcome page; "Try again" keeps the welcome page.
+  - `MainNav`: no link during the check; no navigation for an administrator on the profile.
+  - The existing tests of `/` now wait for the end of the session check (`findBy…`); no assertion was removed.
+
+**Layout shift on a reload.** Measured in real Chrome on the final build and an isolated stack, with a real sign-in for the player;
+`PerformanceObserver('layout-shift')`, summed. "Slow": the session check held 1.5 s. "Failed": answered 500.
+
+| Page and case | Before R7 (R6d build, Lighthouse, one run) | R7 before option B (real Chrome) | **Final**, 412 × 823 | **Final**, 1350 × 940 |
+|---|---|---|---|---|
+| `/` player | 0.884 mobile, 0.21–0.25 desktop | 0.79 / 0.00–0.21 | **0.000** | **0.026** |
+| `/` player, slow check | — | 0.156 / 0.206 | 0.006 | 0.026 |
+| `/` session check failed | — | 0.000 / 0.019 | 0.000 | 0.045 |
+| `/` visitor | 0.019 (Lighthouse) | 0.000 / 0.019 | 0.046 | 0.043 |
+| `/` visitor, slow check | — | 0.000 / 0.019 | 0.046 | 0.043 |
+| `/login` visitor | 0.001 (Lighthouse) | 0.000 / 0.001 | 0.000 | 0.001 |
+| `/roulette` | 0.884 mobile | 0.006 / 0.025 | 0.006 | 0.000 |
+| `/wallet` | 0.216 mobile | 0.007 / 0.025 | 0.007 | 0.024 |
+| `/profile` | not measured | 0.006 / 0.053 | 0.005 | 0.053 |
+
+- Every case is at or below 0.053, within the target of ≤ 0.1.
+- A visitor's `/` rose from 0.000–0.019 to 0.043–0.046: the closing navigation row moves the page up by 48 px.
+- Each load sent exactly one `GET /api/v1/users/me`.
+
+### Favicon
+
+`public/favicon.svg` (239 bytes): an original mark in the design tokens, a gold diamond (the wordmark's ◆) on a navy rounded square.
+- It is linked from `index.html` and served from the same origin, so it is allowed by `img-src 'self'`.
+- It was checked at 16, 32 and 64 px on light and dark backgrounds.
+- The `404` for `/favicon.ico` is gone from the console.
+
+**Bundle** (Vite gzip figures; final build):
+
+| Asset | Original baseline (§6, `330901f`) | R6d (`263615d`) | R7/R8 final |
+|---|---|---|---|
+| Main JavaScript (all public pages) | 126.47 kB | 129.66 kB | **113.66 kB** (372.28 kB raw; −12.3 % vs R6d, −10.1 % vs baseline) |
+| `RoulettePage` chunk | (in main) | (in main) | 13.42 kB |
+| `ProfilePage` chunk | (in main) | (in main) | 3.57 kB |
+| `WalletPage` chunk | (in main) | (in main) | 2.73 kB |
+| `BalanceCard` chunk (shared by roulette and wallet) | (in main) | (in main) | 0.89 kB |
+| CSS | 7.87 kB | 10.29 kB | 10.34 kB (+2.47 kB vs baseline; target ≤ +10 kB) |
+| Wheel | Phaser 358.89 kB | Three.js 140.72 kB + SVG 0.96 kB | Three.js 140.72 kB (558.66 kB raw) + SVG 0.97 kB |
+| Fonts | — | 39.3 kB | 39.3 kB (unchanged) |
+
+- **Download for `/roulette` up to a spin:**
+  - final: 113.66 + 13.42 + 0.89 + 140.72 = 268.7 kB;
+  - Phaser baseline: 126.47 + 358.89 = 485.4 kB;
+  - a reduction of 44.6 %.
+- **Vite warning "chunks larger than 500 kB" (accepted by the owner):** it applies only to `createWheel3D` (558.66 kB raw: the Three.js core and the wheel).
+  - The chunk is not split artificially, and `chunkSizeWarningLimit` is not raised.
+  - It is loaded only at "Review bets", on a page that already has its code, and is cached as an immutable hashed asset.
+
+### Lighthouse CLI 13.5.0 (headless Chrome, simulated throttling on mobile, one run per page)
+
+| Page | Device | Performance | FCP | LCP | TBT | CLS | Accessibility | Best practices |
+|---|---|---|---|---|---|---|---|---|
+| `/` visitor, final | mobile | 98 | 1.6 s | 1.9 s | 140 ms | 0 | 100 | 96¹ |
+| `/` visitor, final | desktop | 99 | 0.4 s | 0.4 s | 90 ms | 0 | 100 | 96¹ |
+| `/login`, final | mobile | 99 | 1.6 s | 1.9 s | 30 ms | 0 | 100 | 96¹ |
+| `/login`, final | desktop | 100 | 0.4 s | 0.4 s | 0 ms | 0.001 | 100 | 96¹ |
+| `/` visitor, R7 before option B | mobile | 95, 99, 97, 96 | 1.6 s | 1.9 s | 180 ms | 0.019 | 100 | 96 |
+| Lobby, `/roulette`, `/wallet`, `/profile` | both | **Unavailable**² | | | | | 100 (all 8 runs) | 96 |
+
+¹ The only failing audit is `errors-in-console`, for the visitor's expected `401` of `GET /api/v1/users/me`.
+
+**Option B did not slow the welcome page measurably.** FCP and LCP are unchanged (1.6 s and 1.9 s on mobile).
+
+The LCP of 1.9 s (baseline 1.0–1.1 s) comes from the method:
+- the baseline used DevTools Lighthouse, these runs use the headless CLI;
+- the main chunk is smaller than the baseline's.
+
+² The session cookie can only be given to the CLI with `--extra-headers`. These runs did not match a real browser:
+- the wallet requests were answered `401`;
+- the CLS on `/wallet` desktop was 0.29, against 0.025 with a real sign-in, where no response was ≥ 400.
+
+The player-page performance figures are therefore recorded as **unavailable, not passed** (accepted by the owner). The real-Chrome measurements stand in for them.
+
+**`label-content-name-mismatch` (`/roulette`).** The dozen and low/high cells show a range such as "1–12", and
+their accessible name says "1st dozen, 1 to 12. …".
+- The visible label ("1st dozen", "Low") starts every name. `rouletteTable.test.ts` checks this for speech input (WCAG 2.5.3).
+- The spoken form of the range is deliberate. Not changed.
+
+### R8: final verification of the whole app
+
+| Area | How | Result |
+|---|---|---|
+| Every page in EN and BG at 320, 375, 768, 1024 and 1440 px | real Chrome, production build, production CSP injected, isolated stack: welcome, sign-in, registration (with its validation errors), not found, lobby, profile, wallet, roulette | no horizontal overflow, 0 CSP violations, no page errors, no console errors apart from the visitor's `401`, `lang` = selected language |
+| Roulette scenes | scene check EN/BG at 1440, 375 and 320 px | betting, rules dialog, confirmation dialog (modal, Escape returns the focus), spin, result, unresolved and retry; no overflow; no canvas before "Review bets" or after the result |
+| Three.js wheel | real Chrome, 10 mount/unmount cycles | 0 rAF while idle and after the result; 0 canvases and 0 live WebGL contexts afterwards; heap 14.5 MB; desktop 59.9 fps (p95 16.9 ms), first frame 320 ms; phone emulation (4× CPU) 56.2 fps (p95 33.2 ms, 3 frames > 50 ms), first frame 1.16 s³ |
+| SVG fallback, context loss, StrictMode | real Chrome and the development server | context lost while waiting and during a spin, a renderer that cannot start, no WebGL: the SVG wheel shows the server's number, 1 request per round, header balance = balance after the round, 0 CSP violations; StrictMode: 3 rounds, 3 distinct keys, nothing left |
+| Reduced motion | real Chrome | result 447 ms after the answer, 2 frames |
+| Keyboard | real Chrome, visitor and player, 1440 and 375 px | order: skip link, name, EN, BG, (balance), account, Lobby, Roulette, Wallet, game card, Diagnostics; the skip link focuses `main`; every stop has a visible focus indicator (the game card draws its 2 px gold outline on the card through `:has(a:focus-visible)`, checked in Chrome) |
+| Error, loading and empty states | real Chrome, EN and BG at 375 px | session check failed (500), status service unreachable, session check pending, wallet read failed, history read failed, a new player's wallet: each with its message and action, no overflow |
+| Session check: normal, slow, failed | real Chrome, player and visitor, 412 and 1350 px | one session request per load; the welcome page never shown to a returning player; the failure message and "Try again" on `/` |
+| Contrast | `theme/contrast.test.ts` (Vitest); Lighthouse | every pair of §3 tested; Accessibility 100 in every run |
+| Fixes made in R8 | | below `sm` the header's language and account group is a full-width row (its right edge moved between 257, 329 and 359 px with the session state); the reserved navigation row on `/profile` and `/` |
+
+³ The wheel code is the same as in R6f, which measured 855 ms, 57.0 fps and p95 17.0 ms. The difference is run-to-run variance on a
+loaded machine; R7/R8 change no wheel file.
+
+### Automated checks (final working tree, before the commit)
+
+| Check | Result |
+|---|---|
+| Lint, typecheck, production build | green |
+| Vitest | **726 tests in 57 files, green** (122 s, machine load 40 %) |
+| Playwright, whole suite | **16/16** (6.2 min), first run after the corrections |
+| `npm audit --omit=dev` | 1 high: `react-router` 8.5.0, addressed by the following commit (`fix(deps)`) |
+
+**Earlier failures, kept and not counted as resolved:**
+- **Playwright, 2026-12-01 at 11:43 (R8, before the corrections): 13/16.**
+  - In `w2-16-admin-bootstrap`, the profile showed "Sign-in status unavailable" after the test's last backend restart (11:47:42).
+  - The two W5 tests that followed got `ERR_CONNECTION_REFUSED` from the Vite server on port 5174.
+  - The e2e backend log shows one request after that start, then nothing: no error and no shutdown. Both processes ended without a trace.
+  - The output, traces and log excerpt are kept with the R8 records.
+  - It did not recur in the next two full runs (16/16 each). The cause is **unexplained**.
+- **Vitest during R7.**
+  - One full run had 5 tests over the 5 s limit (148 s, load 36 %). The four files passed alone.
+  - A verbose re-run of those files reported one test at 545,801 ms. The machine had suspended; the session later showed `ERR_NETWORK_IO_SUSPENDED`.
+  - No test or timeout was changed.
+
+### Limitations, deferred and unavailable (accepted by the owner)
+
+- **Vite chunk warning for the lazy Three.js chunk.** Accepted and documented above.
+- **Unavailable:**
+  - Lighthouse performance of the player pages (see ²);
+  - Lighthouse in Bulgarian: the CLI cannot choose the language without scripting the browser. Bulgarian layouts are covered above and by `bg-language.spec.ts`, and Accessibility 100 in Bulgarian was recorded in §1.
+- **Deferred, not performed:**
+  - the manual NVDA test;
+  - a physical phone (all phone figures are Chrome emulation);
+  - a real hidden tab (simulated).
+- **Visible trade-offs:**
+  - On desktop the welcome page's footer is below the fold.
+  - A visitor's `/` has a CLS of about 0.045 from the closing navigation row.
+
+### Production deployment requirements
+
+1. **Vercel:** automatic production deployments switched off (Settings → Git → Ignored Build Step) before any merge
+   into `main`. This is still pending (§1).
+2. **Merges:** with merge commits, in the order recorded in the integration readiness review: Week 5, the localization branch, then
+   `feature/visual-redesign`. CI must be green on each. CI runs no Playwright, so the local runs are the record.
+3. **Backend:** staging still runs the Week 3 build.
+   - Roulette needs the approval-gated Week 4 rollout (V8, V9; [`roulette-rollout.md`](../../infrastructure/roulette-rollout.md)).
+   - Until then the page reports roulette as unavailable, and the wallet keeps working.
+4. **`vercel.json` needs no change:**
+   - its CSP allowed every check above (0 violations; Three.js uses no `eval`, workers or `blob:`; the favicon is same-origin);
+   - the lazy chunks are hashed files under `/assets/`, covered by the immutable cache rule.
+5. **Environment:** no environment variable is needed; `VITE_API_BASE_URL` stays unset.
+6. **Before public access:** the NVDA test and a physical phone.

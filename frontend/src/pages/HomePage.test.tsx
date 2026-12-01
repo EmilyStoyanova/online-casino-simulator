@@ -23,7 +23,8 @@ describe('Home page', () => {
     backend()
     renderApp('/')
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Learn the odds. Play without risk.')
+    // After the session check (until then `/` shows only a loading status, R7/R8).
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Learn the odds. Play without risk.')
     const account = screen.getByRole('region', { name: 'Your account' })
     expect(await within(account).findByText(/You are signed out\./)).toBeInTheDocument()
     expect(within(account).getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')

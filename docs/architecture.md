@@ -289,6 +289,7 @@ which is the source of truth. Controllers and DTOs implement it, and contract te
 frontend/src
 ├── components/   reusable presentational components (layout, navigation, buttons, cards, coins)
 ├── pages/        route-level screens (home/lobby, login, register, profile, roulette, wallet)
+├── routes/       the lazily loaded pages behind the sign-in and their preloading (§4.2)
 ├── features/     feature slices: hooks + components per use case
 │                 (auth, profile, system-status, wallet, roulette)
 ├── games/        Game rendering: the roulette wheel in Three.js and its SVG fallback (ADR-0008)
@@ -335,20 +336,23 @@ frontend/src
 ```tsx
 <AuthProvider>
   <WalletProvider>
+    <PreloadPlayerPages />
     <AppLayout>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route element={<RequireAuth />}>
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route element={<PlayerOnly />}>
-            <Route path="/roulette" element={<RoulettePage />} />
-            <Route path="/wallet" element={<WalletPage />} />
+      <Suspense fallback={<PageLoading />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route element={<PlayerOnly />}>
+              <Route path="/roulette" element={<RoulettePage />} />
+              <Route path="/wallet" element={<WalletPage />} />
+            </Route>
           </Route>
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </AppLayout>
   </WalletProvider>
 </AuthProvider>
@@ -363,8 +367,27 @@ left the roulette page still reaches the shared balance.
 - `components/layout/MainNav` (`nav "Main"`: Lobby · Roulette · Wallet, `aria-current`) and the
   header's `BalanceBadge` are shown only to a signed-in player. The `nav "Account"` menu of Week 2 is
   unchanged. A "Skip to main content" link comes first.
-- `HomePage` is the lobby for a player (balance card, a "European roulette" card, a wallet card) and
-  stays the welcome page for visitors and administrators.
+- `HomePage` is the lobby for a player and the welcome page for visitors, administrators and a session
+  that could not be checked; while the session is first checked it shows a neutral loading status.
+
+**Code splitting (visual redesign R7).** The public pages (`/`, `/login`, `/register`, not found), the
+layout and the providers are in the main chunk. The pages behind the sign-in (`ProfilePage`,
+`RoulettePage`, `WalletPage`) are separate chunks, declared with `React.lazy` in
+`routes/playerPages.ts`; the Three.js wheel is a further chunk loaded only at "Review bets" (§4.6).
+
+- While a page chunk loads, the layout stays and `components/PageLoading` (a polite status line of
+  screen height) stands in for the page.
+- No waterfall on a direct visit or reload: `main.tsx` calls `preloadRoute(location.pathname)`
+  before the first render, so the page chunk downloads in parallel with the main chunk and the session
+  check.
+- After a sign-in, `PreloadPlayerPages` loads the other page chunks while the browser is idle, so
+  navigation between Lobby, Roulette and Wallet does not wait for the network.
+- Layout stability. Nothing about the session is stored in the browser for any of this (§4.1).
+  - The account menu has a row of fixed height below `sm`.
+  - While the session is checked on a page load (`features/auth/useInitialSessionCheck`), `/` shows only `PageLoading`: neither the welcome page nor the lobby.
+  - During the same check, `MainNav` keeps its place on `/`, `/profile`, `/roulette` and `/wallet` with an empty row of the same height (no links, `aria-hidden`). The row closes again for a visitor or an administrator.
+  - The welcome version of `/` is at least screen-high, so the footer stays below the fold when that row closes.
+  - "Try again" after a failed check keeps the page the user sees.
 
 ### 4.3 Wallet state (`WalletProvider`)
 

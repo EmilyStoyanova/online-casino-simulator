@@ -8,7 +8,9 @@ import { useAuth } from './useAuth'
 
 function StatusCard({ title, busy, children }: { title: string; busy?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-1 items-start justify-center sm:items-center">
+    // While checking, the card takes the height of the screen, so the footer does not jump when the page
+    // appears (R7, layout stability).
+    <div className={`flex flex-1 items-start justify-center sm:items-center ${busy ? 'min-h-dvh' : ''}`}>
       <section aria-labelledby="require-auth-heading" className={`${card} max-w-md sm:p-8`}>
         <h1 id="require-auth-heading" className="mb-4 text-xl font-semibold tracking-tight text-gold">
           {title}

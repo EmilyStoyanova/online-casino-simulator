@@ -5,9 +5,11 @@ import { CardsArt } from '../components/illustrations/CardsArt'
 import { LearnArt } from '../components/illustrations/LearnArt'
 import { RouletteArt } from '../components/illustrations/RouletteArt'
 import { PageHeader } from '../components/layout/PageHeader'
+import { PageLoading } from '../components/PageLoading'
 import { Pill } from '../components/Pill'
 import { AccountPanel } from '../features/auth/AccountPanel'
 import { useAuth } from '../features/auth/useAuth'
+import { useInitialSessionCheck } from '../features/auth/useInitialSessionCheck'
 import { houseEdgePercent } from '../features/roulette/oddsRules'
 import { useRouletteAvailability } from '../features/roulette/rouletteAvailability'
 import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
@@ -60,7 +62,7 @@ function AccountAndStatus({ player }: { player: boolean }) {
   )
 }
 
-/** The introduction for visitors, administrators and while the session is being checked. */
+/** The introduction for visitors and administrators, and when the session could not be checked. */
 function Welcome({ administrator }: { administrator: boolean }) {
   const { t } = useI18n()
   return (
@@ -130,16 +132,27 @@ function PlayerLobby({ user }: { user: UserProfile }) {
 }
 
 /**
- * `/`: the player lobby for a signed-in player, otherwise the welcome introduction. The account panel
- * and the platform status keep their place in the tree in both versions, so the switch from
- * "checking" to the lobby neither remounts them nor asks for the platform status again.
+ * `/`: the player lobby for a signed-in player, otherwise the welcome introduction. While the session
+ * is checked on a page load it is neither: the neutral `PageLoading` line stands in, so a returning
+ * player never sees the welcome page first and the page does not jump when the lobby replaces it
+ * (R7/R8, layout stability). The welcome page follows a confirmed visitor, an administrator, or a check
+ * that failed (`unknown`, with its message in the account panel). "Try again" after a failed check keeps
+ * the page; the account panel says that the status is being checked. The account panel
+ * and the platform status are mounted once the session is known, so the platform status is requested
+ * once.
+ *
+ * The welcome version is at least screen-high, like the loading line: when the navigation row kept for
+ * a player closes for a visitor, the footer stays below the fold instead of moving into view together
+ * with the page.
  */
 export function HomePage() {
   const { state } = useAuth()
+  const initialCheck = useInitialSessionCheck()
+  if (initialCheck) return <PageLoading />
   const player = state.status === 'authenticated' && state.user.role === 'PLAYER' ? state.user : null
 
   return (
-    <div className={player ? 'flex flex-col gap-12' : 'flex flex-col items-center gap-10 text-center'}>
+    <div className={player ? 'flex flex-col gap-12' : 'flex min-h-dvh flex-col items-center gap-10 text-center'}>
       {player ? <PlayerLobby user={player} /> : <Welcome administrator={state.status === 'authenticated'} />}
       <div className={player ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-4xl'}>
         <AccountAndStatus player={player !== null} />
