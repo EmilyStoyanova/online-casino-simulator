@@ -971,7 +971,7 @@ loaded machine; R7/R8 change no wheel file.
 | Lint, typecheck, production build | green |
 | Vitest | **726 tests in 57 files, green** (122 s, machine load 40 %) |
 | Playwright, whole suite | **16/16** (6.2 min), first run after the corrections |
-| `npm audit --omit=dev` | 1 high: `react-router` 8.5.0, addressed by the following commit (`fix(deps)`) |
+| `npm audit --omit=dev` | 1 high: `react-router` 8.5.0, addressed by the following commit (`fix(deps)`, below) |
 
 **Earlier failures, kept and not counted as resolved:**
 - **Playwright, 2026-12-01 at 11:43 (R8, before the corrections): 13/16.**
@@ -982,8 +982,53 @@ loaded machine; R7/R8 change no wheel file.
   - It did not recur in the next two full runs (16/16 each). The cause is **unexplained**.
 - **Vitest during R7.**
   - One full run had 5 tests over the 5 s limit (148 s, load 36 %). The four files passed alone.
-  - A verbose re-run of those files reported one test at 545,801 ms. The machine had suspended; the session later showed `ERR_NETWORK_IO_SUSPENDED`.
+  - A verbose re-run of those files reported one test at 545,801 ms.
+  - **Explained:** the Windows System log (Power-Troubleshooter) records a sleep from 19:06:20 to 19:15:26 on 2026-11-30, which is 546 s, during that run.
   - No test or timeout was changed.
+
+### Security patch: `react-router` 8.5.0 → 8.5.3 (separate commit, approved by the owner)
+
+- **Advisories** (from `npm audit --json`; both for `>=8.0.0 <8.5.1`, both fixed from 8.5.1):
+
+  | Advisory | Title | CWE | CVSS |
+  |---|---|---|---|
+  | GHSA-2rq8-3rm6-2w8f | Unauthenticated denial of service via unbounded route-manifest path expansion during SSR document rendering | CWE-400, CWE-407 | 7.5 |
+  | GHSA-qhgm-jj2j-75wj | Prototype Pollution via vendored turbo-stream deserializer | CWE-1321 | 7.4 |
+
+  The app uses declarative routing in a browser-only SPA (`BrowserRouter`): no server rendering and no
+  framework-mode data decoding. The update removes the advisories regardless.
+- **Change:**
+  - `npm install react-router@8.5.3`, with no `npm audit fix`;
+  - `package.json` `^8.5.0` → `^8.5.3`;
+  - the lockfile changes only the `react-router` entry (version, URL, integrity).
+  - The dependencies (`cookie-es` ^3.1.1, `@remix-run/route-pattern` ^0.22.1) and peer ranges (React ≥ 19.2.7; React 19.3.1 is installed) are the same as in 8.5.0.
+- **Verified with 8.5.3:**
+  - lint, typecheck and the build;
+  - Vitest **726/726**;
+  - Playwright **16/16**;
+  - every page in EN and BG at 320–1440 px in real Chrome under the production CSP: routes, guards, lazy pages, navigation, keyboard, error states. No overflow, no CSP violation, no unexpected console error.
+- **`npm audit --omit=dev`: 0 vulnerabilities.**
+- **The full `npm audit` (development tools only) still reports 10.** These are not production dependencies and are outside this patch:
+  - 1 critical: `cross-spawn` 7.0.0–7.0.6, GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files;
+  - 9 moderate: `minimatch` (GHSA-g3hv-75wg-m249) and the `eslint` / `typescript-eslint` chain.
+
+  The lockfile has these versions unchanged from before the patch. They are recommended as a separate development-tooling update.
+- **Failures during the patch verification, kept and not counted as resolved:**
+  - **Vitest, 13:28 (26 of 726 failed, 24 of them `Test timed out in 5000ms`).**
+    - **Explained:** the System log records a sleep from 13:28:20 to 13:32:20 ("System Idle", woken by the power button) during that run.
+    - The next run kept the system awake for its duration only (`SetThreadExecutionState`; no power setting changed) and passed 726/726.
+  - **Playwright, 13:36 (13/16).**
+    - The test worker of "Scenario 5 — backend unavailable" exited with code 3221226505 (`0xC0000409`) after the test had stopped the e2e backend.
+    - Its `finally` never restarted the backend, so both "Scenario 6" tests got `ECONNREFUSED :8091`. "Scenario 7" restarted the backend, and the rest passed.
+    - The next run passed 16/16.
+  - **Real-Chrome page check, 13:51.**
+    - At 1024 px the browser got `ERR_CONNECTION_REFUSED` from the isolated `vite preview` server; the backend log simply stops receiving requests.
+    - The re-run passed.
+  - **Pattern:**
+    - In this failure, in the 11:43 Playwright failure above (the Vite server on 5174) and in the worker crash, a Node.js 24.15.0 process on this machine ended without a trace.
+    - No `hs_err` file was written, and there was no `node.exe` event in the Application log. No sleep was recorded at 11:43–11:48 or at 13:36–13:43.
+    - Not reproducible on demand. The cause is **unexplained**.
+    - It concerns the local test runner and servers, not the application in the browser (react-router runs in the page). It should be watched when Playwright moves to CI (Week 11).
 
 ### Limitations, deferred and unavailable (accepted by the owner)
 
