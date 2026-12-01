@@ -1012,7 +1012,7 @@ loaded machine; R7/R8 change no wheel file.
   - 1 critical: `cross-spawn` 7.0.0–7.0.6, GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files;
   - 9 moderate: `minimatch` (GHSA-g3hv-75wg-m249) and the `eslint` / `typescript-eslint` chain.
 
-  The lockfile has these versions unchanged from before the patch. They are recommended as a separate development-tooling update.
+  The lockfile has these versions unchanged from before the patch. They were addressed by a separate development-tooling update ([below](#security-update-development-tooling-eslint-typescript-eslint-cross-spawn-minimatch)).
 - **Failures during the patch verification, kept and not counted as resolved:**
   - **Vitest, 13:28 (26 of 726 failed, 24 of them `Test timed out in 5000ms`).**
     - **Explained:** the System log records a sleep from 13:28:20 to 13:32:20 ("System Idle", woken by the power button) during that run.
@@ -1029,6 +1029,50 @@ loaded machine; R7/R8 change no wheel file.
     - No `hs_err` file was written, and there was no `node.exe` event in the Application log. No sleep was recorded at 11:43–11:48 or at 13:36–13:43.
     - Not reproducible on demand. The cause is **unexplained**.
     - It concerns the local test runner and servers, not the application in the browser (react-router runs in the page). It should be watched when Playwright moves to CI (Week 11).
+
+### Security update: development tooling (eslint, typescript-eslint, cross-spawn, minimatch)
+
+Separate commit, approved by the owner (2026-12-01). Development dependencies only: nothing in the
+production bundle changes.
+
+- **Advisories** (from `npm audit --json` and the GitHub Advisory Database):
+
+  | Advisory | Package (installed) | Severity | Fixed in | Path |
+  |---|---|---|---|---|
+  | GHSA-ghv9-86vm-4v8m (CVE-2026-137199, CWE-78): command injection on Windows when spawning batch files | `cross-spawn` 7.0.6 | critical, CVSS 4.0 9.2 | 7.1.0 | `eslint` → `cross-spawn` |
+  | GHSA-g3hv-75wg-m249 (CVE-2026-118764, CWE-405): denial of service via glob-pattern amplification | `minimatch` 10.2.6 | moderate, CVSS 4.0 6.9 | 11.0.1 | `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree` |
+
+  - The other 8 audit findings were the `eslint` / `typescript-eslint` packages that depend on that `minimatch`.
+  - The cross-spawn 7.1.0 and 7.1.1 release notes also name GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, which were not yet in the GitHub Advisory Database. 7.1.2 contains both fixes.
+- **Exposure:**
+  - `cross-spawn` is used only by ESLint, for `--init`, `--mcp`, `--inspect-config` and `--env-info`, with fixed arguments; `npm run lint` does not spawn anything.
+  - `minimatch` only receives the patterns of our own ESLint configuration.
+  - Neither was reachable with untrusted input here.
+- **Change** (minor and patch updates within the existing major versions; no `npm audit fix`, no unrelated upgrade, no new direct dependency):
+  - `package.json`:
+    - `eslint` `^10.13.0` → `^10.15.0`;
+    - `typescript-eslint` `^8.72.1` → `^8.73.0`.
+
+    These are the first releases that depend on `minimatch` `^11`.
+  - Lockfile, 18 entries, all `dev`:
+    - `eslint` 10.15.0;
+    - `typescript-eslint` and its `@typescript-eslint/*` packages 8.73.0;
+    - `@eslint/config-array` 0.23.6;
+    - `minimatch` 10.2.6 → 11.0.9;
+    - `brace-expansion` 5.0.13;
+    - a nested `semver` 7.8.6;
+    - `cross-spawn` 7.0.6 → 7.1.2, within ESLint's `^7.0.6`, with no `package.json` change;
+    - one new transitive package, `@isaacs/nonrecursive-glob-match` 1.1.0 (a `minimatch` 11 dependency, by the same author).
+  - The ESLint packages were resolved with `--before=2026-11-17`, so only releases at least two weeks old were taken.
+  - `cross-spawn` 7.1.2 (2026-11-29) is newer, because the fix itself was first released on 2026-11-28.
+- **Audit after the change:** `npm audit` **0 vulnerabilities**; `npm audit --omit=dev` **0 vulnerabilities**.
+- **Verified:**
+  - **Lint:** green, 199 files, 0 errors and 0 warnings. A probe with an unused variable and `any` was still reported, so the rules are active.
+  - **Typecheck:** green.
+  - **`eslint --env-info`:** works. It spawns `npm.cmd` through `cross-spawn` 7.1.2 on Windows.
+  - **Vitest:** **726/726** in 57 files.
+  - **Build:** green. The main chunk is byte-identical (`index-Dba9qg5_.js`, 113.96 kB gzip), because development tools do not enter the bundle.
+- **Not rerun:** Playwright and the real-Chrome page check were **not** rerun after this change. Only development tooling changed, and the production bundle is identical. The last Playwright result (16/16) is for commit `bf83d28`.
 
 ### Limitations, deferred and unavailable (accepted by the owner)
 
