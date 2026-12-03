@@ -1,49 +1,46 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { canRenderWheel } from '../../games/roulette/canvasSupport'
-import type { WheelGame } from '../../games/roulette/createWheelGame'
+import type { WheelGame } from '../../games/roulette/wheelGame'
 import { useI18n } from '../../i18n/useI18n'
-import { EUROPEAN_WHEEL_ORDER, numberColor } from './rouletteNumbers'
+import { PocketList } from './PocketList'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { loadWheelModule } from './wheelLoader'
 
-/** What a later task (W5-07) may do with the wheel: show the number the server returned. */
+/** What the spin flow may do with the wheel: show the number the server returned. */
 export interface RouletteWheelHandle {
-  /** Turns the wheel to the server's `winningNumber`; rejects while the wheel is not shown. */
+  /**
+   * Turns the wheel to the server's `winningNumber`. While the wheel is still loading it waits for it
+   * (the caller bounds the wait, `REVEAL_LIMIT_MS`); it rejects when the wheel cannot be shown or is gone.
+   */
   spinTo: (winningNumber: number) => Promise<void>
 }
 
 type Status = 'loading' | 'ready' | 'unavailable'
 
-type WheelModule = typeof import('../../games/roulette/createWheelGame')
-let wheelModule: Promise<WheelModule> | null = null
+const notShown = () => new Error('The wheel is not shown.')
 
-/**
- * Loads the Phaser chunk once for the whole page (StrictMode's trial mount and the real mount share
- * one request). A failed load is forgotten, so a later mount can try again.
- */
-function loadWheelModule(): Promise<WheelModule> {
-  wheelModule ??= import('../../games/roulette/createWheelGame').catch((error: unknown) => {
-    wheelModule = null
-    throw error
+/** A game that will exist once the chunk has loaded, or never (no canvas, failed load, unmounted). */
+function pendingGame() {
+  let resolve: (game: WheelGame) => void = () => undefined
+  let reject: (error: Error) => void = () => undefined
+  const promise = new Promise<WheelGame>((res, rej) => {
+    resolve = res
+    reject = rej
   })
-  return wheelModule
+  promise.catch(() => undefined) // nobody may be waiting
+  return { promise, resolve, reject }
 }
 
-const colorName = { RED: 'colorWord.RED', BLACK: 'colorWord.BLACK', GREEN: 'colorWord.GREEN' } as const
-
-const pocketStyle = {
-  RED: 'bg-rose-700 text-white',
-  BLACK: 'bg-zinc-900 text-white ring-1 ring-zinc-700',
-  GREEN: 'bg-emerald-700 text-white',
-} as const
-
 /**
- * The European roulette wheel, drawn by Phaser (W5-P01). React owns the page, the data and the API
- * calls; Phaser only draws the wheel and, when asked through the ref, animates it to a number the
- * server returned. The canvas is decorative (`aria-hidden`); the same information is in the HTML
- * below it.
+ * The European roulette wheel, drawn by Three.js in 3D (ADR-0008; the SVG wheel without WebGL or after
+ * a lost context). React owns the page,
+ * the data and the API calls; the renderer only draws the wheel and, when asked through the ref, turns
+ * it to a number the server returned. The canvas is decorative (`aria-hidden`); the caption (visually
+ * hidden) and the pocket order describe it in HTML.
  *
- * Phaser is loaded with a dynamic `import()` when this component mounts, so other pages never download
- * it. Exactly one game exists per mounted component, also under StrictMode's trial mount, and it is
+ * The roulette page mounts it only in the spin scene, after the bets were confirmed; the renderer's chunk
+ * is loaded on demand (`wheelLoader`, preloaded on "Review bets"), so other pages never download it.
+ * Exactly one game exists per mounted component, also under StrictMode's trial mount, and it is
  * destroyed (canvas removed) on unmount. Without canvas support, or if the chunk cannot be loaded, the
  * wheel is replaced by a short notice and the description stays.
  */
@@ -51,6 +48,7 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
   const { t } = useI18n()
   const container = useRef<HTMLDivElement>(null)
   const game = useRef<WheelGame | null>(null)
+  const waiting = useRef<ReturnType<typeof pendingGame> | null>(null)
   const reducedMotion = usePrefersReducedMotion()
   const reducedMotionNow = useRef(reducedMotion)
   const [status, setStatus] = useState<Status>('loading')
@@ -66,8 +64,10 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
     const parent = container.current
     if (parent === null) return undefined
     let mounted = true
+    const pending = pendingGame()
+    waiting.current = pending
 
-    // Without canvas the Phaser chunk is not even downloaded (its feature detection would fail).
+    // Without canvas no wheel chunk is downloaded (the numerals of the 3D wheel need a 2D canvas).
     const loaded = canRenderWheel(parent.ownerDocument)
       ? loadWheelModule()
       : Promise.reject(new Error('This browser cannot draw the roulette wheel.'))
@@ -76,16 +76,20 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
         if (!mounted) return undefined // StrictMode's trial mount, or left before the chunk arrived
         const created = createWheelGame(parent, { reducedMotion: reducedMotionNow.current })
         game.current = created
+        pending.resolve(created)
         return created.ready.then(() => {
           if (mounted) setStatus('ready')
         })
       })
       .catch(() => {
+        pending.reject(notShown())
         if (mounted) setStatus('unavailable')
       })
 
     return () => {
       mounted = false
+      pending.reject(notShown())
+      if (waiting.current === pending) waiting.current = null
       game.current?.destroy()
       game.current = null
     }
@@ -94,40 +98,36 @@ export function RouletteWheel({ ref }: { ref?: Ref<RouletteWheelHandle> }) {
   useImperativeHandle(
     ref,
     () => ({
-      spinTo: (winningNumber) =>
-        game.current ? game.current.spinTo(winningNumber) : Promise.reject(new Error('The wheel is not shown.')),
+      spinTo: (winningNumber) => {
+        if (game.current) return game.current.spinTo(winningNumber)
+        if (waiting.current) return waiting.current.promise.then((created) => created.spinTo(winningNumber))
+        return Promise.reject(notShown())
+      },
     }),
     [],
   )
 
   return (
     <figure aria-labelledby={captionId} className="flex flex-col items-center gap-4">
-      <div className="relative aspect-square w-full max-w-sm">
-        {/* Phaser owns this element's children (its canvas); React renders nothing inside it. */}
+      {/* The 3D wheel is seen at an angle from above, so its stage is wider than tall. */}
+      <div className="relative aspect-[5/4] w-full max-w-xl bg-radial from-glow/80 via-glow/25 to-transparent to-70%">
+        {/* The renderer owns this element's children (its canvas or SVG); React renders nothing inside it. */}
         <div ref={container} aria-hidden="true" data-testid="roulette-wheel-canvas" className="absolute inset-0" />
         <div aria-live="polite" className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
-          {status === 'loading' && <p className="text-sm text-zinc-400">{t('wheel.loading')}</p>}
-          {status === 'unavailable' && <p className="text-sm leading-relaxed text-zinc-300">{t('wheel.unavailable')}</p>}
+          {status === 'loading' && <p className="text-sm text-ink-muted">{t('wheel.loading')}</p>}
+          {status === 'unavailable' && <p className="text-sm leading-relaxed text-ink">{t('wheel.unavailable')}</p>}
         </div>
       </div>
-      <figcaption id={captionId} className="text-center text-sm text-zinc-300">
+      <figcaption id={captionId} className="sr-only">
         {t('wheel.caption')}
       </figcaption>
-      <details className="w-full max-w-sm text-sm text-zinc-300">
-        <summary className="inline-flex min-h-6 cursor-pointer items-center rounded-md text-zinc-200 max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
+      <details className="w-full max-w-md text-sm text-ink-muted">
+        <summary className="inline-flex min-h-6 cursor-pointer items-center rounded-md text-ink-muted max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           {t('wheel.pocketOrder')}
         </summary>
-        <ol aria-label={t('wheel.pocketsLabel')} className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-8">
-          {EUROPEAN_WHEEL_ORDER.map((value) => {
-            const color = numberColor(value)
-            return (
-              <li key={value} className={`rounded-md py-1 text-center text-xs font-semibold tabular-nums ${pocketStyle[color]}`}>
-                {value}
-                <span className="sr-only"> {t(colorName[color])}</span>
-              </li>
-            )
-          })}
-        </ol>
+        <div className="mt-3">
+          <PocketList />
+        </div>
       </details>
     </figure>
   )

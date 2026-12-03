@@ -186,14 +186,14 @@ export function ProfileForm({
         disabled={busy}
       />
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800 pt-5">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <button type="submit" disabled={!dirty || busy} className={primaryButton}>
           {saving ? t('common.saving') : t('profile.save')}
         </button>
         <button type="button" onClick={discard} disabled={!dirty || busy} className={secondaryButton}>
           {t('profile.discard')}
         </button>
-        <p aria-live="polite" className="text-sm text-zinc-400">
+        <p aria-live="polite" className="text-sm text-ink-muted">
           {dirty && !saving ? t('profile.unsaved') : ''}
         </p>
       </div>

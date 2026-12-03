@@ -115,7 +115,7 @@ describe('Profile page: access', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it('is reachable from the header and the account panel once signed in', async () => {
+  it('is reachable from the header once signed in, also from the lobby', async () => {
     backend()
     renderApp('/')
     const user = userEvent.setup()
@@ -124,8 +124,11 @@ describe('Profile page: access', () => {
     expect(await screen.findByRole('heading', { name: 'My profile' })).toBeInTheDocument()
     expect(within(header()).getByRole('link', { name: 'My profile' })).toHaveAttribute('aria-current', 'page')
 
+    // From the lobby (W2-16 as amended 2026-11-26: no account panel there) the header leads to the profile.
     await user.click(screen.getByRole('link', { name: /Online Casino Simulator/ }))
-    await user.click(within(await screen.findByRole('region', { name: 'Your account' })).getByRole('link', { name: 'Edit profile' }))
+    await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice' })
+    expect(screen.queryByRole('region', { name: 'Your account' })).not.toBeInTheDocument()
+    await user.click(within(header()).getByRole('link', { name: 'My profile' }))
     expect(await screen.findByRole('heading', { name: 'My profile' })).toBeInTheDocument()
   })
 
@@ -175,7 +178,7 @@ describe('Profile page: viewing and editing', () => {
     expect(saveButton()).toBeDisabled()
   })
 
-  it('saves a new display name and shows it in the header and account panel without a reload', async () => {
+  it('saves a new display name and shows it in the details and the header without a reload, also in the lobby', async () => {
     const api = backend()
     const user = await openProfile()
 
@@ -196,7 +199,8 @@ describe('Profile page: viewing and editing', () => {
     expect(saveButton()).toBeDisabled()
 
     await user.click(screen.getByRole('link', { name: /Online Casino Simulator/ }))
-    expect(within(await screen.findByRole('region', { name: 'Your account' })).getByText('Alice B.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Alice B.' })).toBeInTheDocument()
+    expect(within(header()).getByText('Alice B.')).toBeInTheDocument()
     // No extra request was needed for that.
     expect(api.requestsTo(CURRENT_USER)).toHaveLength(1)
   })

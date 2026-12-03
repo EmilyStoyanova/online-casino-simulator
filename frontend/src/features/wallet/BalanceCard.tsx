@@ -1,12 +1,12 @@
 import { useId } from 'react'
-import { secondaryButton } from '../../components/buttonStyles'
+import { compactSecondaryButton } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
+import { CoinIcon } from '../../components/CoinIcon'
 import { Coins } from '../../components/Coins'
+import { focusRing } from '../../components/focusRing'
 import { FormAlert } from '../../components/form/FormAlert'
 import { useI18n } from '../../i18n/useI18n'
 import { useWallet } from './useWallet'
-
-const compact = 'px-3 py-1.5'
 
 /**
  * The player's balance as a card (§6.1): the lobby, the roulette page and the wallet page. A
@@ -25,7 +25,7 @@ export function BalanceCard() {
   return (
     <section aria-labelledby={headingId} aria-busy={busy} className={`${card} flex flex-col`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
+        <h2 id={headingId} className="text-lg font-semibold text-ink">
           {t('balance.heading')}
         </h2>
         {state.status === 'loaded' && (
@@ -33,7 +33,7 @@ export function BalanceCard() {
             type="button"
             onClick={refresh}
             disabled={state.refresh === 'refreshing'}
-            className={`${secondaryButton} ${compact}`}
+            className={compactSecondaryButton}
           >
             {state.refresh === 'refreshing' ? t('common.refreshing') : t('common.refresh')}
           </button>
@@ -42,17 +42,17 @@ export function BalanceCard() {
 
       {state.status === 'loading' && (
         <div className="mt-3 space-y-2">
-          <div aria-hidden="true" className="h-9 w-40 animate-pulse rounded-lg bg-zinc-800" />
-          <p className="text-sm text-zinc-400">{t('balance.loading')}</p>
+          <div aria-hidden="true" className="h-9 w-40 animate-pulse rounded-control bg-surface-overlay" />
+          <p className="text-sm text-ink-muted">{t('balance.loading')}</p>
         </div>
       )}
 
       {state.status === 'failed' && (
         <div className="mt-3 space-y-3">
-          <p className="text-2xl font-semibold text-zinc-100">{t('balance.unavailable')}</p>
-          <p className="text-sm text-zinc-400">{t(state.message)}</p>
+          <p className="text-2xl font-semibold text-ink">{t('balance.unavailable')}</p>
+          <p className="text-sm text-ink-muted">{t(state.message)}</p>
           <div>
-            <button type="button" onClick={refresh} className={`${secondaryButton} ${compact}`}>
+            <button type="button" onClick={refresh} className={compactSecondaryButton}>
               {t('common.tryAgain')}
             </button>
           </div>
@@ -61,16 +61,17 @@ export function BalanceCard() {
 
       {state.status === 'loaded' && (
         <div className="mt-3 space-y-2">
-          <p className="text-3xl font-bold tracking-tight text-zinc-50">
+          <p className="flex items-center gap-3 text-3xl font-bold tracking-tight text-gold">
+            <CoinIcon className="size-8" />
             <Coins amount={state.balance} />
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-ink-muted">
             {state.updatedAt === null ? t('balance.fromRound') : t('balance.updated', { time: dateTime(state.updatedAt) })}
           </p>
           {state.refresh === 'failed' && (
             <FormAlert tone="error">
               {t('balance.refreshFailed')}{' '}
-              <button type="button" onClick={refresh} className="font-semibold underline underline-offset-2">
+              <button type="button" onClick={refresh} className={`rounded-sm font-semibold underline underline-offset-2 ${focusRing}`}>
                 {t('common.tryAgain')}
               </button>
             </FormAlert>
@@ -78,7 +79,7 @@ export function BalanceCard() {
         </div>
       )}
 
-      <p className="mt-4 text-xs text-zinc-400">{t('balance.noMonetaryValue')}</p>
+      <p className="mt-4 text-xs text-ink-muted">{t('balance.noMonetaryValue')}</p>
     </section>
   )
 }

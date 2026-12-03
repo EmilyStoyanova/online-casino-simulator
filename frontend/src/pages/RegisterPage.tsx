@@ -3,9 +3,9 @@ import { AuthCard } from '../components/layout/AuthCard'
 import { RegisterForm } from '../features/auth/RegisterForm'
 import { loginPath, useReturnPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
+import { textLink as linkClasses } from '../components/linkStyles'
+import { statusTones } from '../components/statusTones'
 import { useI18n } from '../i18n/useI18n'
-
-const linkClasses = 'font-semibold text-emerald-300 underline-offset-2 hover:underline'
 
 export function RegisterPage() {
   const { state } = useAuth()
@@ -22,7 +22,7 @@ export function RegisterPage() {
     <AuthCard
       title={t('register.title')}
       description={
-        <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-amber-200">
+        <p className={`rounded-control border px-3.5 py-3 ${statusTones.warning}`}>
           {t('register.disclaimer')}
         </p>
       }

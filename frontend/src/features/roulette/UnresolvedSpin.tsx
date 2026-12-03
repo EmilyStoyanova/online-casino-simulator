@@ -32,13 +32,13 @@ export function UnresolvedSpin({
   const bets = slipFromRequest(attempt.request)
   return (
     <div className="space-y-4" aria-busy={retrying}>
-      <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-zinc-100 focus:outline-none">
+      <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-ink focus:outline-none">
         {retrying ? t('spin.waiting') : t('spin.notConfirmed')}
       </h3>
       {!retrying && message && <FormAlert tone="error">{t(message)}</FormAlert>}
       <BetRows bets={bets} />
       <Totals bets={bets} />
-      <p className="text-xs leading-relaxed text-zinc-400">{t('spin.pausedNote')}</p>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('spin.pausedNote')}</p>
       <div className="flex flex-col gap-2">
         <button
           type="button"

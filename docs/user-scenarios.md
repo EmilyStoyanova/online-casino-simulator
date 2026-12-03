@@ -32,7 +32,7 @@ a balance never becomes negative.
   the wallet in one transaction; a repeated key returns the stored round. Play limits come with the
   responsible-play features (S6, Weeks 9–10).
 - **Frontend (Week 5, feature branch only: not merged, not deployed):** steps 1 and 3. The player
-  chooses chips and bets, reviews them and confirms. The Phaser wheel turns to the server's number
+  chooses chips and bets, reviews them and confirms. The 3D wheel turns to the server's number
   before the result (each bet's outcome, the totals, the new balance) is shown, with the same weight
   for a win and a loss. A spin whose answer is lost stays "not confirmed" until the player retries it
   with the same key. Verified locally against the real backend (two rounds, a replay and a lost answer;

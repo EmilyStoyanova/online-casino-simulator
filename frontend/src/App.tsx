@@ -1,17 +1,32 @@
+import { Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppLayout } from './components/layout/AppLayout'
+import { PageLoading } from './components/PageLoading'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { PlayerOnly } from './features/auth/PlayerOnly'
 import { RequireAuth } from './features/auth/RequireAuth'
+import { useAuth } from './features/auth/useAuth'
 import { WalletProvider } from './features/wallet/WalletProvider'
 import { LocaleProvider } from './i18n/LocaleProvider'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
-import { RoulettePage } from './pages/RoulettePage'
-import { WalletPage } from './pages/WalletPage'
+import { preloadPlayerPages, ProfilePage, RoulettePage, WalletPage } from './routes/playerPages'
+
+/** Once a user is signed in, the pages behind the sign-in are loaded while the browser is idle (R7). */
+function PreloadPlayerPages() {
+  const { state } = useAuth()
+  const signedIn = state.status === 'authenticated'
+  useEffect(() => {
+    if (!signedIn) return undefined
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200))
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout
+    const handle = idle(() => preloadPlayerPages())
+    return () => cancel(handle)
+  }, [signedIn])
+  return null
+}
 
 /**
  * The application inside a router (`BrowserRouter` in `main.tsx`, `MemoryRouter` in tests). Pages that
@@ -19,26 +34,32 @@ import { WalletPage } from './pages/WalletPage'
  * one level deeper, under `<Route element={<PlayerOnly />}>`. `WalletProvider` sits above the layout and
  * the routes, so the header and every page share one balance and navigation never reloads it.
  * `LocaleProvider` is outermost: changing the language re-renders the texts and keeps every other state.
+ *
+ * The pages behind the sign-in are separate chunks (`routes/playerPages`); while one loads, the layout
+ * stays and `PageLoading` stands in for the page.
  */
 export function App() {
   return (
     <LocaleProvider>
       <AuthProvider>
         <WalletProvider>
+          <PreloadPlayerPages />
           <AppLayout>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route element={<RequireAuth />}>
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route element={<PlayerOnly />}>
-                  <Route path="/roulette" element={<RoulettePage />} />
-                  <Route path="/wallet" element={<WalletPage />} />
+            <Suspense fallback={<PageLoading />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route element={<RequireAuth />}>
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route element={<PlayerOnly />}>
+                    <Route path="/roulette" element={<RoulettePage />} />
+                    <Route path="/wallet" element={<WalletPage />} />
+                  </Route>
                 </Route>
-              </Route>
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
           </AppLayout>
         </WalletProvider>
       </AuthProvider>

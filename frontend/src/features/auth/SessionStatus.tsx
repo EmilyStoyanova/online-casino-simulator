@@ -9,8 +9,8 @@ import { useSignOut } from './useSignOut'
 export function CheckingSession() {
   const { t } = useI18n()
   return (
-    <p className="flex items-center gap-2 text-sm text-zinc-400">
-      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400/70" />
+    <p className="flex items-center gap-2 text-sm text-ink-muted">
+      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-gold/70" />
       {t('session.checking')}
     </p>
   )
@@ -27,7 +27,7 @@ export function SessionUnavailable({ returnTo }: { returnTo?: string }) {
 
   return (
     <>
-      <p className="text-sm leading-relaxed text-zinc-300">{t('session.unavailable')}</p>
+      <p className="text-sm leading-relaxed text-ink">{t('session.unavailable')}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={checkSession} className={primaryButton}>
           {t('common.tryAgain')}

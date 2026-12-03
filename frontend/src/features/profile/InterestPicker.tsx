@@ -44,8 +44,8 @@ export function InterestPicker({ id, catalog, onRetryCatalog, selected, onChange
 
   return (
     <fieldset aria-describedby={[hintId, errorId].filter(Boolean).join(' ')} className="space-y-3">
-      <legend className="text-sm font-medium text-zinc-200">{t('profile.interests')}</legend>
-      <div id={hintId} className="space-y-1 text-xs text-zinc-400">
+      <legend className="text-sm font-medium text-ink">{t('profile.interests')}</legend>
+      <div id={hintId} className="space-y-1 text-xs text-ink-muted">
         <p>{t('interests.hint', { max: MAX_INTERESTS })}</p>
         <p aria-live="polite" className={atMaximum ? 'text-amber-300' : undefined}>
           {t('interests.count', { count: selected.length, max: MAX_INTERESTS })}
@@ -54,8 +54,8 @@ export function InterestPicker({ id, catalog, onRetryCatalog, selected, onChange
       </div>
 
       {catalog.status === 'loading' && (
-        <p role="status" className="flex items-center gap-2 text-sm text-zinc-400">
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400/70" />
+        <p role="status" className="flex items-center gap-2 text-sm text-ink-muted">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-gold/70" />
           {t('interests.loading')}
         </p>
       )}
@@ -73,7 +73,7 @@ export function InterestPicker({ id, catalog, onRetryCatalog, selected, onChange
       )}
 
       {catalog.status === 'loaded' && catalog.interests.length === 0 && (
-        <p className="text-sm text-zinc-400">{t('interests.none')}</p>
+        <p className="text-sm text-ink-muted">{t('interests.none')}</p>
       )}
 
       {catalog.status === 'loaded' && catalog.interests.length > 0 && (
@@ -83,14 +83,14 @@ export function InterestPicker({ id, catalog, onRetryCatalog, selected, onChange
             return (
               <li
                 key={interest.code}
-                className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 transition has-checked:border-emerald-500/60 has-checked:bg-emerald-500/10"
+                className="rounded-control border border-line bg-surface/40 p-3 transition has-checked:border-line-accent/70 has-checked:bg-gold/10"
               >
                 <CheckboxField
                   id={`${id}-${interest.code}`}
                   label={
                     <>
-                      <span className="block font-medium text-zinc-100">{interestName(interest, locale)}</span>
-                      <span className="block text-xs text-zinc-400">{interestDescription(interest, locale)}</span>
+                      <span className="block font-medium text-ink">{interestName(interest, locale)}</span>
+                      <span className="block text-xs text-ink-muted">{interestDescription(interest, locale)}</span>
                     </>
                   }
                   checked={checked}

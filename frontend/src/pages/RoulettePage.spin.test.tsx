@@ -111,6 +111,15 @@ async function reviewAndConfirm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(slipButton('Confirm and spin'))
 }
 
+/** The numbers every wheel of this page was turned to (R6b: a wheel exists only in the spin scene). */
+const wheelTurns = () => fakeWheel.instances.flatMap((instance) => instance.spinTo.mock.calls.map(([value]) => value))
+
+/** R6b: from the result scene back to the betting table (the neutral action; no "repeat"). */
+async function backToTable(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Back to the table' }))
+  await screen.findByRole('region', { name: 'Place your bets' })
+}
+
 const unresolvedRecord = (overrides: Partial<PendingSpin> = {}): PendingSpin => ({
   version: 1,
   userId: alice.id,
@@ -128,6 +137,25 @@ afterEach(() => {
 })
 
 describe('AC-W5-07.1: review, then an explicit confirmation', () => {
+  it('Escape in the confirmation dialog is "Back to bets": nothing is sent, the bets stay, the focus returns to "Review bets"', async () => {
+    const api = backend()
+    await openRoulette()
+    const user = userEvent.setup()
+    await placeExampleBets(user)
+    await user.click(slipButton('Review bets'))
+
+    const dialog = within(slip()).getByRole('dialog', { name: 'Review your bets' })
+    expect(within(dialog).getByRole('button', { name: 'Confirm and spin' })).toBeInTheDocument()
+    // Escape fires the dialog's "cancel" event (jsdom does not dispatch it for a key press).
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+
+    expect(await within(slip()).findByRole('button', { name: 'Review bets' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(slip()).getAllByRole('listitem')).toHaveLength(2)
+    expect(posts(api)).toHaveLength(0)
+    expect(fakeWheel.instances).toHaveLength(0)
+  })
+
   it('sends nothing on page load, on placing bets or on "Review bets"; "Back to bets" changes nothing', async () => {
     const api = backend()
     await openRoulette()
@@ -192,8 +220,7 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     await reviewAndConfirm(user)
 
     const result = await screen.findByRole('region', { name: 'Result' })
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledTimes(1)
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledWith(17)
+    expect(wheelTurns()).toEqual([17])
     expect(within(result).getByRole('heading', { name: 'Result' })).toHaveFocus()
     expect(within(result).getByText('17 · Black')).toBeInTheDocument()
     expect(within(result).getByRole('status')).toHaveTextContent('Staked 30 coins, returned 360 coins, net +330 coins.')
@@ -205,10 +232,15 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     expect(within(result).getByText('Net result').nextElementSibling).toHaveTextContent('+330 coins')
     expect(within(result).getByText('Balance after this round').nextElementSibling).toHaveTextContent('1,330 coins')
     expect(within(result).getByText(/^Played/)).toHaveTextContent(/^Played 20 Nov 2026, \d\d:15 · round 6f1c2a0e\. Drawn and settled by the server\.$/)
-    // Q7: the slip is empty, no repeat-bet control; the record is gone.
+    // Q7: no repeat-bet control; the result scene shows no slip (R6e); the record is gone.
+    expect(screen.queryByRole('button', { name: /repeat|again|rebet/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Bet slip' })).not.toBeInTheDocument()
+    expect(stored()).toBeNull()
+
+    // Back at the table, the slip is empty: nothing of the round carries over.
+    await backToTable(user)
     expect(within(slip()).getByText(/No bets yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /repeat|again|rebet/i })).not.toBeInTheDocument()
-    expect(stored()).toBeNull()
   })
 
   it('shows the server balance at once, then the reconciled wallet read; never a guess before the answer', async () => {
@@ -220,9 +252,19 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     await openRoulette()
     const user = userEvent.setup()
     await placeExampleBets(user)
+    // The summary bar (below md) belongs to the table…
+    expect(screen.getByText(/^2 bets ·/)).toBeInTheDocument()
     await reviewAndConfirm(user)
     await waitFor(() => expect(spin.count()).toBe(1))
 
+    // …and is gone in the spin scene, where it would cover the wheel (R6e).
+    expect(screen.queryByText(/^2 bets ·/)).not.toBeInTheDocument()
+    // R6b: the spin scene replaces the table; the pending request is visible to everyone, the dialog is gone.
+    const stage = screen.getByRole('region', { name: 'The wheel' })
+    expect(within(stage).getByRole('heading', { name: 'The wheel' })).toHaveFocus()
+    expect(within(stage).getByText('Waiting for the server…')).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Place your bets' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     // Waiting: nothing is deducted or added by the client.
     expect(slipButton('Waiting for the server…')).toHaveAttribute('aria-disabled', 'true')
     expect(headerBalance()).toHaveAccessibleName('Balance 1,000 coins')
@@ -258,7 +300,7 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     await reviewAndConfirm(user)
 
     const result = await screen.findByRole('region', { name: 'Result' })
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledWith(0)
+    expect(wheelTurns()).toEqual([0])
     expect(within(result).getByText('0 · Green')).toBeInTheDocument()
     expect(within(result).getAllByText('Lost')).toHaveLength(2)
     expect(within(result).getByText('Net result').nextElementSibling).toHaveTextContent('−30 coins')
@@ -271,6 +313,8 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
     await placeExampleBets(user)
     await reviewAndConfirm(user)
     await screen.findByRole('region', { name: 'Result' })
+    await backToTable(user)
+    expect(screen.getByRole('heading', { name: 'Place your bets' })).toHaveFocus()
 
     await placeExampleBets(user)
     await reviewAndConfirm(user)
@@ -283,15 +327,20 @@ describe('AC-W5-07.2 / 07.3: the confirmed round', () => {
   })
 })
 
-describe('Phaser: the wheel only shows the server’s number', () => {
+describe('The wheel only shows the server’s number', () => {
   it('a failed animation does not hide the result and sends nothing again', async () => {
-    const api = backend()
+    const spin = controlled()
+    const api = backend({ spin: spin.handler })
     await openRoulette()
-    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
-    fakeWheel.live()[0]?.spinTo.mockRejectedValue(new Error('WebGL context lost'))
+    // R6b: no wheel before the confirmation.
+    expect(fakeWheel.instances).toHaveLength(0)
     const user = userEvent.setup()
     await placeExampleBets(user)
     await reviewAndConfirm(user)
+    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
+    fakeWheel.live()[0]?.spinTo.mockRejectedValue(new Error('WebGL context lost'))
+    await waitFor(() => expect(spin.count()).toBe(1))
+    await spin.respond(0, jsonResponse(spinResult))
 
     expect(await screen.findByText('17 · Black')).toBeInTheDocument()
     expect(posts(api)).toHaveLength(1)
@@ -311,14 +360,17 @@ describe('Phaser: the wheel only shows the server’s number', () => {
   })
 
   it('a wheel that never finishes delays the result at most REVEAL_LIMIT_MS', async () => {
-    backend()
+    const spin = controlled()
+    backend({ spin: spin.handler })
     await openRoulette()
-    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
-    fakeWheel.live()[0]?.spinTo.mockReturnValue(new Promise(() => undefined))
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await placeExampleBets(user)
     await reviewAndConfirm(user)
+    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
+    fakeWheel.live()[0]?.spinTo.mockReturnValue(new Promise(() => undefined))
+    await waitFor(() => expect(spin.count()).toBe(1))
+    await spin.respond(0, jsonResponse(spinResult))
 
     expect(await screen.findByText(/The wheel is turning to the number it drew/)).toBeInTheDocument()
     expect(screen.queryByText('17 · Black')).not.toBeInTheDocument()
@@ -342,8 +394,8 @@ describe('Phaser: the wheel only shows the server’s number', () => {
     await reviewAndConfirm(user)
 
     expect(await screen.findByText('17 · Black')).toBeInTheDocument()
-    expect(fakeWheel.live()[0]?.options.reducedMotion).toBe(true)
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledWith(17)
+    expect(fakeWheel.instances[0]?.options.reducedMotion).toBe(true)
+    expect(wheelTurns()).toEqual([17])
   })
 })
 
@@ -402,7 +454,7 @@ describe('AC-W5-07.4 / 07.4a: unknown outcomes and the explicit retry', () => {
     expect(await within(slip()).findByRole('heading', { name: 'Spin not confirmed' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Result' })).not.toBeInTheDocument()
     expect(headerBalance()).toHaveAccessibleName('Balance 1,000 coins')
-    expect(fakeWheel.live()[0]?.spinTo).not.toHaveBeenCalled()
+    expect(wheelTurns()).toEqual([])
     const key = posts(api)[0]?.headers['Idempotency-Key']
     expect(stored()).toMatchObject({ idempotencyKey: key, request: spinRequest, ambiguous: true, state: 'unresolved' })
     expect(api.requestsTo(WALLET)).toHaveLength(1)
@@ -412,7 +464,7 @@ describe('AC-W5-07.4 / 07.4a: unknown outcomes and the explicit retry', () => {
     expect(await screen.findByText('17 · Black')).toBeInTheDocument()
     expect(posts(api)[1]?.headers['Idempotency-Key']).toBe(key)
     expect(JSON.stringify(posts(api)[1]?.body)).toBe(JSON.stringify(posts(api)[0]?.body))
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledTimes(1)
+    expect(wheelTurns()).toEqual([17])
     expect(stored()).toBeNull()
   })
 
@@ -759,6 +811,7 @@ describe('W5-08: responsible presentation', () => {
         .replace(/[\d,+−]|Won|Lost|Black|Red|Green/g, '')
     const winShape = shape()
 
+    await backToTable(user)
     await placeExampleBets(user)
     await reviewAndConfirm(user)
     expect(await screen.findByText('2 · Black')).toBeInTheDocument()
@@ -819,19 +872,22 @@ describe('Leaving the page, and other users', () => {
     await spin.respond(0, jsonResponse(spinResult))
 
     expect(await screen.findByText('17 · Black')).toBeInTheDocument()
-    expect(fakeWheel.live()[0]?.spinTo).toHaveBeenCalledWith(17)
+    expect(wheelTurns()).toEqual([17])
     expect(posts(api)).toHaveLength(1)
   })
 
   it('leaving during the animation: the round stays confirmed, nothing is sent again, the late wheel end changes nothing', async () => {
-    const api = backend()
+    const spin = controlled()
+    const api = backend({ spin: spin.handler })
     await openRoulette()
-    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
-    let finishTurn: () => void = () => undefined
-    fakeWheel.live()[0]?.spinTo.mockReturnValue(new Promise<void>((resolve) => (finishTurn = resolve)))
     const user = userEvent.setup()
     await placeExampleBets(user)
     await reviewAndConfirm(user)
+    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
+    let finishTurn: () => void = () => undefined
+    fakeWheel.live()[0]?.spinTo.mockReturnValue(new Promise<void>((resolve) => (finishTurn = resolve)))
+    await waitFor(() => expect(spin.count()).toBe(1))
+    await spin.respond(0, jsonResponse(spinResult))
     expect(await screen.findByText(/The wheel is turning to the number it drew/)).toBeInTheDocument()
     const nav = () => screen.getByRole('navigation', { name: 'Main' })
 
@@ -846,7 +902,9 @@ describe('Leaving the page, and other users', () => {
     await screen.findByRole('region', { name: 'Place your bets' })
     expect(within(slip()).queryByRole('heading', { name: /Spin not confirmed|Waiting for the server/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/The wheel is turning/)).not.toBeInTheDocument()
-    expect(fakeWheel.live()[0]?.spinTo).not.toHaveBeenCalled()
+    // Back at the table: no wheel, and the only turn was the one of the confirmed round.
+    expect(fakeWheel.live()).toHaveLength(0)
+    expect(wheelTurns()).toEqual([17])
     expect(posts(api)).toHaveLength(1)
   })
 

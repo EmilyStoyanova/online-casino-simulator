@@ -59,7 +59,7 @@ test.describe('Scenario 1 — protected /profile and safe return', () => {
 })
 
 test.describe('Scenario 2 — display name and shared state', () => {
-  test('a new display name appears in the details, the header and the account panel at once', async ({ page }) => {
+  test('a new display name appears in the details and the header at once, also in the lobby', async ({ page }) => {
     const account = await createAccount('s2')
     await signInFromHome(page, account)
     await openProfile(page)
@@ -73,7 +73,9 @@ test.describe('Scenario 2 — display name and shared state', () => {
     await expect(details(page).getByText('E2E Renamed')).toBeVisible()
     await expect(header(page).getByText('E2E Renamed')).toBeVisible()
     await page.getByRole('link', { name: 'Online Casino Simulator' }).click()
-    await expect(page.getByRole('region', { name: 'Your account' }).getByText('E2E Renamed')).toBeVisible()
+    // W2-16 as amended 2026-11-26: account details live on /profile; the lobby shows the name in the header.
+    await expect(header(page).getByText('E2E Renamed')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Your account' })).toHaveCount(0)
     await page.reload()
     await expect(header(page).getByText('E2E Renamed')).toBeVisible()
   })
@@ -235,7 +237,7 @@ test.describe('Scenario 6 — 375 px and keyboard', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('no horizontal overflow at 375 px on every page, also with a long email address', async ({ page }) => {
-    // A long email is shown unwrapped (truncated) on the home page and the profile: it must not widen the page.
+    // A long email is shown on the profile (wrapped, never truncated): it must not widen the page.
     const account = await createAccount('s6a-responsive-long-email-addr') // ≈ 63 characters, local part < 64
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     for (const path of ['/', '/login', '/register']) {
@@ -244,9 +246,10 @@ test.describe('Scenario 6 — 375 px and keyboard', () => {
       expect(await overflow(), path).toBeLessThanOrEqual(0)
     }
     await signInFromHome(page, account)
-    await expect(page.getByRole('region', { name: 'Your account' }).getByText(account.email)).toBeVisible()
     expect(await overflow(), '/ signed in').toBeLessThanOrEqual(0)
     await openProfile(page)
+    // W2-16 as amended 2026-11-26: the signed-in email is shown in "Account details" on /profile.
+    await expect(details(page).getByText(account.email)).toBeVisible()
     expect(await overflow(), '/profile').toBeLessThanOrEqual(0)
   })
 

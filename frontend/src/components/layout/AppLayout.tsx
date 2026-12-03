@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { UserMenu } from '../../features/auth/UserMenu'
 import { BalanceBadge } from '../../features/wallet/BalanceBadge'
 import { useI18n } from '../../i18n/useI18n'
+import { focusRing } from '../focusRing'
+import { Pill } from '../Pill'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { MainNav } from './MainNav'
 
@@ -18,36 +20,38 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n()
 
   return (
-    <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100">
+    // No background of its own: the page background and glow come from `index.css` (design tokens).
+    <div className="flex min-h-dvh flex-col text-ink">
       <a
         href={`#${MAIN_ID}`}
         onClick={skipToMain}
-        className="sr-only rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
+        className="sr-only rounded-control bg-action px-4 py-2 text-sm font-semibold text-action-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
       >
         {t('layout.skipToMain')}
       </a>
-      <header className="border-b border-zinc-800">
+      <header className="border-b border-line/70 bg-surface/40">
         <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link
                 to="/"
-                className="rounded-md text-lg font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+                className={`rounded-md text-lg font-bold tracking-tight text-ink transition hover:text-gold ${focusRing}`}
               >
-                <span className="text-emerald-400" aria-hidden="true">
+                <span className="text-gold" aria-hidden="true">
                   ◆
                 </span>{' '}
                 {t('app.name')}
               </Link>
-              <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300 ring-1 ring-amber-400/30">
-                {t('layout.virtualOnly')}
-              </span>
+              <Pill tone="warning">{t('layout.virtualOnly')}</Pill>
             </div>
-            {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu. */}
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu.
+                Below `sm` it is a full-width row, so its right edge is the page's in every session state (R8). */}
+            <div className="flex flex-wrap items-center justify-end gap-3 max-sm:basis-full">
               <LanguageSwitcher />
               <BalanceBadge />
-              <nav aria-label={t('layout.accountNav')}>
+              {/* Below `sm` the account menu has its own row of a fixed minimum height in every state (checking,
+                  visitor, player), so the header keeps its height when the session check ends (R7). */}
+              <nav aria-label={t('layout.accountNav')} className="max-sm:flex max-sm:min-h-11 max-sm:basis-full max-sm:items-center max-sm:justify-end">
                 <UserMenu />
               </nav>
             </div>
@@ -65,8 +69,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-zinc-800">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-relaxed text-zinc-400">{t('layout.footer')}</p>
+      <footer className="border-t border-line/70 bg-surface/40">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-ink-muted">{t('layout.footer')}</p>
       </footer>
     </div>
   )

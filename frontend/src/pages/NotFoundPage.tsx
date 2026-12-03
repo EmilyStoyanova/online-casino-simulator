@@ -6,8 +6,11 @@ export function NotFoundPage() {
   const { t } = useI18n()
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <h1 className="text-3xl font-bold tracking-tight">{t('notFound.title')}</h1>
-      <p className="text-zinc-400">{t('notFound.text')}</p>
+      <p aria-hidden="true" className="text-6xl font-bold tracking-tight text-gold/80">
+        404
+      </p>
+      <h1 className="text-3xl font-bold tracking-tight text-ink">{t('notFound.title')}</h1>
+      <p className="text-ink-muted">{t('notFound.text')}</p>
       <Link to="/" className={secondaryButton}>
         {t('common.backHome')}
       </Link>

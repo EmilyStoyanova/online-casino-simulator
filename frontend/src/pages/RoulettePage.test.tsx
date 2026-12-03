@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../features/auth/authContext'
@@ -53,17 +53,27 @@ async function openTable() {
   return { api, user: userEvent.setup() }
 }
 
-describe('/roulette: the wheel, the table, the chips, the slip and the balance', () => {
-  it('shows all parts, explains that the server draws the number, and sends only the shared reads', async () => {
-    const { api } = await openTable()
+describe('/roulette: the betting scene, the table, the chips, the slip and the balance', () => {
+  it('shows the betting scene without the wheel, explains the rules in "Odds and rules", and sends only the shared reads', async () => {
+    const { api, user } = await openTable()
 
     expect(screen.getByRole('heading', { level: 1, name: 'European roulette' })).toBeInTheDocument()
-    expect(within(table()).getByText(/review and confirm them\. The server draws the number and settles your virtual coins\./)).toBeInTheDocument()
+    expect(screen.getByText('Single-zero roulette with virtual coins only; they have no monetary value.')).toBeInTheDocument()
+    expect(screen.getByText('House edge 1/37 · about 2.70 %')).toBeInTheDocument()
     expect(within(table()).getByRole('group', { name: 'Chip value' })).toBeInTheDocument()
     expect(within(table()).getByRole('group', { name: 'Numbers' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'The wheel' })).toBeInTheDocument()
     expect(within(slip()).getByText(/No bets yet/)).toBeInTheDocument()
-    await waitFor(() => expect(fakeWheel.live()).toHaveLength(1))
+    // R6b: the wheel appears only after a confirmed spin.
+    expect(screen.queryByRole('region', { name: 'The wheel' })).not.toBeInTheDocument()
+    expect(fakeWheel.instances).toHaveLength(0)
+
+    // The explanations moved into the "Odds and rules" dialog (progressive disclosure).
+    await user.click(screen.getByRole('button', { name: 'Odds and rules' }))
+    const rules = screen.getByRole('dialog', { name: 'Odds and rules' })
+    expect(within(rules).getByText(/review and confirm them\. The server draws the number and settles your virtual coins\./)).toBeInTheDocument()
+    await user.click(within(rules).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Odds and rules' })).toHaveFocus()
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, WALLET].sort())
   })
 
@@ -268,7 +278,7 @@ describe('the review (the confirmation step of W5-07)', () => {
 })
 
 describe('nothing is sent and nothing changes the wallet without "Confirm and spin"', () => {
-  it('after placing, removing, reviewing and clearing: no spin request, one wallet read, the balance unchanged, the wheel idle', async () => {
+  it('after placing, removing, reviewing and clearing: no spin request, one wallet read, the balance unchanged, no wheel', async () => {
     const { api, user } = await openTable()
 
     await user.click(cell(/^5, red/))
@@ -281,8 +291,8 @@ describe('nothing is sent and nothing changes the wallet without "Confirm and sp
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, WALLET].sort())
     expect(within(screen.getByRole('region', { name: 'Your balance' })).getByText('1,000 coins')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Balance 1,000 coins' })).toBeInTheDocument()
-    expect(fakeWheel.instances).toHaveLength(1)
-    expect(fakeWheel.instances[0]?.spinTo).not.toHaveBeenCalled()
+    // R6b: without "Confirm and spin" the wheel is never even created.
+    expect(fakeWheel.instances).toHaveLength(0)
   })
 })
 

@@ -33,13 +33,13 @@ export function BetSummaryBar({ bets, feedback, block, reasonId, phase, onReview
   const text = PHASE_TEXT[phase]
 
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 border-t border-zinc-800 bg-zinc-950/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] backdrop-blur md:hidden">
+    <div className="sticky bottom-0 z-20 -mx-4 border-t border-line-accent/30 bg-surface/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] backdrop-blur md:hidden">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-zinc-200">
+        <p className="text-sm text-ink">
           {t('common.bets', { count: bets.length })} · <Coins amount={totalStake(bets)} className="font-semibold" />
         </p>
         {text ? (
-          <p className="text-sm text-zinc-400">{t(text)}</p>
+          <p className="text-sm text-ink-muted">{t(text)}</p>
         ) : (
           <button
             type="button"
@@ -53,7 +53,7 @@ export function BetSummaryBar({ bets, feedback, block, reasonId, phase, onReview
         )}
       </div>
       {feedback && (
-        <p aria-hidden="true" className={`mt-1 text-xs ${feedback.tone === 'refused' ? 'text-amber-200' : 'text-zinc-400'}`}>
+        <p aria-hidden="true" className={`mt-1 text-xs ${feedback.tone === 'refused' ? 'text-amber-200' : 'text-ink-muted'}`}>
           {t(feedback.message)}
         </p>
       )}

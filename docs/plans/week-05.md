@@ -63,6 +63,7 @@
 | 18 | 2026-11-25 | W5-09 checkpoint recorded (`ff83f8a`); W5-10 final verification (§16.7): real-backend scenarios (several bets, insufficient funds, offline, backend stopped, lost answer, reload, two players in one tab), Week 3 backend on V7 and on V9, real Lighthouse 13.5.0 from Chrome's DevTools (96 → contrast fix → 100), screen reader blocked with a manual procedure, `./mvnw -o verify`, 533 frontend tests, Playwright 15/15 with the new `w5-roulette.spec.ts`; §10.3 audit statement on contrast corrected; §16.6 updated |
 | 19 | 2026-11-25 | W5-10 reviewed and approved for the checkpoint: final checks repeated (§16.8: lint, typecheck, 533 tests, build; Playwright 15/15 twice more; Lighthouse reports and repository review re-checked); the intermittent Playwright web-server stop analysed and recorded as **unresolved, most likely environmental** (§16.8); AC-W5-08.3 stays outstanding; §16.7 heading no longer says "pending review" |
 | 20 | 2026-11-26 | Owner decision: the manual screen-reader smoke test (NVDA) is deferred to a later stage, for Week 5 and for the Bulgarian localization; AC-W5-08.3's screen-reader part recorded as **deferred, not passed**; CI on pull request #11 recorded as green (AC-W5-10.1); merge preconditions listed, including switching off automatic Vercel production deployments before the merge (§16.9) |
+| 21 | 2026-11-26 | Visual redesign (owner approval): AC-W5-04.2 and AC-W5-04.5 amended: the balance card leaves the lobby, the header badge shows the balance on every player page, and the card and its retry are checked on the wallet page ([visual-redesign plan §14](visual-redesign.md#14-lobby-simplification-2026-11-26)) |
 
 ---
 
@@ -1735,10 +1736,10 @@ Historical records (revision rows, implementation sections, rollout records) are
 | ID | Acceptance criterion |
 |---|---|
 | AC-W5-04.1 | One `GET /api/v1/wallet` after a player signs in or reloads; none for visitors or administrators. |
-| AC-W5-04.2 | The header badge, lobby and roulette page show the same balance with "coins" and no currency symbol. |
+| AC-W5-04.2 | The header badge, lobby and roulette page show the same balance with "coins" and no currency symbol. *Amended 2026-11-26 (visual redesign, approved by the owner):* the header badge shows the balance on every player page, the lobby included; the balance card is shown on the wallet and roulette pages, not in the lobby. All show the same server-confirmed balance with "coins" and no currency symbol. |
 | AC-W5-04.3 | Sign-out (and session expiry) clears the balance; a different user never sees the previous balance. |
 | AC-W5-04.4 | A `GET` that started before `applyConfirmedBalance` cannot overwrite the confirmed balance (test with a delayed response). |
-| AC-W5-04.5 | Loading shows a placeholder; a failed load shows "Balance unavailable" and a retry, never `0` or a stale value presented as current. |
+| AC-W5-04.5 | Loading shows a placeholder; a failed load shows "Balance unavailable" and a retry, never `0` or a stale value presented as current. *Amended 2026-11-26 (visual redesign, approved by the owner):* unchanged for the header badge; the balance card with its retry is checked on the wallet page instead of the lobby. |
 
 ### W5-P01 Phaser integration foundation
 

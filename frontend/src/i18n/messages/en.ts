@@ -77,18 +77,16 @@ export const en = {
   'home.welcome.admin': 'You are signed in as an administrator. The roulette table and the wallet are for player accounts.',
   'home.lobby.title': 'Welcome back, {name}',
   'home.lobby.intro': 'Your casino lobby. Everything here uses virtual coins with no monetary value.',
+  'home.games': 'Games',
+  'home.diagnostics': 'Diagnostics',
   'home.roulette.title': 'European roulette',
   'home.roulette.badgeUnavailable': 'Not available on this server yet',
   'home.roulette.badge': 'Virtual coins',
-  'home.roulette.action': 'Open roulette',
-  'home.roulette.facts': 'Single zero, 37 numbers. Every bet has the same house edge of 1/37 (about {percent} %).',
-  'home.roulette.unavailable': 'This server does not offer roulette yet. Your wallet still works.',
-  'home.roulette.serverDraws': 'Every number is drawn by the server; your browser never decides a result.',
-  'home.wallet.title': 'Wallet',
-  'home.wallet.badge': 'History available',
-  'home.wallet.action': 'Open wallet',
-  'home.wallet.text': 'Your virtual balance and every change to it, recorded by the server.',
-  'home.wallet.history': 'See your transaction history, newest first.',
+  'home.roulette.edge': 'House edge 1/37 · about {percent} %',
+  'home.blackjack.title': 'Blackjack',
+  'home.blackjack.badge': 'Planned after MVP',
+  'home.learn.title': 'Learn',
+  'home.learn.badge': 'Coming soon',
 
   // Account panel, header menu, session status
   'account.heading': 'Your account',
@@ -266,7 +264,6 @@ export const en = {
   'balance.unknown': 'Your balance is not known right now. The server checks it when a spin is sent.',
   'history.heading': 'Transaction history',
   'history.refresh': 'Refresh history',
-  'history.intro': 'Every change to your virtual balance, newest first, as recorded by the server.',
   'history.loading': 'Loading your transaction history…',
   'history.refreshing': 'Refreshing your transaction history…',
   'history.loadingOlder': 'Loading older entries…',
@@ -291,8 +288,7 @@ export const en = {
 
   // Roulette page
   'roulette.title': 'European roulette',
-  'roulette.intro':
-    'Single-zero roulette with virtual coins only; they have no monetary value. Every number is drawn by the server, never in your browser.',
+  'roulette.intro': 'Single-zero roulette with virtual coins only; they have no monetary value.',
   'roulette.placeBets': 'Place your bets',
   'roulette.howTo':
     'Choose a chip, place your bets, then review and confirm them. The server draws the number and settles your virtual coins.',
@@ -349,6 +345,9 @@ export const en = {
   'betType.LOW_HIGH': 'Low or high bet',
   'odds.toOne': '{odds} to 1',
   'odds.summary': 'Odds and rules',
+  'rules.limitsHeading': 'Limits',
+  'rules.resultsHeading': 'Who decides the result',
+  'rules.close': 'Close',
   'odds.intro':
     'The server draws one of {pockets} numbers, 0 to 36, each equally likely. The figures below explain the rules; the server computes every result and payout.',
   'odds.betTypes': 'Bet types',
@@ -409,6 +408,8 @@ export const en = {
   'confirm.submit': 'Confirm and spin',
   'confirm.back': 'Back to bets',
   'result.heading': 'Result',
+  'result.back': 'Back to the table',
+  'result.details': 'Round details',
   'result.revealing': 'The server has confirmed the round. The wheel is turning to the number it drew…',
   'result.summary': 'Staked {stake}, returned {payout}, net {net}.',
   'result.betsLabel': 'Your bets in this round',

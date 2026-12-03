@@ -1,129 +1,161 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router'
-import { secondaryButton } from '../components/buttonStyles'
-import { card } from '../components/cardStyles'
+import { useId, useState } from 'react'
+import { compactGhostButton } from '../components/buttonStyles'
+import { GameCard } from '../components/GameCard'
+import { CardsArt } from '../components/illustrations/CardsArt'
+import { LearnArt } from '../components/illustrations/LearnArt'
+import { RouletteArt } from '../components/illustrations/RouletteArt'
 import { PageHeader } from '../components/layout/PageHeader'
+import { PageLoading } from '../components/PageLoading'
+import { Pill } from '../components/Pill'
 import { AccountPanel } from '../features/auth/AccountPanel'
 import { useAuth } from '../features/auth/useAuth'
-import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
+import { useInitialSessionCheck } from '../features/auth/useInitialSessionCheck'
 import { houseEdgePercent } from '../features/roulette/oddsRules'
 import { useRouletteAvailability } from '../features/roulette/rouletteAvailability'
-import { BalanceCard } from '../features/wallet/BalanceCard'
+import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
 import { useI18n } from '../i18n/useI18n'
 import type { UserProfile } from '../types/user'
 
-/** Account panel and platform status, shown on both versions of the home page. */
-function AccountAndStatus() {
-  return (
-    // grid-cols-1 = minmax(0, 1fr): a long email wraps instead of widening the page.
-    <div className="grid w-full grid-cols-1 items-start justify-items-center gap-6 md:grid-cols-2">
-      <AccountPanel />
-      <SystemStatusCard />
-    </div>
-  )
-}
+const art = 'size-28 sm:size-32'
 
-/** The introduction for visitors, administrators and while the session is being checked. */
-function Welcome({ administrator }: { administrator: boolean }) {
+/**
+ * The platform status. Visitors see it as before; in a player's lobby it is a collapsed "Diagnostics"
+ * section, still on `/` (AC-W5-03.4) and still mounted, so the status is loaded once and the roulette
+ * availability check keeps working. The wrapper and the card keep their place in the tree in both
+ * versions (the button slot is `null` for visitors), so nothing is remounted or requested twice.
+ */
+function Diagnostics({ collapsible }: { collapsible: boolean }) {
   const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
   return (
-    <div className="max-w-2xl space-y-4">
-      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-        {t('home.welcome.lead')} <span className="text-emerald-400">{t('home.welcome.accent')}</span>
-      </h1>
-      <p className="text-base text-zinc-400 sm:text-lg">{t('home.welcome.intro')}</p>
-      {administrator && <p className="text-sm text-zinc-400">{t('home.welcome.admin')}</p>}
-    </div>
-  )
-}
-
-/** One destination of the lobby, with an honest statement of what it can do today. */
-function LobbyCard({
-  id,
-  title,
-  progress,
-  to,
-  action,
-  children,
-}: {
-  id: string
-  title: string
-  progress: string
-  to: string
-  action: string
-  children: ReactNode
-}) {
-  const headingId = `${id}-heading`
-  return (
-    <section aria-labelledby={headingId} className={`${card} flex flex-col`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
-          {title}
-        </h2>
-        <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-300 ring-1 ring-zinc-700">
-          {progress}
-        </span>
-      </div>
-      <div className="mt-3 flex-1 space-y-2 text-sm leading-relaxed text-zinc-300">{children}</div>
-      <div className="mt-5">
-        <Link to={to} className={secondaryButton}>
-          {action}
-        </Link>
-      </div>
-    </section>
-  )
-}
-
-/** The lobby of a signed-in player: the server-confirmed balance and where to go next. */
-function PlayerLobby({ user }: { user: UserProfile }) {
-  const { t, locale } = useI18n()
-  // No availability claim before the backend has shown it; a known absence is said plainly (§7.7).
-  const roulette = useRouletteAvailability()
-  const unavailable = roulette.status === 'unavailable'
-  return (
-    <div className="w-full space-y-8">
-      <PageHeader title={t('home.lobby.title', { name: user.displayName })}>{t('home.lobby.intro')}</PageHeader>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <BalanceCard />
-        <LobbyCard
-          id="lobby-roulette"
-          title={t('home.roulette.title')}
-          progress={unavailable ? t('home.roulette.badgeUnavailable') : t('home.roulette.badge')}
-          to="/roulette"
-          action={t('home.roulette.action')}
-        >
-          <p>{t('home.roulette.facts', { percent: houseEdgePercent(locale) })}</p>
-          <p className="text-zinc-400">{unavailable ? t('home.roulette.unavailable') : t('home.roulette.serverDraws')}</p>
-        </LobbyCard>
-        <LobbyCard
-          id="lobby-wallet"
-          title={t('home.wallet.title')}
-          progress={t('home.wallet.badge')}
-          to="/wallet"
-          action={t('home.wallet.action')}
-        >
-          <p>{t('home.wallet.text')}</p>
-          <p className="text-zinc-400">{t('home.wallet.history')}</p>
-        </LobbyCard>
+    <div className={collapsible ? 'flex w-full flex-col items-center gap-4 md:col-span-full' : 'contents'}>
+      {collapsible ? (
+        <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={compactGhostButton}>
+          {t('home.diagnostics')}
+          <span aria-hidden="true" className={`text-xs transition ${open ? 'rotate-180' : ''}`}>
+            ▾
+          </span>
+        </button>
+      ) : null}
+      <div id={panelId} hidden={collapsible && !open} className="w-full max-w-md">
+        <SystemStatusCard />
       </div>
     </div>
   )
 }
 
 /**
- * `/`: the player lobby for a signed-in player, otherwise the welcome introduction. The account panel
- * and the platform status keep their place in the tree in both versions, so the switch from
- * "checking" to the lobby neither remounts them nor asks for the platform status again.
+ * Below the introduction (visitors, administrators): the account panel and the platform status. In a
+ * player's lobby only the collapsed "Diagnostics" remain: the balance is in the header and the balance
+ * card on the wallet and roulette pages (AC-W5-04.2 as amended 2026-11-26); account details are on the
+ * profile page (W2-16 as amended). The status keeps its place in the tree in both versions, so it is
+ * neither remounted nor requested twice.
+ */
+function AccountAndStatus({ player }: { player: boolean }) {
+  return (
+    // grid-cols-1 = minmax(0, 1fr): a long email wraps instead of widening the page.
+    <div className="grid w-full grid-cols-1 items-start justify-items-center gap-6 md:grid-cols-2">
+      {player ? null : <AccountPanel />}
+      <Diagnostics collapsible={player} />
+    </div>
+  )
+}
+
+/** The introduction for visitors and administrators, and when the session could not be checked. */
+function Welcome({ administrator }: { administrator: boolean }) {
+  const { t } = useI18n()
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div className="flex items-end justify-center gap-3 sm:gap-5" aria-hidden="true">
+        <CardsArt className="size-16 -rotate-6 sm:size-20" />
+        <RouletteArt className="size-24 sm:size-28" />
+        <LearnArt className="size-16 rotate-6 sm:size-20" />
+      </div>
+      <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+        {t('home.welcome.lead')} <span className="text-gold">{t('home.welcome.accent')}</span>
+      </h1>
+      <p className="text-base text-ink-muted sm:text-lg">{t('home.welcome.intro')}</p>
+      {administrator && <p className="text-sm text-ink-muted">{t('home.welcome.admin')}</p>}
+    </div>
+  )
+}
+
+/**
+ * The lobby of a signed-in player: the games as cards. Roulette is the one playable game; Blackjack and
+ * Learn are previews with their status, without a link.
+ */
+function PlayerLobby({ user }: { user: UserProfile }) {
+  const { t, locale } = useI18n()
+  // No availability claim before the backend has shown it; a known absence is said plainly (§7.7).
+  const roulette = useRouletteAvailability()
+  const unavailable = roulette.status === 'unavailable'
+  return (
+    <div className="w-full space-y-10">
+      <PageHeader title={t('home.lobby.title', { name: user.displayName })} centered>
+        {t('home.lobby.intro')}
+      </PageHeader>
+      <section aria-label={t('home.games')}>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <GameCard
+            id="lobby-roulette"
+            theme="roulette"
+            title={t('home.roulette.title')}
+            art={<RouletteArt className={art} />}
+            to="/roulette"
+            status={
+              <Pill tone={unavailable ? 'warning' : 'accent'}>
+                {unavailable ? t('home.roulette.badgeUnavailable') : t('home.roulette.badge')}
+              </Pill>
+            }
+          >
+            <p className="text-sm text-ink-muted">{t('home.roulette.edge', { percent: houseEdgePercent(locale) })}</p>
+          </GameCard>
+          <GameCard
+            id="lobby-blackjack"
+            theme="blackjack"
+            title={t('home.blackjack.title')}
+            art={<CardsArt className={art} />}
+            status={<Pill>{t('home.blackjack.badge')}</Pill>}
+          />
+          <GameCard
+            id="lobby-learn"
+            theme="learn"
+            title={t('home.learn.title')}
+            art={<LearnArt className={art} />}
+            status={<Pill>{t('home.learn.badge')}</Pill>}
+          />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/**
+ * `/`: the player lobby for a signed-in player, otherwise the welcome introduction. While the session
+ * is checked on a page load it is neither: the neutral `PageLoading` line stands in, so a returning
+ * player never sees the welcome page first and the page does not jump when the lobby replaces it
+ * (R7/R8, layout stability). The welcome page follows a confirmed visitor, an administrator, or a check
+ * that failed (`unknown`, with its message in the account panel). "Try again" after a failed check keeps
+ * the page; the account panel says that the status is being checked. The account panel
+ * and the platform status are mounted once the session is known, so the platform status is requested
+ * once.
+ *
+ * The welcome version is at least screen-high, like the loading line: when the navigation row kept for
+ * a player closes for a visitor, the footer stays below the fold instead of moving into view together
+ * with the page.
  */
 export function HomePage() {
   const { state } = useAuth()
+  const initialCheck = useInitialSessionCheck()
+  if (initialCheck) return <PageLoading />
   const player = state.status === 'authenticated' && state.user.role === 'PLAYER' ? state.user : null
 
   return (
-    <div className={player ? 'flex flex-col gap-8' : 'flex flex-col items-center gap-10 text-center'}>
+    <div className={player ? 'flex flex-col gap-12' : 'flex min-h-dvh flex-col items-center gap-10 text-center'}>
       {player ? <PlayerLobby user={player} /> : <Welcome administrator={state.status === 'authenticated'} />}
-      <div className={player ? 'w-full' : 'w-full max-w-4xl'}>
-        <AccountAndStatus />
+      <div className={player ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-4xl'}>
+        <AccountAndStatus player={player !== null} />
       </div>
     </div>
   )

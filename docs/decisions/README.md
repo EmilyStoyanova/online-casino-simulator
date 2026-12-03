@@ -11,5 +11,7 @@ A new ADR is added for every decision that is costly to reverse; accepted ADRs a
 | [0004](0004-design-first-api.md) | Design-first REST API and layered module packages | Accepted (amended 2026-11-16: `model` package) |
 | [0005](0005-architecture-rules-archunit.md) | Architecture rules with ArchUnit | Accepted |
 | [0006](0006-session-authentication-security.md) | Session-based authentication and abuse protection | Accepted |
+| [0007](0007-visual-design-system.md) | Visual design system | Proposed (2026-11-26) |
+| [0008](0008-threejs-roulette-renderer.md) | Three.js roulette renderer with an SVG fallback | Proposed, conditional on the R6a prototype (2026-11-26) |
 
-Next free number: **0007**. Numbers are never reused.
+Next free number: **0009**. Numbers are never reused.

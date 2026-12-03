@@ -92,8 +92,9 @@ Week 4 roulette backend. None of it is on `main` or on staging yet
 - **Roulette page (`/roulette`):** chips, the single-zero table with the five bet types, a bet slip,
   an explicit review step, and the result of each round as the server sent it. An "Odds and rules"
   panel explains the probabilities, payouts and the house edge of 1/37.
-- **Phaser wheel:** the wheel turns to the number the **server** drew, then the result is shown. It
-  never decides a number (with "reduce motion" it moves straight to the number).
+- **3D wheel (Three.js):** the wheel and the ball turn to the number the **server** drew, then the
+  result is shown. It never decides a number (with "reduce motion" it shows the final position at
+  once); without WebGL a still SVG wheel is shown instead.
 - **Safe retries:** every spin has one `Idempotency-Key`. If the answer is lost, the spin stays
   "not confirmed" until the player presses **Retry spin**, which resends the same key and bets, so a
   round is never charged twice.
@@ -111,6 +112,32 @@ offline browser, a backend stopped during a spin, lost answers, reloads, two pla
 older Week 3 backend
 ([W5-10 record](docs/plans/week-05.md#167-w5-10-final-verification-2026-11-25),
 [first run](docs/plans/week-05.md#165-first-real-local-integration-run-2026-11-25-accepted)).
+
+### Visual redesign (feature branch only: not merged, not deployed)
+
+On `feature/visual-redesign`, stacked on the Week 5 and Bulgarian-language branches
+([plan](docs/plans/visual-redesign.md), [ADR-0007](docs/decisions/0007-visual-design-system.md),
+[ADR-0008](docs/decisions/0008-threejs-roulette-renderer.md)):
+
+- **Design system:** one source of design tokens (`theme/tokens.css`) with tested contrast, and the self-hosted Manrope font.
+- **Restyled pages:** a new app shell, a lobby with game cards, and restyled sign-in, registration, profile and wallet pages.
+- **Scene-based roulette:** betting, confirmation, spin and result.
+- **3D wheel:** a procedural Three.js wheel replaces Phaser. It falls back to a still SVG wheel without WebGL.
+- **Code splitting:** the pages behind the sign-in are loaded on demand.
+- **Bundle (gzip):**
+  - main JavaScript 113.6 kB (baseline 126.5 kB);
+  - the wheel 140.7 kB (Phaser was 358.9 kB);
+  - the 3D chunk loads only at "Review bets".
+- **Not changed:** the backend, the REST contract, game rules, wallet behaviour and the meaning of the texts.
+- **Verified locally (2026-12-01):**
+  - lint, typecheck and the build;
+  - 726 frontend tests;
+  - Playwright 16/16;
+  - every page in English and Bulgarian at 320–1440 px under the production CSP;
+  - keyboard operation, reduced motion and the wheel's fallbacks.
+- **Layout shift on a reload:** at most 0.053 on every page, for players and visitors.
+- **Open:** the manual screen-reader test and a physical phone (not performed)
+  ([record](docs/plans/visual-redesign.md#20-implemented-in-r7-and-r8-performance-and-final-verification-2026-11-30-to-2026-12-01-approved-with-corrections)).
 
 ### Deployed to staging
 
@@ -169,7 +196,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | Testing | JUnit Jupiter, Mockito, Spring Security Test, Testcontainers, ArchUnit, JaCoCo, Vitest, React Testing Library, Playwright (local) |
 | Tooling | Maven Wrapper (Maven 3.9), Docker Compose, GitHub Actions |
 | Hosting (staging) | Vercel (frontend), Render (backend, Docker), Neon (PostgreSQL); final hosting decision in Week 12 (ADR-0007) |
-| Game rendering | Phaser 4 (from Week 5: the roulette wheel, W5-P01; animation refinement in Week 6) |
+| Game rendering | Three.js 0.187 (the 3D roulette wheel, procedural, with an SVG fallback; replaced Phaser 4 in the visual redesign, ADR-0008) |
 | Later stages | Playwright in CI (Week 11) |
 
 Exact versions and the reasons for them: [ADR-0002](docs/decisions/0002-technology-baseline.md).
@@ -326,7 +353,7 @@ from **Create account** starts with 1,000 virtual coins); administrators have no
 3. **Review and confirm:** "Review bets" shows the exact bets, the total stake and your balance.
    **Confirm and spin** sends the bets once, with a new `Idempotency-Key` and the CSRF token
    (DevTools → Network shows both on `POST /api/v1/games/roulette/spins`).
-4. **The result:** the server draws the number and settles the wallet. The Phaser wheel then turns to
+4. **The result:** the server draws the number and settles the wallet. The 3D wheel then turns to
    exactly that number, and only after it stops the result appears: the number and colour, each bet's
    outcome and payout, the totals and the balance after the round. The header balance is the server's.
 5. **Wallet history (`/wallet`):** the round appears as "Roulette stake" (and "Roulette payout" on a

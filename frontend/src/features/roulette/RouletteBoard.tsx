@@ -10,16 +10,46 @@ import {
   type BetCell,
 } from './rouletteTable'
 
+/**
+ * One cell. Hover: a gold inner ring (the background, and so the text contrast, stays). Keyboard focus:
+ * the gold outline 2 px outside the cell, which lies on the felt because the gaps are 6 px, plus a dark
+ * inner ring, because gold alone is below 3:1 on the green pocket (`theme/contrast.test.ts`).
+ */
 const cellBase =
-  'relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md px-1 py-1 text-white transition max-md:scroll-mb-24 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
+  'relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md px-1 py-1 shadow-panel transition max-md:scroll-mb-24 ' +
+  'not-aria-disabled:hover:ring-2 not-aria-disabled:hover:ring-inset not-aria-disabled:hover:ring-gold ' +
+  'focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ' +
+  'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-950 ' +
+  'focus-visible:[transition-property:color,background-color,border-color,box-shadow,opacity,transform,translate] ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
 
-/** White text on every background has at least 4.5:1 contrast. */
+/**
+ * The wheel's pocket colours (design tokens, the same as on the 3D wheel) with white numerals, and the
+ * printed felt boxes of the dozens and outside bets with cream text; every pair is at least 4.5:1.
+ */
 const cellColor = {
-  RED: 'bg-rose-700 hover:bg-rose-600',
-  BLACK: 'bg-zinc-900 ring-1 ring-inset ring-zinc-600 hover:bg-zinc-800',
-  GREEN: 'bg-emerald-700 hover:bg-emerald-600',
-  none: 'bg-emerald-900 ring-1 ring-inset ring-emerald-600/60 hover:bg-emerald-800',
+  RED: 'bg-pocket-red text-pocket-numeral',
+  BLACK: 'bg-pocket-black text-pocket-numeral',
+  GREEN: 'bg-pocket-green text-pocket-numeral',
+  none: 'text-ink ring-1 ring-inset ring-gold/40 not-aria-disabled:hover:bg-gold/10',
 } as const
+
+/** The gaps between cells: wider than the focus outline and its offset (4 px), so it never touches a neighbour. */
+const gap = 'gap-1.5'
+/** On the horizontal table, the dozens and outside bets start after the zero column (w-12 + the gap). */
+const afterZero = 'md:ml-13.5'
+
+/** A group's name (gold, it names the group) and its odds, printed on the felt. */
+function GroupLabel({ id, label, note }: { id: string; label: string; note: string }) {
+  return (
+    <p className="mb-2 text-xs text-ink">
+      <span id={id} className="font-semibold text-gold">
+        {label}
+      </span>{' '}
+      · {note}
+    </p>
+  )
+}
 
 /** The twelve rows of three numbers: 1 2 3, 4 5 6, … 34 35 36 (zero is separate). */
 const NUMBER_TRIPLES: readonly (readonly BetCell[])[] = Array.from({ length: 12 }, (_, row) =>
@@ -62,9 +92,9 @@ function Cell({
       className={`${cellBase} ${cellColor[entry.color ?? 'none']} ${className}`}
     >
       <span className="text-sm font-semibold leading-5 tabular-nums">{text.label}</span>
-      {text.detail && <span className="text-[11px] leading-4 text-white/80">{text.detail}</span>}
+      {text.detail && <span className="text-[11px] leading-4 opacity-85">{text.detail}</span>}
       {amount > 0 && (
-        <span className="mt-0.5 rounded-full bg-amber-300 px-1.5 text-[10px] font-bold leading-4 text-zinc-950 tabular-nums shadow">
+        <span className="mt-0.5 rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-action-ink tabular-nums shadow-panel ring-1 ring-navy-950/40">
           {formatAmount(amount, locale)}
         </span>
       )}
@@ -103,23 +133,18 @@ export function RouletteBoard({ amounts, onPlace, lockedReason }: BoardProps) {
   return (
     <div className="space-y-4">
       {lockedReason && (
-        <p id={lockId} className="rounded-lg border border-zinc-700 bg-zinc-800/60 px-3 py-2 text-sm text-zinc-200">
+        <p id={lockId} className="rounded-control border border-line bg-surface-overlay/70 px-3 py-2 text-sm text-ink">
           {lockedReason}
         </p>
       )}
-      <div className="space-y-4 rounded-xl bg-emerald-950 p-2 ring-1 ring-emerald-800/70 sm:p-3">
-        <div role="group" aria-labelledby={numbersId}>
-          <p className="mb-2 text-xs text-emerald-100/80">
-            <span id={numbersId} className="font-semibold text-emerald-50">
-              {t('board.numbers')}
-            </span>{' '}
-            · {t('board.numbersNote')}
-          </p>
-          <div className="flex flex-col gap-1 md:flex-row">
-            {render(NUMBER_CELLS[0] as BetCell, 'md:w-12 md:shrink-0')}
-            <div className="flex flex-col gap-1 md:flex-1 md:flex-row">
+      <div className="divide-y divide-gold/20 rounded-panel bg-linear-to-b from-felt to-felt-900 px-2.5 shadow-card ring-1 ring-gold/45 sm:px-3">
+        <div role="group" aria-labelledby={numbersId} className="py-3">
+          <GroupLabel id={numbersId} label={t('board.numbers')} note={t('board.numbersNote')} />
+          <div className={`flex flex-col md:flex-row ${gap}`}>
+            {render(NUMBER_CELLS[0] as BetCell, 'max-md:rounded-t-2xl md:w-12 md:shrink-0 md:rounded-l-2xl')}
+            <div className={`flex flex-col md:flex-1 md:flex-row ${gap}`}>
               {NUMBER_TRIPLES.map((triple) => (
-                <div key={triple[0]?.key} className="grid grid-cols-3 gap-1 md:flex md:min-w-0 md:flex-1 md:flex-col-reverse">
+                <div key={triple[0]?.key} className={`grid grid-cols-3 md:flex md:min-w-0 md:flex-1 md:flex-col-reverse ${gap}`}>
                   {triple.map((entry) => render(entry))}
                 </div>
               ))}
@@ -127,24 +152,14 @@ export function RouletteBoard({ amounts, onPlace, lockedReason }: BoardProps) {
           </div>
         </div>
 
-        <div role="group" aria-labelledby={dozensId}>
-          <p className="mb-2 text-xs text-emerald-100/80">
-            <span id={dozensId} className="font-semibold text-emerald-50">
-              {t('board.dozens')}
-            </span>{' '}
-            · {t('board.dozensNote')}
-          </p>
-          <div className="grid grid-cols-3 gap-1 md:ml-13">{DOZEN_CELLS.map((entry) => render(entry))}</div>
+        <div role="group" aria-labelledby={dozensId} className="py-3">
+          <GroupLabel id={dozensId} label={t('board.dozens')} note={t('board.dozensNote')} />
+          <div className={`grid grid-cols-3 ${gap} ${afterZero}`}>{DOZEN_CELLS.map((entry) => render(entry))}</div>
         </div>
 
-        <div role="group" aria-labelledby={outsideId}>
-          <p className="mb-2 text-xs text-emerald-100/80">
-            <span id={outsideId} className="font-semibold text-emerald-50">
-              {t('board.outside')}
-            </span>{' '}
-            · {t('board.outsideNote')}
-          </p>
-          <div className="grid grid-cols-3 gap-1 md:ml-13 md:grid-cols-6">{OUTSIDE_CELLS.map((entry) => render(entry))}</div>
+        <div role="group" aria-labelledby={outsideId} className="py-3">
+          <GroupLabel id={outsideId} label={t('board.outside')} note={t('board.outsideNote')} />
+          <div className={`grid grid-cols-3 md:grid-cols-6 ${gap} ${afterZero}`}>{OUTSIDE_CELLS.map((entry) => render(entry))}</div>
         </div>
       </div>
     </div>

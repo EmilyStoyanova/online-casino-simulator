@@ -59,6 +59,17 @@ describe('AC-W5-06.3: ChipSelector', () => {
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus()
   })
 
+  it('draws each chip as a decorative SVG with its numeral as visible text (R6e)', () => {
+    render(<Harness />)
+
+    const graphics = group().querySelectorAll('svg')
+    expect(graphics).toHaveLength(6)
+    graphics.forEach((svg) => expect(svg).toHaveAttribute('aria-hidden', 'true'))
+    for (const value of ['1', '5', '10', '25', '100', '500']) {
+      expect(screen.getByText(value, { ignore: '.sr-only' })).toBeVisible()
+    }
+  })
+
   it('selects a chip with a click, and shows no currency symbol', async () => {
     render(<Harness />)
 

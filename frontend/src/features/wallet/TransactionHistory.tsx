@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
-import { secondaryButton, touchTarget } from '../../components/buttonStyles'
+import { compactSecondaryButton, secondaryButton, touchTarget } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
 import { Coins } from '../../components/Coins'
+import { focusRing, programmaticFocusRing } from '../../components/focusRing'
 import { FormAlert } from '../../components/form/FormAlert'
 import type { Translate } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
@@ -9,9 +10,8 @@ import type { WalletTransaction } from '../../types/wallet'
 import type { HistoryState } from './useWalletTransactions'
 import { formatEntryTime, formatSignedCoins, transactionTypeLabel } from './walletFormat'
 
-const compact = `px-3 py-1.5 ${touchTarget}`
 /** The visible label of a value in the narrow (card) layout; screen readers use the column header. */
-const cardLabel = 'text-xs font-medium text-zinc-400 md:hidden'
+const cardLabel = 'text-xs font-medium text-ink-muted md:hidden'
 const cell = 'py-3 pr-4 align-top max-md:flex max-md:flex-col max-md:gap-0.5 max-md:p-0'
 const numericCell = `${cell} tabular-nums md:text-right last:pr-0`
 
@@ -21,15 +21,15 @@ function EntryRow({ entry }: { entry: WalletTransaction }) {
   return (
     <tr
       role="row"
-      className="focus:outline-2 focus:outline-offset-2 focus:outline-emerald-400 md:border-t md:border-zinc-800 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:rounded-xl max-md:border max-md:border-zinc-800 max-md:bg-zinc-950/40 max-md:p-4"
+      className={`${programmaticFocusRing} md:border-t md:border-line max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:rounded-control max-md:border max-md:border-line max-md:bg-surface/40 max-md:p-4`}
     >
-      <td role="cell" className={`${cell} text-zinc-300`}>
+      <td role="cell" className={`${cell} text-ink-muted`}>
         <span aria-hidden="true" className={cardLabel}>
           {t('history.time')}
         </span>
         <time dateTime={entry.createdAt}>{formatEntryTime(entry.createdAt, undefined, locale)}</time>
       </td>
-      <td role="cell" className={`${cell} text-zinc-100`}>
+      <td role="cell" className={`${cell} text-ink`}>
         <span aria-hidden="true" className={cardLabel}>
           {t('history.type')}
         </span>
@@ -42,7 +42,7 @@ function EntryRow({ entry }: { entry: WalletTransaction }) {
         </span>
         {formatSignedCoins(entry.amount, locale)}
       </td>
-      <td role="cell" className={`${numericCell} text-zinc-200`}>
+      <td role="cell" className={`${numericCell} text-ink`}>
         <span aria-hidden="true" className={cardLabel}>
           {t('history.balanceAfter')}
         </span>
@@ -123,25 +123,24 @@ export function TransactionHistory({
   return (
     <section aria-labelledby={headingId} aria-busy={busy} className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
+        <h2 id={headingId} className="text-lg font-semibold text-ink">
           {t('history.heading')}
         </h2>
         {loaded && (
-          <button type="button" onClick={onRefresh} disabled={refreshing} className={`${secondaryButton} ${compact}`}>
+          <button type="button" onClick={onRefresh} disabled={refreshing} className={compactSecondaryButton}>
             {refreshing ? t('common.refreshing') : t('history.refresh')}
           </button>
         )}
       </div>
-      <p className="mt-1 text-sm text-zinc-400">{t('history.intro')}</p>
 
-      <p role="status" className="mt-4 text-sm text-zinc-300 empty:hidden">
+      <p role="status" className="mt-4 text-sm text-ink-muted empty:hidden">
         {statusText(state, t)}
       </p>
 
       {state.status === 'loading' && (
         <div aria-hidden="true" className="mt-4 space-y-3">
           {[0, 1, 2].map((row) => (
-            <div key={row} className="h-10 animate-pulse rounded-lg bg-zinc-800" />
+            <div key={row} className="h-10 animate-pulse rounded-control bg-surface-overlay" />
           ))}
         </div>
       )}
@@ -149,7 +148,7 @@ export function TransactionHistory({
       {state.status === 'failed' && (
         <div className="mt-4 space-y-3">
           <FormAlert tone="error">{t(state.message)}</FormAlert>
-          <button type="button" onClick={onRefresh} className={`${secondaryButton} ${compact}`}>
+          <button type="button" onClick={onRefresh} className={compactSecondaryButton}>
             {t('common.tryAgain')}
           </button>
         </div>
@@ -159,7 +158,7 @@ export function TransactionHistory({
         <div className="mt-4">
           <FormAlert tone="error">
             {t('history.refreshFailed')}{' '}
-            <button type="button" onClick={onRefresh} className="font-semibold underline underline-offset-2">
+            <button type="button" onClick={onRefresh} className={`rounded-sm font-semibold underline underline-offset-2 ${focusRing}`}>
               {t('common.tryAgain')}
             </button>
           </FormAlert>
@@ -170,7 +169,7 @@ export function TransactionHistory({
         <table ref={table} role="table" className="mt-4 w-full text-left text-sm max-md:block">
           <caption className="sr-only">{t('history.caption')}</caption>
           <thead role="rowgroup" className="max-md:sr-only">
-            <tr role="row" className="text-xs text-zinc-400">
+            <tr role="row" className="text-xs text-ink-muted">
               <th role="columnheader" scope="col" className="pb-2 pr-4 font-medium">
                 {t('history.time')}
               </th>
@@ -197,7 +196,7 @@ export function TransactionHistory({
         <div className="mt-4">
           <FormAlert tone="error">
             {loaded.error && t(loaded.error)} {t('history.olderKept')}{' '}
-            <button ref={olderTryAgain} type="button" onClick={loadOlder} className="font-semibold underline underline-offset-2">
+            <button ref={olderTryAgain} type="button" onClick={loadOlder} className={`rounded-sm font-semibold underline underline-offset-2 ${focusRing}`}>
               {t('common.tryAgain')}
             </button>
           </FormAlert>

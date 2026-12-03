@@ -1,5 +1,7 @@
 import { useI18n } from '../../i18n/useI18n'
 import type { Locale } from '../../i18n/locales'
+import { focusRing } from '../focusRing'
+import { pressedStyle } from '../selectedStyles'
 
 /** Each language by its own name, in its own language (never translated). */
 const OPTIONS: readonly { locale: Locale; short: string; name: string }[] = [
@@ -8,9 +10,8 @@ const OPTIONS: readonly { locale: Locale; short: string; name: string }[] = [
 ]
 
 const option =
-  'inline-flex min-h-8 min-w-10 items-center justify-center rounded-md px-2.5 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 max-md:min-h-11 max-md:min-w-11 ' +
-  'aria-pressed:bg-emerald-500/15 aria-pressed:text-emerald-200 aria-pressed:ring-1 aria-pressed:ring-emerald-500/40'
+  'inline-flex min-h-8 min-w-10 items-center justify-center rounded-md px-2.5 text-xs font-semibold text-ink-muted transition hover:bg-surface-overlay hover:text-ink ' +
+  `${focusRing} ${pressedStyle} max-md:min-h-11 max-md:min-w-11`
 
 /**
  * EN / BG in the header, for visitors and signed-in users alike: a labelled group of two toggle
@@ -23,7 +24,7 @@ export function LanguageSwitcher() {
   const { locale, setLocale, t } = useI18n()
 
   return (
-    <div role="group" aria-label={t('language.label')} className="inline-flex gap-0.5 rounded-lg border border-zinc-700 p-0.5">
+    <div role="group" aria-label={t('language.label')} className="inline-flex gap-0.5 rounded-control border border-line bg-surface-raised/60 p-0.5">
       {OPTIONS.map((entry) => (
         <button
           key={entry.locale}

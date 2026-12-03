@@ -76,19 +76,16 @@ export const bg: Dictionary = {
   'home.welcome.admin': 'Влезли сте като администратор. Масата за рулетка и портфейлът са за профили на играчи.',
   'home.lobby.title': 'Добре дошли отново, {name}',
   'home.lobby.intro': 'Вашето лоби в казиното. Всичко тук използва виртуални монети без парична стойност.',
+  'home.games': 'Игри',
+  'home.diagnostics': 'Диагностика',
   'home.roulette.title': 'Европейска рулетка',
   'home.roulette.badgeUnavailable': 'Все още не е налична на този сървър',
   'home.roulette.badge': 'Виртуални монети',
-  'home.roulette.action': 'Към рулетката',
-  'home.roulette.facts':
-    'Една нула, 37 числа. Всеки залог има едно и също предимство на казиното от 1/37 (около {percent} %).',
-  'home.roulette.unavailable': 'Този сървър все още не предлага рулетка. Портфейлът ви продължава да работи.',
-  'home.roulette.serverDraws': 'Всяко число се тегли от сървъра; браузърът ви никога не решава резултата.',
-  'home.wallet.title': 'Портфейл',
-  'home.wallet.badge': 'Историята е налична',
-  'home.wallet.action': 'Към портфейла',
-  'home.wallet.text': 'Виртуалният ви баланс и всяка негова промяна, записани от сървъра.',
-  'home.wallet.history': 'Вижте историята на транзакциите си, като най-новите са първи.',
+  'home.roulette.edge': 'Предимство на казиното 1/37 · около {percent} %',
+  'home.blackjack.title': 'Блекджек',
+  'home.blackjack.badge': 'Планирано след MVP',
+  'home.learn.title': 'Обучение',
+  'home.learn.badge': 'Очаквайте скоро',
 
   // Account panel, header menu, session status
   'account.heading': 'Вашият профил',
@@ -266,7 +263,6 @@ export const bg: Dictionary = {
   'balance.unknown': 'Балансът ви в момента не е известен. Сървърът го проверява, когато изпратите завъртане.',
   'history.heading': 'История на транзакциите',
   'history.refresh': 'Обнови историята',
-  'history.intro': 'Всяка промяна на виртуалния ви баланс, най-новите първи, така както е записана от сървъра.',
   'history.loading': 'Зареждане на историята на транзакциите…',
   'history.refreshing': 'Обновяване на историята на транзакциите…',
   'history.loadingOlder': 'Зареждане на по-стари записи…',
@@ -291,8 +287,7 @@ export const bg: Dictionary = {
 
   // Roulette page
   'roulette.title': 'Европейска рулетка',
-  'roulette.intro':
-    'Рулетка с една нула, само с виртуални монети без парична стойност. Всяко число се тегли от сървъра, никога в браузъра ви.',
+  'roulette.intro': 'Рулетка с една нула, само с виртуални монети без парична стойност.',
   'roulette.placeBets': 'Направете залозите си',
   'roulette.howTo':
     'Изберете чип, направете залозите си, след това ги прегледайте и потвърдете. Сървърът тегли числото и уравнява виртуалните ви монети.',
@@ -349,6 +344,9 @@ export const bg: Dictionary = {
   'betType.LOW_HIGH': 'Залог на ниски или високи',
   'odds.toOne': '{odds} към 1',
   'odds.summary': 'Коефициенти и правила',
+  'rules.limitsHeading': 'Лимити',
+  'rules.resultsHeading': 'Кой определя резултата',
+  'rules.close': 'Затвори',
   'odds.intro':
     'Сървърът тегли едно от {pockets} числа, от 0 до 36, всяко с еднаква вероятност. Данните по-долу обясняват правилата; сървърът изчислява всеки резултат и всяко изплащане.',
   'odds.betTypes': 'Видове залози',
@@ -409,6 +407,8 @@ export const bg: Dictionary = {
   'confirm.submit': 'Потвърди и завърти',
   'confirm.back': 'Обратно към залозите',
   'result.heading': 'Резултат',
+  'result.back': 'Обратно към масата',
+  'result.details': 'Детайли за рунда',
   'result.revealing': 'Сървърът потвърди рунда. Колелото се завърта до изтегленото число…',
   'result.summary': 'Заложено: {stake}, върнато: {payout}, нетно: {net}.',
   'result.betsLabel': 'Вашите залози в този рунд',

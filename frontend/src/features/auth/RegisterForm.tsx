@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { CheckboxField } from '../../components/form/CheckboxField'
 import { FormAlert } from '../../components/form/FormAlert'
+import { statusTones } from '../../components/statusTones'
 import { PasswordField } from '../../components/form/PasswordField'
 import { TextField } from '../../components/form/TextField'
 import { primaryButton } from '../../components/buttonStyles'
@@ -130,7 +131,7 @@ function RegistrationClosed({ message }: { message: string }) {
   return (
     <section
       aria-labelledby="registration-closed-heading"
-      className="space-y-4 rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-4 text-sm leading-relaxed text-sky-100"
+      className={`space-y-4 rounded-control border px-4 py-4 text-sm leading-relaxed ${statusTones.info}`}
     >
       <h2 id="registration-closed-heading" ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">
         {t('register.closed')}

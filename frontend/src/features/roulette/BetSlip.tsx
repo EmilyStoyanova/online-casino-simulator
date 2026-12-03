@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { primaryButton, secondaryButton, touchTarget } from '../../components/buttonStyles'
 import { card } from '../../components/cardStyles'
+import { ModalDialog } from '../../components/ModalDialog'
+import { statusTones } from '../../components/statusTones'
 import type { Message } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
-import { ROULETTE_LIMITS } from '../../types/roulette'
 import type { WalletState } from '../wallet/walletContext'
 import { BetRows, Totals } from './BetRows'
 import { blockReason, knownBalance, type ReviewBlock, type SlipBet, type SlipFeedback } from './betSlipReducer'
@@ -50,7 +51,8 @@ function modeOf(spin: SpinState): Mode {
  *   balance, "Review bets" (`aria-disabled` with a visible reason when the slip is empty, the known
  *   balance is lower than the total or roulette is unavailable; an unknown balance does not block) and
  *   "Clear all bets". A definitive spin failure is shown here, with the server's messages on their rows;
- * - **confirming** (also while the request is in flight): `SpinConfirmation`;
+ * - **confirming**: `SpinConfirmation` in a modal dialog (Escape is "Back to bets"); while the request is
+ *   in flight the same confirmation stays inline as the bets in play, with "Waiting for the server";
  * - **unresolved** (also while a retry is in flight): `UnresolvedSpin`.
  *
  * Focus: the step heading when the confirmation or an unresolved spin appears, "Review bets" again on
@@ -71,8 +73,9 @@ export function BetSlip({
   onRetry,
   onCheckBalance,
 }: BetSlipProps) {
-  const { t, coins } = useI18n()
+  const { t } = useI18n()
   const headingId = useId()
+  const confirmHeadingId = useId()
   const stepHeading = useRef<HTMLHeadingElement>(null)
   const reviewButton = useRef<HTMLButtonElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
@@ -132,17 +135,25 @@ export function BetSlip({
   let content
   if (mode === 'confirming') {
     const submitting = spin.phase.kind === 'submitting'
-    content = (
+    const confirmation = (
       <SpinConfirmation
         bets={bets}
         wallet={wallet}
         reason={submitting ? null : reason}
         reasonId={reasonId}
         submitting={submitting}
+        headingId={confirmHeadingId}
         headingRef={stepHeading}
         onConfirm={onConfirm}
         onBack={onBack}
       />
+    )
+    content = submitting ? (
+      confirmation
+    ) : (
+      <ModalDialog labelledBy={confirmHeadingId} onClose={onBack}>
+        {confirmation}
+      </ModalDialog>
     )
   } else if (spin.phase.kind === 'unresolved' || spin.phase.kind === 'submitting') {
     content = (
@@ -157,12 +168,12 @@ export function BetSlip({
     )
   } else {
     content = (
-      <div className="space-y-4">
+      <div className="space-y-3">
         {error && (
           <div ref={errorRef} tabIndex={-1} className="focus:outline-none">
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-3 text-sm leading-relaxed text-rose-200"
+              className={`rounded-control border px-3.5 py-3 text-sm leading-relaxed ${statusTones.danger}`}
             >
               <p>{t(error.message)}</p>
               {generalErrors.map((message) => (
@@ -174,11 +185,13 @@ export function BetSlip({
           </div>
         )}
         {bets.length === 0 ? (
-          <p className="text-sm text-zinc-400">{t('slip.empty')}</p>
+          <p className="text-sm text-ink-muted">{t('slip.empty')}</p>
         ) : (
-          <BetRows bets={bets} onRemove={remove} errors={rowErrors} />
+          <>
+            <BetRows bets={bets} onRemove={remove} errors={rowErrors} />
+            <Totals bets={bets} />
+          </>
         )}
-        <Totals bets={bets} />
         <BalanceLine wallet={wallet} />
         <div className="flex flex-col gap-2">
           <button
@@ -192,7 +205,7 @@ export function BetSlip({
             {t('slip.review')}
           </button>
           {reason && (
-            <p id={reasonId} className="text-sm text-zinc-400">
+            <p id={reasonId} className="text-xs text-ink-muted">
               {reason}
             </p>
           )}
@@ -207,8 +220,8 @@ export function BetSlip({
   }
 
   return (
-    <section ref={sectionRef} aria-labelledby={headingId} className={`${card} space-y-4 max-sm:p-4`}>
-      <h2 id={headingId} className="text-lg font-semibold text-zinc-100">
+    <section ref={sectionRef} aria-labelledby={headingId} className={`${card} space-y-3 max-sm:p-4`}>
+      <h2 id={headingId} className="text-base font-semibold text-gold">
         {t('slip.heading')}
       </h2>
 
@@ -217,20 +230,12 @@ export function BetSlip({
       {/* One polite live region for every change and refusal; the key re-announces a repeated message. */}
       <p role="status" className="text-sm">
         {feedback && (
-          <span key={feedback.id} className={feedback.tone === 'refused' ? 'text-amber-200' : 'text-zinc-300'}>
+          <span key={feedback.id} className={feedback.tone === 'refused' ? 'text-amber-200' : 'text-ink-muted'}>
             {t(feedback.message)}
           </span>
         )}
       </p>
 
-      <p className="text-xs leading-relaxed text-zinc-400">
-        {t('slip.limits', {
-          maxBets: ROULETTE_LIMITS.maxBets,
-          min: coins(ROULETTE_LIMITS.minAmount),
-          max: coins(ROULETTE_LIMITS.maxAmount),
-          total: coins(ROULETTE_LIMITS.maxTotalStake),
-        })}
-      </p>
     </section>
   )
 }

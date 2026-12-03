@@ -17,6 +17,7 @@ import { RequireAuth } from '../auth/RequireAuth'
 import { HomePage } from '../../pages/HomePage'
 import { LoginPage } from '../../pages/LoginPage'
 import { RoulettePage } from '../../pages/RoulettePage'
+import { WalletPage } from '../../pages/WalletPage'
 import type { WalletContextValue } from './walletContext'
 import { useWallet } from './useWallet'
 import { WalletProvider } from './WalletProvider'
@@ -113,7 +114,7 @@ async function signOut() {
 }
 
 /**
- * The app's providers and layout with the lobby and the roulette page, plus a probe that hands the
+ * The app's providers and layout with the lobby, the roulette page and the wallet page, plus a probe that hands the
  * wallet context to the test (for `applyConfirmedBalance`, which no Week 5 page calls before W5-07).
  */
 function renderWithProbe(path = '/') {
@@ -137,6 +138,7 @@ function renderWithProbe(path = '/') {
               <Route element={<RequireAuth />}>
                 <Route element={<PlayerOnly />}>
                   <Route path="/roulette" element={<RoulettePage />} />
+                  <Route path="/wallet" element={<WalletPage />} />
                 </Route>
               </Route>
             </Routes>
@@ -236,13 +238,18 @@ describe('AC-W5-04.1: one wallet read per player session, none for others', () =
   })
 })
 
-describe('AC-W5-04.2: one balance in the header, the lobby and the roulette page', () => {
+describe('AC-W5-04.2 (amended 2026-11-26): one balance in the header, on the wallet page and on the roulette page', () => {
   it('shows the same server balance with "coins" everywhere, never a currency symbol', async () => {
     const api = backend({ wallet: () => jsonResponse(wallet(1330)) })
     renderApp('/')
 
+    // The lobby: the header badge only (no balance card any more).
     expect(await screen.findByRole('link', { name: 'Balance 1,330 coins' })).toBeInTheDocument()
-    expect(within(balanceCard()).getByText('1,330 coins')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your balance' })).not.toBeInTheDocument()
+
+    await userEvent.setup().click(within(mainNav()).getByRole('link', { name: 'Wallet' }))
+    await screen.findByRole('heading', { level: 1, name: 'Wallet' })
+    expect(await within(balanceCard()).findByText('1,330 coins')).toBeInTheDocument()
     expect(within(balanceCard()).getByText(/^Updated /)).toBeInTheDocument()
     expect(within(balanceCard()).getByText('Virtual coins have no monetary value.')).toBeInTheDocument()
 
@@ -254,7 +261,7 @@ describe('AC-W5-04.2: one balance in the header, the lobby and the roulette page
     expect(api.requestsTo(WALLET)).toHaveLength(1)
   })
 
-  it('updates the header, the lobby and the roulette page together (one shared state)', async () => {
+  it('updates the header and the roulette page together (one shared state)', async () => {
     backend({ wallet: [() => jsonResponse(startingWallet), () => jsonResponse(wallet(1330))] })
     const { wallet: context } = renderWithProbe('/roulette')
     await screen.findByRole('link', { name: 'Balance 1,000 coins' })
@@ -307,8 +314,8 @@ describe('AC-W5-04.3: no balance after a session ends or for another account', (
 
     await signIn(bob.email)
 
-    // Bob's read is still on its way: a placeholder, not Alice's 1,000.
-    expect(await screen.findByText('Loading your balance…')).toBeInTheDocument()
+    // Bob's read is still on its way: a placeholder in the header, not Alice's 1,000.
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
     expect(amounts()).toEqual([])
     await waitFor(() => expect(bobWallet.count()).toBe(1))
     await bobWallet.respond(0, jsonResponse(wallet(250)))
@@ -335,13 +342,13 @@ describe('AC-W5-04.3: no balance after a session ends or for another account', (
 
     await signIn(bob.email)
 
-    expect(await screen.findByText('Loading your balance…')).toBeInTheDocument()
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
     expect(amounts()).toEqual([])
     await waitFor(() => expect(bobWallet.count()).toBeGreaterThan(0))
     // Answer every read StrictMode started for Bob; only the latest may be applied.
     for (let index = 0; index < bobWallet.count(); index += 1) await bobWallet.respond(index, jsonResponse(wallet(250)))
     expect(await screen.findByRole('link', { name: 'Balance 250 coins' })).toBeInTheDocument()
-    expect(amounts()).toEqual(['250 coins', '250 coins'])
+    expect(amounts()).toEqual(['250 coins'])
   })
 
   it('ignores a late answer for an earlier account', async () => {
@@ -358,7 +365,7 @@ describe('AC-W5-04.3: no balance after a session ends or for another account', (
     await reads.respond(0, jsonResponse(wallet(1000))) // Alice's answer arrives last
 
     expect(screen.getByRole('link', { name: 'Balance 250 coins' })).toBeInTheDocument()
-    expect(amounts()).toEqual(['250 coins', '250 coins'])
+    expect(amounts()).toEqual(['250 coins'])
   })
 
   it('ignores a late answer of an earlier session of the same player', async () => {
@@ -394,7 +401,7 @@ describe('AC-W5-04.4: a confirmed balance is never overwritten by an older read'
   it('drops a read that started before applyConfirmedBalance and reconciles with a new one', async () => {
     const reads = controlled()
     const api = backend({ wallet: reads.handler })
-    const { wallet: context } = renderWithProbe('/')
+    const { wallet: context } = renderWithProbe('/wallet')
     await waitFor(() => expect(reads.count()).toBe(1))
     await reads.respond(0, jsonResponse(wallet(1000)))
     await screen.findByRole('link', { name: 'Balance 1,000 coins' })
@@ -435,7 +442,7 @@ describe('AC-W5-04.4: a confirmed balance is never overwritten by an older read'
 
   it('keeps the confirmed value, marked as possibly out of date, when the reconciling read fails', async () => {
     backend({ wallet: [() => jsonResponse(wallet(1000)), () => problemResponse(500, 'INTERNAL_ERROR')] })
-    const { wallet: context } = renderWithProbe('/')
+    const { wallet: context } = renderWithProbe('/wallet')
     await screen.findByRole('link', { name: 'Balance 1,000 coins' })
 
     act(() => context().applyConfirmedBalance(1330))
@@ -476,11 +483,11 @@ describe('AC-W5-04.4: a confirmed balance is never overwritten by an older read'
   })
 })
 
-describe('AC-W5-04.5: placeholders and failures, never 0 or a stale value presented as current', () => {
+describe('AC-W5-04.5: placeholders and failures, never 0 or a stale value presented as current (card on the wallet page)', () => {
   it('shows a labelled placeholder while the first read is in flight, never a number', async () => {
     const reads = controlled()
     backend({ wallet: reads.handler })
-    renderApp('/')
+    renderApp('/wallet')
 
     const badge = await screen.findByText('Loading…')
     expect(badge.parentElement).toHaveTextContent('Balance Loading…')
@@ -498,7 +505,7 @@ describe('AC-W5-04.5: placeholders and failures, never 0 or a stale value presen
 
   it('shows "Balance unavailable" after a network error, and the card’s retry loads it', async () => {
     const api = backend({ wallet: [() => Promise.reject(new TypeError('Failed to fetch')), () => jsonResponse(startingWallet)] })
-    renderApp('/')
+    renderApp('/wallet')
 
     expect(await within(await screen.findByRole('region', { name: 'Your balance' })).findByText('Balance unavailable')).toBeInTheDocument()
     expect(within(balanceCard()).getByText('The server could not be reached. Please check your connection.')).toBeInTheDocument()
@@ -513,7 +520,7 @@ describe('AC-W5-04.5: placeholders and failures, never 0 or a stale value presen
 
   it('shows "Balance unavailable" after a server error, and the header’s retry loads it', async () => {
     backend({ wallet: [() => problemResponse(500, 'INTERNAL_ERROR'), () => jsonResponse(startingWallet)] })
-    renderApp('/')
+    renderApp('/wallet')
 
     expect(
       await within(await screen.findByRole('region', { name: 'Your balance' })).findByText('Your balance could not be loaded.'),
@@ -528,7 +535,7 @@ describe('AC-W5-04.5: placeholders and failures, never 0 or a stale value presen
   it('keeps the value visible during a refresh and marks it when the refresh fails, until a retry succeeds', async () => {
     const reads = controlled()
     backend({ wallet: reads.handler })
-    renderApp('/')
+    renderApp('/wallet')
     await waitFor(() => expect(reads.count()).toBe(1))
     await reads.respond(0, jsonResponse(wallet(1000)))
     const user = userEvent.setup()

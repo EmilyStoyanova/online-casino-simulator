@@ -7,7 +7,7 @@ The Online Casino Simulator is a **client–server** web application:
 ```
 ┌─────────────────────┐   HTTPS / JSON    ┌──────────────────────────────┐   JDBC   ┌────────────┐
 │  React SPA (Vite)   │ ───────────────►  │  Spring Boot modular monolith │ ───────► │ PostgreSQL │
-│  UI, Phaser visuals │ ◄───────────────  │  business rules, RNG, ledger  │ ◄─────── │  (Flyway)  │
+│  UI, 3D wheel       │ ◄───────────────  │  business rules, RNG, ledger  │ ◄─────── │  (Flyway)  │
 └─────────────────────┘  server-confirmed └──────────────────────────────┘          └────────────┘
                               results
 ```
@@ -289,9 +289,10 @@ which is the source of truth. Controllers and DTOs implement it, and contract te
 frontend/src
 ├── components/   reusable presentational components (layout, navigation, buttons, cards, coins)
 ├── pages/        route-level screens (home/lobby, login, register, profile, roulette, wallet)
+├── routes/       the lazily loaded pages behind the sign-in and their preloading (§4.2)
 ├── features/     feature slices: hooks + components per use case
 │                 (auth, profile, system-status, wallet, roulette)
-├── games/        Phaser scenes and game rendering (since Week 5, W5-P01: the roulette wheel)
+├── games/        Game rendering: the roulette wheel in Three.js and its SVG fallback (ADR-0008)
 ├── services/     API client and per-resource API functions
 ├── types/        TypeScript types mirroring API contracts
 └── test/         test setup and helpers
@@ -335,20 +336,23 @@ frontend/src
 ```tsx
 <AuthProvider>
   <WalletProvider>
+    <PreloadPlayerPages />
     <AppLayout>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route element={<RequireAuth />}>
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route element={<PlayerOnly />}>
-            <Route path="/roulette" element={<RoulettePage />} />
-            <Route path="/wallet" element={<WalletPage />} />
+      <Suspense fallback={<PageLoading />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route element={<PlayerOnly />}>
+              <Route path="/roulette" element={<RoulettePage />} />
+              <Route path="/wallet" element={<WalletPage />} />
+            </Route>
           </Route>
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </AppLayout>
   </WalletProvider>
 </AuthProvider>
@@ -363,8 +367,27 @@ left the roulette page still reaches the shared balance.
 - `components/layout/MainNav` (`nav "Main"`: Lobby · Roulette · Wallet, `aria-current`) and the
   header's `BalanceBadge` are shown only to a signed-in player. The `nav "Account"` menu of Week 2 is
   unchanged. A "Skip to main content" link comes first.
-- `HomePage` is the lobby for a player (balance card, a "European roulette" card, a wallet card) and
-  stays the welcome page for visitors and administrators.
+- `HomePage` is the lobby for a player and the welcome page for visitors, administrators and a session
+  that could not be checked; while the session is first checked it shows a neutral loading status.
+
+**Code splitting (visual redesign R7).** The public pages (`/`, `/login`, `/register`, not found), the
+layout and the providers are in the main chunk. The pages behind the sign-in (`ProfilePage`,
+`RoulettePage`, `WalletPage`) are separate chunks, declared with `React.lazy` in
+`routes/playerPages.ts`; the Three.js wheel is a further chunk loaded only at "Review bets" (§4.6).
+
+- While a page chunk loads, the layout stays and `components/PageLoading` (a polite status line of
+  screen height) stands in for the page.
+- No waterfall on a direct visit or reload: `main.tsx` calls `preloadRoute(location.pathname)`
+  before the first render, so the page chunk downloads in parallel with the main chunk and the session
+  check.
+- After a sign-in, `PreloadPlayerPages` loads the other page chunks while the browser is idle, so
+  navigation between Lobby, Roulette and Wallet does not wait for the network.
+- Layout stability. Nothing about the session is stored in the browser for any of this (§4.1).
+  - The account menu has a row of fixed height below `sm`.
+  - While the session is checked on a page load (`features/auth/useInitialSessionCheck`), `/` shows only `PageLoading`: neither the welcome page nor the lobby.
+  - During the same check, `MainNav` keeps its place on `/`, `/profile`, `/roulette` and `/wallet` with an empty row of the same height (no links, `aria-hidden`). The row closes again for a visitor or an administrator.
+  - The welcome version of `/` is at least screen-high, so the footer stays below the fold when that row closes.
+  - "Try again" after a failed check keeps the page the user sees.
 
 ### 4.3 Wallet state (`WalletProvider`)
 
@@ -419,22 +442,34 @@ providers (`AuthProvider`, `WalletProvider`) and local reducers hold all state.
 - "Review bets" opens `SpinConfirmation` (exact bets, total stake, balance, "Confirm and spin" /
   "Back to bets"); the table is locked while confirming.
 
-### 4.6 React and Phaser
+### 4.6 React and the Three.js wheel
 
-- **React owns** state, the wallet, every API call and every text the user reads. **Phaser** (only in
-  `games/roulette/`) owns the canvas: `RouletteScene` draws the single-zero wheel and turns it;
-  `createWheelGame` creates and destroys the Phaser game.
-- `features/roulette/RouletteWheel` loads Phaser with a dynamic `import()` when the roulette page
-  mounts (a separate chunk; other pages never download it), creates exactly one game per mounted
-  component (also under StrictMode's trial mount) and destroys it, canvas included, on unmount. It
-  exposes one imperative handle, `spinTo(winningNumber)`, which resolves when the wheel has stopped.
-- The canvas is decorative (`aria-hidden`); the same information is in the HTML (a text description of
-  the wheel and the result). Without canvas support, or if the chunk cannot be loaded, the page keeps
-  working without the wheel. With "reduce motion" the wheel moves straight to the number, without the
-  turn.
-- **Server-authoritative outcome.** The scene has no random source and no timers of its own: without a
-  `spinTo` call the wheel stands still, and the only number it is ever given is the `winningNumber` of a
-  validated server response. The animation shows the server's result; it never decides one, and no
+([ADR-0008](decisions/0008-threejs-roulette-renderer.md); Phaser, the Week 5 renderer, was removed in R6d.)
+
+- **React owns** state, the wallet, every API call and every text the user reads. **Three.js** (only in
+  `games/roulette3d/`) owns the canvas:
+  - `createWheel3D` builds the procedural wheel and turns it;
+  - `wheel3dMotion` computes the deterministic motion;
+  - `createWheelSvg` is the still SVG fallback;
+  - `games/roulette/wheelConfig` holds the shared geometry (pocket order and angles);
+  - `games/roulette/wheelGame` defines the `WheelGame` interface (`ready`, `spinTo`, `setReducedMotion`, `destroy`).
+- **Loading:**
+  - `features/roulette/wheelLoader` loads the wheel with a dynamic `import()`: the Three.js chunk when the browser has WebGL, otherwise only the small SVG chunk.
+  - It is preloaded on "Review bets"; other pages never download it.
+  - `RouletteWheel` mounts it only in the spin scene, creates exactly one wheel per mounted component (also under StrictMode's trial mount) and destroys it on unmount. It exposes one imperative handle, `spinTo(winningNumber)`, which resolves when the wheel has stopped.
+- **Rendering:**
+  - on demand only: frames during a spin, none while the wheel stands still, none while the document is hidden;
+  - shaders compiled asynchronously;
+  - the drawing buffer is limited to 900 px and a pixel ratio of 2;
+  - on destroy the renderer, its WebGL context, the geometries, materials and textures are released.
+- **Fallback:** when the renderer cannot start or loses its WebGL context, the SVG wheel takes over (a spin in progress ends on it, showing the server's number).
+- **Accessibility:**
+  - the canvas and the SVG are decorative (`aria-hidden`); the same information is in the HTML (a text description of the wheel and the result);
+  - without canvas support, or if the chunk cannot be loaded, the page keeps working without the wheel;
+  - with "reduce motion" the wheel shows the final position at once.
+- **Server-authoritative outcome.** The wheel has no random source: without a `spinTo` call it stands
+  still, and the only number it is ever given is the `winningNumber` of a validated server response.
+  Every outcome takes the same time and the ball is launched from the same place. The animation shows the server's result; it never decides one, and no
   client code computes a payout ([ADR-0003](decisions/0003-server-authoritative-game-logic.md)).
 
 ### 4.7 Spin lifecycle, idempotency and errors (`useSpin`)
