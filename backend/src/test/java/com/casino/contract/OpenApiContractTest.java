@@ -32,6 +32,7 @@ class OpenApiContractTest {
     private static final String WALLET_PATH = "/api/v1/wallet";
     private static final String WALLET_TRANSACTIONS_PATH = "/api/v1/wallet/transactions";
     private static final String SPIN_PATH = "/api/v1/games/roulette/spins";
+    private static final String HISTORY_PATH = "/api/v1/games/roulette/history";
     private static final String PROBLEM_JSON = "application/problem+json";
 
     private static final String VALID_UP = """
@@ -176,12 +177,13 @@ class OpenApiContractTest {
 
     @Test
     void everyOperationIsImplementedAndNoneIsPlanned() {
-        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.5.0");
+        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.6.0");
         // GET /api/v1/auth/csrf (W2-04), POST /api/v1/auth/register (W2-07), login and logout (W2-08),
         // GET /api/v1/interests (W2-09), GET/PATCH /api/v1/users/me (W2-10), the wallet (W3-07, W3-08),
-        // the roulette spin (designed in W4-02, implemented in W4-07).
+        // the roulette spin (designed in W4-02, implemented in W4-07), the round history (W6-1, 0.6.0).
         assertThat(contract.implementedOperations()).contains("GET " + STATUS_PATH, "GET /api/v1/users/me",
-                "PATCH /api/v1/users/me", "GET " + WALLET_PATH, "GET " + WALLET_TRANSACTIONS_PATH, "POST " + SPIN_PATH);
+                "PATCH /api/v1/users/me", "GET " + WALLET_PATH, "GET " + WALLET_TRANSACTIONS_PATH, "POST " + SPIN_PATH,
+                "GET " + HISTORY_PATH);
         assertThat(contract.plannedOperations()).isEmpty();
     }
 
@@ -301,6 +303,85 @@ class OpenApiContractTest {
         assertThat(spin.getResponses().get("200").getContent().get(JSON).getSchema().get$ref())
                 .isEqualTo("#/components/schemas/RouletteSpinResult");
         assertThat(spin.getResponses().get("401").get$ref()).isEqualTo("#/components/responses/Unauthenticated");
+    }
+
+    // ------------------------------------------------------------------ round history (Week 6, W6-1)
+
+    @Test
+    void theRoundHistoryOnlyReadsTheSessionPlayersRounds() {
+        PathItem item = contract.spec().getPaths().get(HISTORY_PATH);
+        assertThat(item.readOperationsMap()).containsOnlyKeys(PathItem.HttpMethod.GET);
+        Operation history = item.getGet();
+        assertThat(history.getOperationId()).isEqualTo("listRouletteRounds");
+        assertThat(history.getTags()).containsExactly("Roulette");
+        assertThat(history.getRequestBody()).isNull();
+        // The player is the session's: a session only, no path parameter, no id in a query parameter.
+        assertThat(history.getSecurity()).containsExactly(new SecurityRequirement().addList("sessionCookie"));
+        assertThat(HISTORY_PATH).doesNotContain("{");
+        assertThat(history.getParameters()).allSatisfy(parameter -> assertThat(parameter.getIn()).isEqualTo("query"))
+                .extracting(Parameter::getName).containsExactly("limit", "cursor");
+        // The same paging parameters as the wallet history.
+        Operation transactions = contract.spec().getPaths().get(WALLET_TRANSACTIONS_PATH).getGet();
+        for (int i = 0; i < 2; i++) {
+            Schema<?> mine = history.getParameters().get(i).getSchema();
+            Schema<?> wallet = transactions.getParameters().get(i).getSchema();
+            assertThat(mine.getMinimum()).isEqualTo(wallet.getMinimum());
+            assertThat(mine.getMaximum()).isEqualTo(wallet.getMaximum());
+            assertThat(mine.getDefault()).isEqualTo(wallet.getDefault());
+            assertThat(mine.getMinLength()).isEqualTo(wallet.getMinLength());
+            assertThat(mine.getMaxLength()).isEqualTo(wallet.getMaxLength());
+            assertThat(mine.getPattern()).isEqualTo(wallet.getPattern());
+        }
+        assertThat(history.getResponses()).containsOnlyKeys("200", "400", "401", "403", "500");
+        assertThat(history.getResponses().get("200").getContent().get(JSON).getSchema().get$ref())
+                .isEqualTo("#/components/schemas/RouletteRoundPage");
+        assertThat(history.getResponses().get("401").get$ref()).isEqualTo("#/components/responses/Unauthenticated");
+        assertThat(history.getResponses().get("403").get$ref()).isEqualTo("#/components/responses/PlayerRoleRequired");
+    }
+
+    @Test
+    void roundPagesCarrySpinResultsAndAnOpaqueCursor() throws Exception {
+        // Every item is a stored round in the spin result's shape.
+        assertThat(schema("RouletteRoundPage").getRequired()).containsExactly("items", "nextCursor");
+        assertThat(schema("RouletteRoundPage").getProperties().get("items").getItems().get$ref())
+                .isEqualTo("#/components/schemas/RouletteSpinResult");
+        Operation history = contract.spec().getPaths().get(HISTORY_PATH).getGet();
+        List<Object> pages = examples(history.getResponses().get("200").getContent().get(JSON));
+        assertThat(pages).hasSize(2);
+        for (Object page : pages) {
+            // A plain mapper: Json31 leaves out nulls, and the last page's nextCursor is a required null.
+            String body = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(page);
+            assertThat(contract.validateSchema("RouletteRoundPage", body)).as(body).isEmpty();
+        }
+        String round = """
+                {"roundId":"9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d","winningNumber":8,"winningColor":"BLACK",
+                 "bets":[{"category":"DOZEN","dozen":"THIRD","amount":50,"payout":0}],"totalStake":50,"totalPayout":0,
+                 "balance":950,"createdAt":"2026-11-20T10:17:45.000001Z"}""";
+        assertThat(contract.validateSchema("RouletteRoundPage", "{\"items\":[]}"))
+                .containsExactly("$: missing required property 'nextCursor'");
+        assertThat(contract.validateSchema("RouletteRoundPage", "{\"items\":[],\"nextCursor\":\"a/b+c=\"}"))
+                .containsExactly("$.nextCursor: 'a/b+c=' does not match ^[A-Za-z0-9_-]+$");
+        assertThat(contract.validateSchema("RouletteRoundPage",
+                "{\"items\":[" + String.join(",", Collections.nCopies(101, round)) + "],\"nextCursor\":null}"))
+                .containsExactly("$.items: more than 100 items");
+        // Rounds expose neither the client's request id nor the player.
+        assertThat(contract.validateSchema("RouletteRoundPage",
+                "{\"items\":[" + round.replace("\"balance\"", "\"requestId\":\"x\",\"balance\"") + "],\"nextCursor\":null}"))
+                .containsExactly("$.items[0]: undocumented property 'requestId'");
+    }
+
+    @Test
+    void historyErrorsUseTheExistingProblemCodesWithTheirStatus() throws Exception {
+        Operation history = contract.spec().getPaths().get(HISTORY_PATH).getGet();
+        var badRequest = history.getResponses().get("400").getContent().get(PROBLEM_JSON);
+        Set<String> documented = new TreeSet<>();
+        for (Object example : examples(badRequest)) {
+            String body = json(example);
+            assertThat(contract.validateSchema("ProblemDetail", body)).as(body).isEmpty();
+            documented.add(readTree(body).get("code").asText());
+        }
+        assertThat(documented).containsExactly("MALFORMED_REQUEST", "VALIDATION_FAILED");
+        assertThat(history.getResponses().get("500").get$ref()).isEqualTo("#/components/responses/InternalError");
     }
 
     @Test

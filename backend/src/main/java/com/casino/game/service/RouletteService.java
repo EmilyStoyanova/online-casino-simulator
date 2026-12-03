@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.casino.game.entity.RouletteBet;
 import com.casino.game.entity.RouletteRound;
 import com.casino.game.model.PlayedRound;
+import com.casino.game.model.RoundHistoryPage;
 import com.casino.game.model.RouletteRules;
 import com.casino.game.model.RouletteSelection;
 import com.casino.game.model.RouletteSettlement;
@@ -22,6 +23,7 @@ import com.casino.wallet.dto.WalletOperationResult;
 import com.casino.wallet.dto.WalletTransactionType;
 import com.casino.wallet.exception.IdempotencyKeyReusedException;
 import com.casino.wallet.service.WalletService;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +49,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Any exception rolls everything back, wallet entries included; nothing is compensated by hand. The
  * result is built from the stored round, so a replay returns exactly the same {@link PlayedRound}. The
  * client's request id never reaches the ledger.
+ *
+ * <p>It also reads a player's round history ({@link #listRounds}, W6-1), without locking or writing.
  */
 @Service
 public class RouletteService {
@@ -56,6 +60,9 @@ public class RouletteService {
 
     /** Largest amount of one bet in whole coins (contract {@code RouletteBet.amount.maximum}, Q2). */
     public static final long MAX_AMOUNT = 1000;
+
+    /** Largest page of the round history (contract {@code limit.maximum}, W6-1). */
+    public static final int MAX_PAGE_SIZE = 100;
 
     private final WalletService walletService;
     private final RouletteRoundRepository rounds;
@@ -123,6 +130,38 @@ public class RouletteService {
                 settlement.totalStake(), settlement.totalPayout(), payout == null ? stake.balanceAfter() : payout.balanceAfter(),
                 stake.transactionId(), payout == null ? null : payout.transactionId(), bets, clock.instant()));
         return played(round);
+    }
+
+    /**
+     * One page of the player's round history, newest first (W6-1), in keyset pages like the wallet history.
+     *
+     * <p>Read-only: no wallet lock, no wallet call, no write. The order key is the round's stake ledger
+     * entry ({@link RoundCursor}). Every round is mapped exactly as a spin result ({@link #played}), so its
+     * {@code balance} is the balance stored right after that round, never the current balance. The bets of
+     * the whole page are loaded in one batch query.
+     *
+     * @param userId the session's player; the only selector of the rounds
+     * @param cursor the {@code nextCursor} of the previous page, or {@code null} for the first page
+     * @param limit  page size, 1 to {@link #MAX_PAGE_SIZE} (validated by the API layer)
+     * @throws com.casino.wallet.exception.InvalidCursorException if the cursor is not well formed (checked
+     *                                                            before the database is read)
+     */
+    @Transactional(readOnly = true)
+    public RoundHistoryPage listRounds(UUID userId, String cursor, int limit) {
+        Objects.requireNonNull(userId, "userId");
+        if (limit < 1 || limit > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("The page size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        Long before = cursor == null ? null : RoundCursor.decode(cursor);
+
+        // One more than the page: it tells whether an older page exists.
+        Limit fetch = Limit.of(limit + 1);
+        List<RouletteRound> found = before == null
+                ? rounds.findByUserIdOrderByStakeTransactionIdDesc(userId, fetch)
+                : rounds.findByUserIdAndStakeTransactionIdLessThanOrderByStakeTransactionIdDesc(userId, before, fetch);
+        List<RouletteRound> page = found.subList(0, Math.min(limit, found.size()));
+        String nextCursor = found.size() > limit ? RoundCursor.after(page.getLast().getStakeTransactionId()) : null;
+        return new RoundHistoryPage(page.stream().map(RouletteService::played).toList(), nextCursor);
     }
 
     /** API limits and the no-selection-twice rule, checked before anything is locked or written. */

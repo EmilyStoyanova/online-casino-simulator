@@ -79,6 +79,7 @@ JavaScript never sees it. The SPA keeps nothing about the session in browser sto
 | `GET /api/v1/users/me` | `401` | required | not needed |
 | `PATCH /api/v1/users/me` | `401` | required | **required** |
 | `GET /api/v1/wallet`, `GET /api/v1/wallet/transactions` | `401` | `PLAYER` role, otherwise `403 ACCESS_DENIED` | not needed |
+| `GET /api/v1/games/roulette/history` (since Week 6; not on staging) | `401` | `PLAYER` role, otherwise `403 ACCESS_DENIED` | not needed |
 | `POST /api/v1/games/roulette/spins` (since Week 4; not on staging yet) | `401` | `PLAYER` role, otherwise `403 ACCESS_DENIED` | **required** (checked first), plus the `Idempotency-Key` header |
 | `/api/v1/admin/**` (no endpoints yet) | `401` | `ADMIN` role, otherwise `403 ACCESS_DENIED` | for unsafe methods |
 | `/actuator/health/**`, `/actuator/info`, Swagger UI, `/openapi.yaml`, `/v3/api-docs` | ✅ | not needed | — |
@@ -137,6 +138,7 @@ itself (`springdoc.swagger-ui.csrf.enabled`).
 | GET | `/api/v1/wallet` | Wallet | `200` `Wallet`, `401`, `403`, `500` `ProblemDetail` | Balance of the signed-in player's wallet (`PLAYER` role; read-only) |
 | GET | `/api/v1/wallet/transactions` | Wallet | `200` `WalletTransactionPage`, `400`, `401`, `403`, `500` `ProblemDetail` | Ledger entries of that wallet, newest first, keyset pages (`PLAYER` role; read-only) |
 | POST | `/api/v1/games/roulette/spins` | Roulette | `200` `RouletteSpinResult`, `400`, `401`, `403`, `409`, `500`, `503` `ProblemDetail` | Places 1–10 bets and plays one round of European roulette (`PLAYER` role, CSRF token and `Idempotency-Key` required) |
+| GET | `/api/v1/games/roulette/history` | Roulette | `200` `RouletteRoundPage`, `400`, `401`, `403`, `500` `ProblemDetail` | The signed-in player's rounds, newest first, keyset pages (`PLAYER` role; read-only) |
 | GET | `/actuator/health` | Operations | `200` / `503` `HealthStatus` | Aggregated health incl. health groups |
 | GET | `/actuator/health/liveness` | Operations | `200` / `503` `HealthStatus` | Liveness probe |
 | GET | `/actuator/health/readiness` | Operations | `200` / `503` `HealthStatus` | Readiness probe |
@@ -499,6 +501,75 @@ authentication → role → header and body → wallet rules):
 }
 ```
 
+### Roulette history (`GET /api/v1/games/roulette/history`)
+
+Implemented in W6-1 (contract 0.6.0, Flyway V10) on `main`; **not deployed** (the cloud rollout is
+postponed: [infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)).
+Status and record: [`docs/plans/week-06.md`](plans/week-06.md). The contract operation is
+`listRouletteRounds`, tag `Roulette`; security `sessionCookie` (read-only, no CSRF token).
+
+```http
+GET /api/v1/games/roulette/history?limit=2
+Cookie: SESSION=…
+```
+
+```json
+{
+  "items": [
+    {
+      "roundId": "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+      "winningNumber": 8,
+      "winningColor": "BLACK",
+      "bets": [ { "category": "DOZEN", "dozen": "THIRD", "amount": 50, "payout": 0 } ],
+      "totalStake": 50,
+      "totalPayout": 0,
+      "balance": 1280,
+      "createdAt": "2026-11-20T10:17:45.000001Z"
+    },
+    {
+      "roundId": "6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41",
+      "winningNumber": 17,
+      "winningColor": "BLACK",
+      "bets": [
+        { "category": "STRAIGHT", "number": 17, "amount": 10, "payout": 360 },
+        { "category": "RED_BLACK", "color": "RED", "amount": 20, "payout": 0 }
+      ],
+      "totalStake": 30,
+      "totalPayout": 360,
+      "balance": 1330,
+      "createdAt": "2026-11-20T10:15:30.123456Z"
+    }
+  ],
+  "nextCursor": "djE6MTI"
+}
+```
+
+The next page: `GET /api/v1/games/roulette/history?limit=2&cursor=djE6MTI`. A player who has not
+played yet gets `{"items":[],"nextCursor":null}`.
+
+- **Items:** every item is the stored round in the `RouletteSpinResult` shape, exactly as the spin
+  returned it. `balance` is the balance right **after that round**, not the current balance. A
+  replayed spin (same `Idempotency-Key`) adds no round.
+- **Order and paging:** newest first, in the order the rounds were played. `?limit=` 1–100 (default
+  20), `?cursor=` the previous page's `nextCursor`; `nextCursor` is always present, `null` on the last
+  page. Rounds played between two requests appear on a new first page; following pages neither
+  repeat nor skip a round. Internally the order key is the round's stake ledger entry, whose ids grow
+  in the order a player's rounds were played (they are written under the player's wallet lock); the
+  random round id and the application clock's `createdAt` are not used for ordering.
+- **Only the session player's rounds.** No parameter selects a player (`userId` or similar
+  parameters are ignored). The cursor is a **position, not a credential**: it is neither signed nor
+  tied to a player, and any well-formed value is accepted, so it proves neither ownership nor that
+  the API issued it. The query always selects the session player's rounds, so a cursor taken from
+  another account, or built by hand, only pages through the caller's own rounds.
+- **Errors**, the same rules as the wallet history: `limit` `0`/`101` → `400 VALIDATION_FAILED`
+  (field `limit`); `ten`, `1.5`, `+5` → `400 MALFORMED_REQUEST`; a malformed cursor (not URL-safe
+  Base64 of the expected form, padded, altered, empty) → `400 VALIDATION_FAILED` with the field error
+  `cursor: is not a valid cursor`; the rejected value is never echoed. Anonymous `401`, an
+  administrator `403 ACCESS_DENIED`, unexpected failures `500 INTERNAL_ERROR`. A player without a
+  wallet still gets their (empty) history: the history does not read the wallet.
+- **Read-only:** no wallet lock, no write. A page costs two SQL statements, one for the rounds and one
+  for all their bets (measured in `RoundHistoryQueryIT`).
+
 Example error (`POST /api/v1/system/status` → `405`):
 
 ```json
@@ -547,6 +618,10 @@ Example validation error (`400`):
   implemented in W4-03 with Flyway V8, so the listing was removed). No new error code; the existing
   wallet operations are unchanged. The spin is implemented in W4-07; no operation is `planned` any
   more. Design rationale: [`docs/plans/week-04.md`](plans/week-04.md) §4, §6, §8.
+- **0.6.0 (W6-1, 2026-12-03; on `main`, not deployed):** `GET /api/v1/games/roulette/history`
+  (`listRouletteRounds`) and the schema `RouletteRoundPage`, whose items are `RouletteSpinResult`.
+  Designed and implemented in the same change, so it was never `planned`. No new error code; every
+  existing operation is unchanged. Record: [`docs/plans/week-06.md`](plans/week-06.md).
 
 ## Planned (from the implementation plan)
 
@@ -556,7 +631,6 @@ Each endpoint is added to the contract first, in the week it is implemented.
 
 | Method | Endpoint | Purpose | Week |
 |---|---|---|---|
-| GET | `/api/v1/games/roulette/history` | Roulette history | 6 |
 | GET | `/api/v1/learning/modules` | Educational modules | 7 |
 | POST | `/api/v1/learning/modules/{id}/attempts` | Submit quiz answers | 8 |
 | POST | `/api/v1/learning/modules/{id}/rewards` | Claim an eligible reward | 8 |

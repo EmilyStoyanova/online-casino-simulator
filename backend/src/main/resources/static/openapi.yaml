@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.5.0
+  version: 0.6.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -96,6 +96,8 @@ info:
       1/37 ≈ 2.7027 % and the theoretical return to player (RTP) is 36/37 ≈ 97.2973 %. Single
       rounds vary widely around these long-run averages.
     - One request plays exactly one round. There is no autoplay, repeat or bonus mechanic.
+    - A player reads their own rounds with `GET /api/v1/games/roulette/history`; no operation
+      takes a player id.
   license:
     name: Proprietary — SAP mentorship project
 
@@ -958,6 +960,147 @@ paths:
                 detail: The service is temporarily unavailable. Please try again later.
                 instance: /api/v1/games/roulette/spins
 
+  /api/v1/games/roulette/history:
+    get:
+      tags: [Roulette]
+      operationId: listRouletteRounds
+      summary: List the signed-in player's roulette rounds
+      description: |
+        The roulette rounds of the session's player, newest first, in pages (keyset pagination).
+        The first request has no `cursor`; each further page is requested with the `nextCursor` of
+        the previous response, and the same `limit`. `nextCursor` is `null` on the last page.
+
+        Every item is the stored round exactly as `POST /api/v1/games/roulette/spins` returned it:
+        the same `roundId`, winning number, bets in request order, totals, timestamp and `balance`,
+        which is the balance right after **that** round, not the current balance. A replayed spin
+        does not add a round.
+
+        The order is the order in which the rounds were played. Following `nextCursor` never
+        repeats or skips a round, also when new rounds are played between two requests (they
+        appear on a new first page).
+
+        The cursor is opaque: clients pass it back unchanged and never build or parse it. It is
+        only a position: it selects rounds of the session's player and never grants access to
+        another player's rounds. Reading the history changes nothing. Players only: an
+        administrator gets `403 ACCESS_DENIED`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of rounds in the page.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page; omitted for the first page.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[A-Za-z0-9_-]+$'
+      responses:
+        '200':
+          description: One page of rounds, newest first
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouletteRoundPage'
+              examples:
+                firstPage:
+                  summary: Two rounds, more pages follow
+                  value:
+                    items:
+                      - roundId: 9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d
+                        winningNumber: 8
+                        winningColor: BLACK
+                        bets:
+                          - category: DOZEN
+                            dozen: THIRD
+                            amount: 50
+                            payout: 0
+                        totalStake: 50
+                        totalPayout: 0
+                        balance: 1280
+                        createdAt: '2026-11-20T10:17:45.000001Z'
+                      - roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                        winningNumber: 17
+                        winningColor: BLACK
+                        bets:
+                          - category: STRAIGHT
+                            number: 17
+                            amount: 10
+                            payout: 360
+                          - category: RED_BLACK
+                            color: RED
+                            amount: 20
+                            payout: 0
+                        totalStake: 30
+                        totalPayout: 360
+                        balance: 1330
+                        createdAt: '2026-11-20T10:15:30.123456Z'
+                    nextCursor: djE6MTI
+                empty:
+                  summary: A player who has not played yet
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          description: |
+            Invalid page request. `VALIDATION_FAILED`: `limit` is outside 1–100, or `cursor` is not a
+            well-formed cursor (the field is named in `errors`). `MALFORMED_REQUEST`: `limit` is not
+            an integer.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                limitOutOfRange:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/games/roulette/history
+                    errors:
+                      - field: limit
+                        message: must be less than or equal to 100
+                invalidCursor:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/games/roulette/history
+                    errors:
+                      - field: cursor
+                        message: is not a valid cursor
+                malformedLimit:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: MALFORMED_REQUEST
+                    detail: The request could not be read.
+                    instance: /api/v1/games/roulette/history
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /actuator/health:
     get:
       tags: [Operations]
@@ -1653,6 +1796,25 @@ components:
           type: string
           format: date-time
           description: When the round was played (UTC).
+
+    RouletteRoundPage:
+      type: object
+      description: One page of the player's roulette rounds, newest first.
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          description: At most `limit` rounds, newest first. Empty when the player has not played yet.
+          items:
+            $ref: '#/components/schemas/RouletteSpinResult'
+        nextCursor:
+          type: [string, 'null']
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: |
+            Opaque cursor for the next (older) page, passed back unchanged as `cursor`; `null` when
+            this is the last page.
 
     RouletteSettledBet:
       type: object

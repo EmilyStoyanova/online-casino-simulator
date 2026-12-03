@@ -35,6 +35,8 @@ Pending, in this order, each with the owner's separate approval and following th
    ([vercel/README.md](vercel/README.md)).
 
 If a migration after V9 reaches `main` before the rollout, precondition P3 and the preflight of
-`roulette-rollout.md` are updated first.
+`roulette-rollout.md` are updated first. **This now applies:** V10 (W6-1, an index for the round history)
+is on `main` since 2026-12-03, so the first Render start of `main` would apply V8, V9 and V10; P3 must
+be updated for V10 before the rollout is executed (`verify-migrations.sql` already recognises V10).
 
 Local development infrastructure lives in the repository-root `docker-compose.yml` (PostgreSQL).

@@ -3,11 +3,12 @@
 --   V5 = before the Week 3 rollout (until 2026-11-15),
 --   V7 = after it (V6 wallet tables, V7 wallets for existing players; the state since 2026-11-15),
 --   V8 = Week 4 ledger types (roulette stake and payout; no new table),
---   V9 = Week 4 roulette rounds (tables roulette_rounds, roulette_bets).
+--   V9 = Week 4 roulette rounds (tables roulette_rounds, roulette_bets),
+--   V10 = Week 6 round history index (an index only; no new table).
 -- Run: infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-migrations.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only; no row
 -- contents are read. MigrationCompatibilityIT runs these statements (without the psql line below) on
--- PostgreSQL 17 and 18 at V5, V7, V8 and V9 (empty and with played rounds).
+-- PostgreSQL 17 and 18 at V5, V7, V8, V9 and V10 (empty and with played rounds).
 
 \conninfo
 
@@ -18,14 +19,15 @@ SELECT current_database() AS database, current_user AS role_name,
        current_setting('neon.branch_id', true) AS neon_branch_id;
 
 -- 2. Every applied migration. Expected: success = t in every row; versions 1-5 before the
---    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds.
+--    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds,
+--    1-10 with the round history index.
 SELECT installed_rank, version, description, type, success
 FROM flyway_schema_history
 ORDER BY installed_rank;
 
 -- 3. The state in one line. Expected: failed_migrations = 0 and schema_state
---    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types' or
---    'V9: Week 4 roulette rounds'. Anything else: stop.
+--    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types',
+--    'V9: Week 4 roulette rounds' or 'V10: Week 6 round history index'. Anything else: stop.
 SELECT max(version::int) FILTER (WHERE success) AS schema_version,
        count(*) FILTER (WHERE NOT success) AS failed_migrations,
        CASE max(version::int) FILTER (WHERE success)
@@ -33,6 +35,7 @@ SELECT max(version::int) FILTER (WHERE success) AS schema_version,
            WHEN 7 THEN 'V7: Week 3 wallet schema'
            WHEN 8 THEN 'V8: Week 4 ledger types'
            WHEN 9 THEN 'V9: Week 4 roulette rounds'
+           WHEN 10 THEN 'V10: Week 6 round history index'
            ELSE 'UNEXPECTED: stop and investigate'
        END AS schema_state
 FROM flyway_schema_history

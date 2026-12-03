@@ -20,6 +20,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Immutable;
 import org.springframework.data.domain.Persistable;
 
@@ -41,7 +42,8 @@ import org.springframework.data.domain.Persistable;
  *       returned when it was played. ({@code @Generated} cannot be combined with {@code @Immutable} for an
  *       entity whose id is assigned: Hibernate rejects the post-insert refresh of a read-only entity.)</li>
  *   <li>The bets belong to the round (unidirectional one-to-many, inserted with it) and load in insertion
- *       order (their identity id), i.e. the order of the request.</li>
+ *       order (their identity id), i.e. the order of the request. For a page of the round history they
+ *       are loaded in one batch ({@link BatchSize}), not with one query per round.</li>
  * </ul>
  */
 @Entity
@@ -80,6 +82,7 @@ public class RouletteRound implements Persistable<UUID> {
     private Instant createdAt;
 
     @Immutable
+    @BatchSize(size = 100) // a history page (W6-1, at most 100 rounds) loads all its bets with one query
     @OneToMany(cascade = CascadeType.PERSIST, fetch = FetchType.LAZY)
     @JoinColumn(name = "round_id", nullable = false, updatable = false)
     @OrderBy("id")

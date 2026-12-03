@@ -31,6 +31,7 @@ mappings (`spring.jpa.hibernate.ddl-auto=validate`).
 | V7 | Data only: every `PLAYER` (active or disabled) that has no wallet gets one with **1,000** coins and one `STARTING_BALANCE` entry (key `starting-balance`). Admins get none; existing wallets and entries are untouched. Details: [V7](#v7-wallets-for-existing-players) |
 | V8 | Week 4 ledger types: replaces `ck_wallet_transactions_type` (now `STARTING_BALANCE`, `ROULETTE_STAKE`, `ROULETTE_PAYOUT`) and `ck_wallet_transactions_direction` (stake < 0, payout and starting balance > 0). No row, table, key or trigger changes. Details: [V8](#v8-roulette-ledger-types) |
 | V9 | `roulette_rounds` and `roulette_bets` (game module): append-only (generic `reject_row_change()` trigger), rounds unique per player and request, ledger entries referenced by id (`ON DELETE RESTRICT`), bet options checked per category, no selection twice per round. Details: [Roulette rounds and bets](#roulette-rounds-and-bets-v9) |
+| V10 | Week 6 round history: index `ix_roulette_rounds_user_id_stake_transaction_id (user_id, stake_transaction_id DESC)` for `GET /api/v1/games/roulette/history`. An index only: no row, table, constraint or trigger changes. Details: [Round history index](#round-history-index-v10) |
 
 Flyway records every applied migration in `flyway_schema_history`. `GET /api/v1/system/status`
 reports the latest version as `schemaVersion`.
@@ -39,12 +40,12 @@ reports the latest version as `schemaVersion`.
 
 | Database | Schema version |
 |---|---|
-| Testcontainers, and a local Docker database started from `main` since Week 4 | **V9** (Flyway applies V8 and V9 at the first start of a build that contains them) |
-| `main` | V9 (since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9) |
-| Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8 and V9 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
+| Testcontainers, and a local Docker database started from `main` since W6-1 | **V10** (Flyway applies V8, V9 and V10 at the first start of a build that contains them) |
+| `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9) |
+| Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9 and V10 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
-## Current schema (after V9)
+## Current schema (after V10)
 
 ```mermaid
 erDiagram
@@ -230,13 +231,40 @@ entries (W4-06); there is no pending state.
   reconciliation checks it (below; `docs/plans/week-04.md` §5.7, §5.8).
 - **Java mapping:** `game.entity.RouletteRound` (`@Immutable`, `Persistable`) and `RouletteBet`
   (`@Immutable`), ids only towards `users` and `wallet_transactions`; `RouletteRoundRepository` has
-  `saveAndFlush` (W4-06; `save` until then) and `findByUserIdAndRequestId` only.
+  `saveAndFlush` (W4-06; `save` until then), `findByUserIdAndRequestId` and, since W6-1, the two keyset
+  queries of the round history (below).
 - Tested on PostgreSQL 17.11 and 18.6 (`MigrationCompatibilityIT`): clean V1–V9, V8 → V9 with data (the
   wallet tables unchanged), every constraint by name, the triggers, a failed V9, and the read-only
   migration check at V9 (empty and with rounds) and roulette reconciliation; `RouletteRoundRepositoryIT`
   through JPA.
 - Test cleanup: `TestDatabase` truncates `roulette_bets, roulette_rounds` first (explicit list, no
   `CASCADE`).
+
+### Round history index (V10)
+
+`V10__index_roulette_rounds_history.sql` (W6-1, `docs/plans/week-06.md`): one index,
+`ix_roulette_rounds_user_id_stake_transaction_id ON roulette_rounds (user_id, stake_transaction_id DESC)`.
+
+- **Query:** `GET /api/v1/games/roulette/history` reads one player's rounds, newest first, in keyset
+  pages: `WHERE user_id = ? [AND stake_transaction_id < ?] ORDER BY stake_transaction_id DESC FETCH FIRST n
+  ROWS ONLY`, then the bets of the page with one `round_id = any (?)` statement (served by
+  `uq_roulette_bets_selection`, which leads with `round_id`).
+- **Why `stake_transaction_id`:** it is unique, and a round's stake entry is written under the player's
+  wallet lock, so ledger ids grow in the order in which one player's rounds were played. The round id is
+  a random UUID, and `created_at` comes from the application clock, so neither is a reliable order.
+- **Why a new index:** `uq_roulette_rounds_request (user_id, request_id)` would need a sort of all the
+  player's rounds, and `uq_roulette_rounds_stake_entry` has no `user_id` prefix.
+- **Plans** (`RoundHistoryQueryIT`, PostgreSQL 17, fresh statistics, no planner setting changed): with
+  200 players × 100 interleaved rounds, the first page, a following page and a player whose rounds are all
+  old use an ordered `Index Scan using ix_roulette_rounds_user_id_stake_transaction_id` (no sort, no
+  filter, 21 rows read). The planner chooses by cost: in a diagnostic run with only 20 players whose
+  rounds are dense among the newest, it preferred a backward scan of `uq_roulette_rounds_stake_entry`
+  with a filter (about 400 rows read for a page of 21, 11 buffers), which is cheap for that shape; for a
+  player with old rounds it chose V10 in every shape tried.
+- **Migration safety:** an index only; tested on PostgreSQL 17.11 and 18.6 (`MigrationCompatibilityIT`:
+  V9 → V10 with rounds, every row and every other index unchanged, the read-only checks at V10). Builds
+  without V10 ignore it (Flyway's default for future migrations). Applied only to local and
+  Testcontainers databases.
 
 **Round–ledger invariants** (W4-08; kept by `RouletteService`, the only writer of rounds, in the
 transaction that writes the round's ledger entries; checked read-only by
@@ -297,9 +325,9 @@ rolled back; credentials from `.env.neon`, never printed). They count rows and n
 | Script | Valid at | Checks | Run against Neon |
 |---|---|---|---|
 | `preflight.sql` | an empty branch | location, no tables, privileges | 2026-11-07 (staging, before V1) |
-| `verify-migrations.sql` | V5, V7, V8, V9 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
+| `verify-migrations.sql` | V5, V7, V8, V9, V10 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
 | `verify-wallets.sql` | V6 and later | every player has one wallet with one starting entry; every balance equals its ledger | Week 3 rollout (V7) |
-| `verify-roulette.sql` | **V9 only** | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` |
+| `verify-roulette.sql` | **V9 and V10** (V10 adds an index only) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
 
 The Week 4 rollout uses them in this order: preflight at V7 (`verify-migrations`, `verify-wallets`),
 then after the deploy `verify-migrations` (gate: V9), `verify-wallets` and `verify-roulette`

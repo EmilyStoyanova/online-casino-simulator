@@ -154,9 +154,16 @@ with the Neon `staging` branch (schema **V7**) and closed registration, and the 
   [infrastructure/README.md](infrastructure/README.md#postponed-cloud-rollout-2026-12-03). Development and
   testing continue on the local Docker PostgreSQL.
 
+### Week 6 (in progress on `main`, not deployed)
+
+- **Round history API (W6-1):** `GET /api/v1/games/roulette/history` lists the signed-in player's own
+  rounds, newest first, in pages (`limit`, `cursor`); each round exactly as the spin returned it,
+  with the balance after that round ([API](docs/api.md#roulette-history-get-apiv1gamesroulettehistory)).
+  Flyway V10 adds the index for it. There is no screen for it yet (W6-2).
+
 ### Planned (later weeks)
 
-Week 6: round history, statistics, sound and an in-app reduced-motion setting
+Week 6: the round history screen, statistics, sound and an in-app reduced-motion setting
 ([status and order](docs/plans/week-06.md)); the wheel animation itself is done. The manual
 screen-reader smoke test is deferred to a later stage. Later: learning modules,
 quizzes and rewards (Weeks 7–8), statistics and play limits (Week 9), the admin panel (Week 10), and
@@ -313,7 +320,8 @@ cd backend
 On start-up Flyway applies pending migrations; the log ends with `Started CasinoSimulatorApplication`.
 The first start of a build with the wallet applies V6 and V7 to your local database: every local player
 account gets a wallet with 1,000 coins (once; [database.md](docs/database.md#v7-wallets-for-existing-players)).
-A build of `main` since Week 4 also applies V8 (roulette ledger types) and V9 (roulette tables). Flyway
+A build of `main` since Week 4 also applies V8 (roulette ledger types) and V9 (roulette tables), and since
+W6-1 V10 (an index for the round history). Flyway
 has no undo: they stay in your local database when you switch back to an older branch, and a build
 without the roulette types cannot read the ledger entries of rounds played locally.
 Stop it with `Ctrl+C`. In PowerShell or `cmd.exe` the wrapper is `mvnw.cmd` instead of `./mvnw`.
@@ -340,7 +348,7 @@ In the browser:
 #### Roulette and wallet (since Week 5)
 
 These pages need a backend from `main` since Week 4
-(schema V9; `GET /api/v1/system/status` shows `schemaVersion` 9). Sign in as a **player** (a new account
+(schema V9 or later; `GET /api/v1/system/status` shows `schemaVersion` 9, or 10 since W6-1). Sign in as a **player** (a new account
 from **Create account** starts with 1,000 virtual coins); administrators have no wallet.
 
 1. **Lobby (`/`):** the balance card and the "European roulette" and "Wallet" cards. The header shows
@@ -612,7 +620,7 @@ Next milestones:
 
 - [Architecture](docs/architecture.md) — modules, layers, security, frontend, deployment checklist
 - [API](docs/api.md) — conventions, authentication and CSRF, every implemented operation (incl. the wallet and the roulette spin)
-- [Database](docs/database.md) — migrations (V1–V9; staging at V7), tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
+- [Database](docs/database.md) — migrations (V1–V10; staging at V7), tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
 - [User scenarios](docs/user-scenarios.md)
 - [Architecture decision records](docs/decisions/)
 - [Week 2 implementation plan](docs/plans/week-02.md), [Week 3 implementation plan](docs/plans/week-03.md),

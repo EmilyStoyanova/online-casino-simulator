@@ -1,9 +1,11 @@
 package com.casino.game.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.casino.game.entity.RouletteRound;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.repository.Repository;
 
@@ -28,4 +30,16 @@ public interface RouletteRoundRepository extends Repository<RouletteRound, UUID>
      */
     @EntityGraph(attributePaths = "bets")
     Optional<RouletteRound> findByUserIdAndRequestId(UUID userId, UUID requestId);
+
+    /**
+     * First page of a player's round history, newest first (W6-1). The order key is the round's stake
+     * entry: ledger ids grow in the order in which one player's rounds were played (V10,
+     * {@code ix_roulette_rounds_user_id_stake_transaction_id}). The bets are loaded lazily in one batch
+     * for the whole page ({@code @BatchSize} on {@link RouletteRound#getBets()}).
+     */
+    List<RouletteRound> findByUserIdOrderByStakeTransactionIdDesc(UUID userId, Limit limit);
+
+    /** Next page: rounds played before the one with the stake entry {@code beforeStakeId} (keyset pagination). */
+    List<RouletteRound> findByUserIdAndStakeTransactionIdLessThanOrderByStakeTransactionIdDesc(
+            UUID userId, long beforeStakeId, Limit limit);
 }

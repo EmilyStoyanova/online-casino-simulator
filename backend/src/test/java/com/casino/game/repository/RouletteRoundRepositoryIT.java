@@ -169,8 +169,10 @@ class RouletteRoundRepositoryIT {
     @Test
     void roundsCanOnlyBeInsertedAndRead() {
         // The repository offers no update or delete, the entities no setters, the bets list is read-only.
+        // W6-1 added the two keyset reads of the round history.
         assertThat(Arrays.stream(RouletteRoundRepository.class.getDeclaredMethods()).map(Method::getName))
-                .containsExactlyInAnyOrder("saveAndFlush", "findByUserIdAndRequestId");
+                .containsExactlyInAnyOrder("saveAndFlush", "findByUserIdAndRequestId", "findByUserIdOrderByStakeTransactionIdDesc",
+                        "findByUserIdAndStakeTransactionIdLessThanOrderByStakeTransactionIdDesc");
         for (Class<?> entity : List.of(RouletteRound.class, RouletteBet.class)) {
             assertThat(Arrays.stream(entity.getDeclaredMethods())
                     .filter(method -> Modifier.isPublic(method.getModifiers()) && method.getName().startsWith("set")))

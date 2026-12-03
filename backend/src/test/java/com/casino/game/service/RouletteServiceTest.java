@@ -25,6 +25,7 @@ import java.util.UUID;
 import com.casino.game.entity.RouletteBet;
 import com.casino.game.entity.RouletteRound;
 import com.casino.game.model.PlayedRound;
+import com.casino.game.model.RoundHistoryPage;
 import com.casino.game.model.RouletteBetColor;
 import com.casino.game.model.RouletteDozen;
 import com.casino.game.model.RouletteNumberColor;
@@ -39,13 +40,18 @@ import com.casino.wallet.dto.WalletOperationResult;
 import com.casino.wallet.dto.WalletTransactionType;
 import com.casino.wallet.exception.IdempotencyKeyReusedException;
 import com.casino.wallet.exception.InsufficientFundsException;
+import com.casino.wallet.exception.InvalidCursorException;
 import com.casino.wallet.service.WalletService;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.data.domain.Limit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
-/** The order and the decisions of a spin (W4-06, §7.1), with the wallet, the repository and the wheel mocked. */
+/**
+ * The order and the decisions of a spin (W4-06, §7.1) and the paging of the round history (W6-1), with the
+ * wallet, the repository and the wheel mocked.
+ */
 class RouletteServiceTest {
 
     private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-00000000000a");
@@ -228,6 +234,82 @@ class RouletteServiceTest {
         when(wallet.credit(eq(PLAYER), any())).thenReturn(new WalletOperationResult(42, 1350, true));
         assertThatIllegalStateException().isThrownBy(() -> service.spin(PLAYER, REQUEST, List.of(new RouletteWager(new Straight(1), 10))));
         verify(rounds, never()).saveAndFlush(any());
+    }
+
+    // ------------------------------------------------------------------ round history (W6-1)
+
+    @Test
+    void theFirstHistoryPageReadsOneMoreRoundAndContinuesAfterTheLastStakeEntry() {
+        RouletteRound newest = historyRound(30, 1280);
+        RouletteRound middle = historyRound(20, 1330);
+        RouletteRound oldest = historyRound(10, 1000);
+        when(rounds.findByUserIdOrderByStakeTransactionIdDesc(PLAYER, Limit.of(3))).thenReturn(List.of(newest, middle, oldest));
+
+        RoundHistoryPage page = service.listRounds(PLAYER, null, 2);
+
+        assertThat(page.rounds()).extracting(PlayedRound::roundId).containsExactly(newest.getId(), middle.getId());
+        assertThat(page.nextCursor()).isEqualTo(RoundCursor.after(20));
+        // Read-only: no wallet lock or wallet call, no draw, no write.
+        verifyNoInteractions(wallet, wheel);
+        verify(rounds, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aCursorContinuesBeforeItsStakeEntryAndTheLastPageHasNoCursor() {
+        RouletteRound oldest = historyRound(10, 1000);
+        when(rounds.findByUserIdAndStakeTransactionIdLessThanOrderByStakeTransactionIdDesc(PLAYER, 20, Limit.of(3)))
+                .thenReturn(List.of(oldest));
+
+        RoundHistoryPage page = service.listRounds(PLAYER, RoundCursor.after(20), 2);
+
+        assertThat(page.rounds()).extracting(PlayedRound::roundId).containsExactly(oldest.getId());
+        assertThat(page.nextCursor()).isNull();
+        verify(rounds, never()).findByUserIdOrderByStakeTransactionIdDesc(any(), any());
+    }
+
+    @Test
+    void anExactlyFullLastPageHasNoCursorAndAnEmptyHistoryIsAnEmptyPage() {
+        when(rounds.findByUserIdOrderByStakeTransactionIdDesc(PLAYER, Limit.of(3)))
+                .thenReturn(List.of(historyRound(30, 1), historyRound(20, 2)));
+        assertThat(service.listRounds(PLAYER, null, 2).nextCursor()).isNull();
+
+        when(rounds.findByUserIdOrderByStakeTransactionIdDesc(PLAYER, Limit.of(21))).thenReturn(List.of());
+        assertThat(service.listRounds(PLAYER, null, 20)).isEqualTo(new RoundHistoryPage(List.of(), null));
+    }
+
+    @Test
+    void aHistoryRoundIsTheStoredRoundWithItsOwnBalanceNotTheCurrentOne() {
+        RouletteRound stored = storedRound(List.of(RouletteBet.of(new Straight(17), 10, 360),
+                RouletteBet.of(new RedBlack(RouletteBetColor.RED), 20, 0)));
+        when(rounds.findByUserIdOrderByStakeTransactionIdDesc(PLAYER, Limit.of(21))).thenReturn(List.of(stored));
+
+        PlayedRound round = service.listRounds(PLAYER, null, 20).rounds().getFirst();
+
+        // Exactly what the spin returned for this round: balance 1330 is the stored balance after the round;
+        // the wallet is never asked for the current balance.
+        assertThat(round).isEqualTo(new PlayedRound(stored.getId(), 17, RouletteNumberColor.BLACK,
+                List.of(new SettledWager(new Straight(17), 10, 360), new SettledWager(new RedBlack(RouletteBetColor.RED), 20, 0)),
+                30, 360, 1330, Instant.parse("2026-11-20T10:15:30.123456Z")));
+        verifyNoInteractions(wallet);
+    }
+
+    @Test
+    void aMalformedCursorIsRejectedBeforeTheDatabaseIsRead() {
+        assertThatThrownBy(() -> service.listRounds(PLAYER, "not-a-cursor", 20)).isInstanceOf(InvalidCursorException.class);
+        assertThatThrownBy(() -> service.listRounds(PLAYER, "", 20)).isInstanceOf(InvalidCursorException.class);
+        verifyNoInteractions(rounds, wallet, wheel);
+    }
+
+    @Test
+    void thePageSizeIsBetweenOneAndOneHundred() {
+        assertThatIllegalArgumentException().isThrownBy(() -> service.listRounds(PLAYER, null, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> service.listRounds(PLAYER, null, 101));
+        verifyNoInteractions(rounds);
+    }
+
+    private static RouletteRound historyRound(long stakeId, long balanceAfter) {
+        return new RouletteRound(UUID.randomUUID(), PLAYER, UUID.randomUUID(), 8, 50, 0, balanceAfter, stakeId, null,
+                List.of(RouletteBet.of(new Dozen(RouletteDozen.THIRD), 50, 0)), NOW);
     }
 
     private static RouletteRound storedRound(List<RouletteBet> bets) {

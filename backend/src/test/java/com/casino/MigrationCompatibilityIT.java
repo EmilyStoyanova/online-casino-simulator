@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("9");
+                    .isEqualTo("10");
         }
     }
 
@@ -337,7 +337,7 @@ class MigrationCompatibilityIT {
             assertThat(v8.get(5)).isEqualTo("8,2,1,1,0,0,2,2,null,null");
 
             // V9 (W4-05) adds the two roulette tables; they are expected, not unexpected.
-            flyway(schema, null).migrate();
+            flyway(schema, "9").migrate();
             List<String> v9 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v9.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
@@ -346,6 +346,17 @@ class MigrationCompatibilityIT {
             assertThat(v9.get(3)).doesNotContain(",f").contains("roulette_rounds,9,t", "roulette_bets,9,t");
             assertThat(v9.get(4)).isEqualTo("0");
             assertThat(v9.get(5)).isEqualTo("8,2,1,1,0,0,2,2,0,0");
+
+            // V10 (W6-1) adds an index only; the check recognises it, with the same tables and counts.
+            flyway(schema, null).migrate();
+            List<String> v10 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v10.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
+                    .filteredOn(row -> row.contains(",SQL,")).hasSize(10);
+            assertThat(v10.get(2)).isEqualTo("10,0,V10: Week 6 round history index");
+            assertThat(v10.get(3)).isEqualTo(v9.get(3));
+            assertThat(v10.get(4)).isEqualTo("0");
+            assertThat(v10.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -370,7 +381,7 @@ class MigrationCompatibilityIT {
             Map<String, String> constraintsBefore = walletConstraints(connection);
             String triggersBefore = walletTriggers(connection);
 
-            flyway(schema, null).migrate();
+            flyway(schema, "9").migrate();
 
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("9");
             assertThat(rows(connection, "wallets") + rows(connection, "wallet_transactions")).isEqualTo(ledgerBefore);
@@ -788,6 +799,36 @@ class MigrationCompatibilityIT {
         }
     }
 
+    // ------------------------------------------------------------------ V10: round history index (W6-1)
+
+    @Test
+    void v10AddsOnlyTheRoundHistoryIndexAndChangesNoRow() throws SQLException {
+        // A database at V9 with played rounds (the state after a future V8/V9 rollout).
+        String schema = migrated("9");
+        try (Connection connection = connect(schema)) {
+            Book book = new Book(connection);
+            UUID alice = book.player("alice@example.com");
+            book.round(alice, 17, bet("STRAIGHT", null, 17, 10, 360), bet("RED_BLACK", "RED", null, 20, 0));
+            book.round(alice, 8, bet("DOZEN", "THIRD", null, 50, 0));
+            String rowsBefore = rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "wallets")
+                    + rows(connection, "wallet_transactions");
+            Map<String, String> tablesBefore = untouchedTables(connection);
+            String indexesBefore = indexes(connection);
+
+            flyway(schema, null).migrate();
+
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("10");
+            assertThat(rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "wallets")
+                    + rows(connection, "wallet_transactions")).isEqualTo(rowsBefore);
+            assertThat(untouchedTables(connection)).isEqualTo(tablesBefore);
+            // Exactly one new index, on the history's filter and order key, newest first.
+            assertThat(indexes(connection)).isEqualTo(indexesBefore + "|ix_roulette_rounds_user_id_stake_transaction_id: "
+                    + "CREATE INDEX ix_roulette_rounds_user_id_stake_transaction_id ON " + schema
+                    + ".roulette_rounds USING btree (user_id, stake_transaction_id DESC)");
+            assertThat(readOnlyScript(connection, "verify-roulette.sql")).containsExactly(zeros(), "2,3,1,1,2,1");
+        }
+    }
+
     @Test
     void aFailedV9LeavesV8AndCanBeRepeated() throws SQLException {
         String schema = migrated("8");
@@ -811,7 +852,7 @@ class MigrationCompatibilityIT {
 
             // Once the cause is gone, the next start applies V9 normally.
             execute(connection, "DROP TABLE roulette_bets");
-            flyway(schema, null).migrate();
+            flyway(schema, "9").migrate();
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("9");
             assertThat(queryString(connection, "SELECT to_regclass('roulette_bets') IS NOT NULL")).isEqualTo("t");
         }
@@ -1003,6 +1044,12 @@ class MigrationCompatibilityIT {
     }
 
     /** All rows of a table as text, in a stable order. */
+    /** Every index of the schema as "name: definition", sorted by name (new names sort after the V9 ones here). */
+    private static String indexes(Connection connection) throws SQLException {
+        return queryString(connection, "SELECT string_agg(indexname || ': ' || indexdef, '|' ORDER BY indexname = "
+                + "'ix_roulette_rounds_user_id_stake_transaction_id', indexname) FROM pg_indexes WHERE schemaname = current_schema()");
+    }
+
     private static String rows(Connection connection, String table) throws SQLException {
         return queryString(connection, "SELECT coalesce(string_agg(t::text, '|' ORDER BY t::text), '') FROM " + table + " t");
     }

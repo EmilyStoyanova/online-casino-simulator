@@ -60,6 +60,7 @@ class OpenApiContractIT {
     private static final String WALLET = "/api/v1/wallet";
     private static final String TRANSACTIONS = "/api/v1/wallet/transactions";
     private static final String SPIN = "/api/v1/games/roulette/spins";
+    private static final String HISTORY = "/api/v1/games/roulette/history";
 
     private final OpenApiContract contract = OpenApiContract.load();
 
@@ -120,6 +121,7 @@ class OpenApiContractIT {
                 "GET /api/v1/wallet",
                 "GET /api/v1/wallet/transactions",
                 "POST /api/v1/games/roulette/spins",
+                "GET /api/v1/games/roulette/history",
                 "GET /actuator/health",
                 "GET /actuator/health/liveness",
                 "GET /actuator/health/readiness",
@@ -218,6 +220,34 @@ class OpenApiContractIT {
 
     private static MockHttpServletRequestBuilder spin(String body, String idempotencyKey) {
         return post(SPIN).contentType(MediaType.APPLICATION_JSON).content(body).header("Idempotency-Key", idempotencyKey);
+    }
+
+    @Test
+    void rouletteHistoryRespondsAccordingToContract() throws Exception {
+        TestAccounts accounts = new TestAccounts(jdbcTemplate, passwordEncoder);
+        accounts.activePlayerWithWallet("rounds@example.com", "correct-horse-battery", walletService);
+        accounts.activeAdministrator("rounds-admin@example.com", "correct-horse-battery");
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        try {
+            Cookie player = signIn("rounds@example.com", csrf);
+            assertConformsToContract(HISTORY, get(HISTORY), 401);
+            MockHttpServletResponse empty = assertConformsToContract(HISTORY, get(HISTORY).cookie(player), 200);
+            assertThat(empty.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+            for (int i = 0; i < 2; i++) {
+                assertConformsToContract(SPIN, "POST", spin("{\"bets\":[{\"category\":\"RED_BLACK\",\"color\":\"RED\",\"amount\":10}]}",
+                        UUID.randomUUID().toString()).cookie(player).with(csrf), 200);
+            }
+            MockHttpServletResponse first = assertConformsToContract(HISTORY, get(HISTORY).param("limit", "1").cookie(player), 200);
+            String cursor = Json31.mapper().readTree(first.getContentAsString(StandardCharsets.UTF_8)).path("nextCursor").asText();
+            assertConformsToContract(HISTORY, get(HISTORY).param("limit", "1").param("cursor", cursor).cookie(player), 200);
+            assertConformsToContract(HISTORY, get(HISTORY).param("limit", "101").cookie(player), 400);
+            assertConformsToContract(HISTORY, get(HISTORY).param("limit", "ten").cookie(player), 400);
+            assertConformsToContract(HISTORY, get(HISTORY).param("cursor", "not-a-cursor").cookie(player), 400);
+            assertConformsToContract(HISTORY, get(HISTORY).cookie(signIn("rounds-admin@example.com", csrf)), 403);
+            // 500: RouletteHistoryControllerTest.
+        } finally {
+            testDatabase.reset();
+        }
     }
 
     @Test

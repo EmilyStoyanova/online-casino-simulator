@@ -2,7 +2,7 @@
 
 - **Status (2026-12-03):** reviewed against the code. Part of the original scope was done in Week 5 and
   in the [visual redesign](visual-redesign.md) (R6–R8). The remaining tasks are listed in
-  implementation order (§3).
+  implementation order (§3). **W6-1 (round history backend) is done** (§4).
 - **Source:** implementation plan v1.1, §4 "Седмица 6: Анимации и интеграция"
   ([HTML source](../sources/OnlineCasinoSimulator_ImplementationPlan_v1.1.html)).
 - **Expected result (unchanged):** an interactive roulette with realistic rules, virtual currency and
@@ -20,8 +20,8 @@
 | 1 | Integrate Phaser for the visual animations | **Done, technology replaced** | Phaser was removed. The wheel is a procedural Three.js renderer with an SVG fallback ([ADR-0008](../decisions/0008-threejs-roulette-renderer.md)). Phaser itself is **obsolete** as a requirement |
 | 2 | Synchronize the wheel animation with the server's result | **Done** | The wheel only renders the number the server drew |
 | 3 | Sound effects that can be switched off; setting in `user_preferences` | **Not started** | No sound and no `user_preferences` table |
-| 4 | Game history | **Not started** | No `GET /api/v1/games/roulette/history`. Only the wallet transaction history exists (Week 5, Q1) |
-| 5 | Statistics panel | **Not started** | Depends on task 4 |
+| 4 | Game history | **Partial** | Backend done: `GET /api/v1/games/roulette/history` (W6-1, §4). The screen (W6-2) is not started |
+| 5 | Statistics panel | **Not started** | Builds on the W6-1 data |
 | 6 | Adapt the interface for mobile devices | **Done** | A check on a physical phone is deferred (emulation only) |
 | 7 | Reduced-motion setting; stored in `user_preferences` | **Partial** | The operating system's `prefers-reduced-motion` is respected everywhere. The in-app setting and its storage are missing |
 | 8 | Test the complete game scenarios | **Partial** | The roulette scenarios are covered. Scenarios for tasks 3, 4, 5 and 7 can only follow those tasks |
@@ -49,25 +49,96 @@ No numbered Week 6 task is blocked by the cloud rollout.
   - `wheel3dMotion.test.ts`: "reduced motion: the final pose at once".
   - R6f/R8: the result 113–447 ms after the answer, 2 frames.
 - **Task 8 (partial):** Playwright 16/16 (W2-16, administrator bootstrap, two W5 roulette scenarios, Bulgarian) and Vitest 726/726 ([visual redesign §20](visual-redesign.md#automated-checks-final-working-tree-before-the-commit)).
-- **Tasks 3, 4 and 5 (not started):**
-  - `backend/src/main` and `frontend/src` contain no history endpoint, no `user_preferences`, no sound and no statistics.
-  - Migrations stop at V9.
+- **Tasks 3 and 5 (not started), task 4 before W6-1:**
+  - `backend/src/main` and `frontend/src` contained no history endpoint, no `user_preferences`, no sound and no statistics.
+  - Migrations stopped at V9 (V10 is W6-1's index).
   - [`database.md`](../database.md) lists `user_preferences` as planned for Week 6.
 
 ## 3. Remaining tasks, in implementation order
 
 | Id | Task | Scope | Depends on |
 |---|---|---|---|
-| **W6-1** | Round history: backend | Design-first `GET /api/v1/games/roulette/history`: the signed-in player's own rounds, in keyset pages like `GET /api/v1/wallet/transactions`. A V10 index for the query (foreseen in [Week 4 §5.3](week-04.md)). Contract, integration and ArchUnit tests | — |
+| ~~W6-1~~ | Round history: backend (**done**, §4) | Design-first `GET /api/v1/games/roulette/history`: the signed-in player's own rounds, in keyset pages like `GET /api/v1/wallet/transactions`. A V10 index for the query (foreseen in [Week 4 §5.3](week-04.md)). Contract, integration and ArchUnit tests | — |
 | W6-2 | Round history: UI | The player's rounds (number, colour, bets, staked, returned, net) in English and Bulgarian; accessible; no "play again" prompts | W6-1 |
 | W6-3 | Statistics panel | Server-side totals for the player: rounds, staked, returned, net, and the observed return next to the theoretical 97.30 %. Educational; no streak or near-miss hints. Does not duplicate the Week 9 dashboard | W6-1 |
 | W6-4 | `user_preferences` and the in-app reduced-motion setting | Table (V11), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
 | W6-5 | Sound effects | Off by default; the same weight for wins and losses; Web Audio API (no audio files, no dependency); stored in `user_preferences`; no CSP change | W6-4 |
 | W6-6 | Complete game scenarios and Week 6 verification | Playwright for history, statistics and preferences; all checks; documentation | W6-1 to W6-5 |
 
-**Next task:** W6-1. It is in the plan's API table for Week 6, it unblocks W6-2 and W6-3, it needs no
-cloud access, and it follows the tested wallet pagination.
+**Next task:** W6-2 (the round history screen), then W6-3. Each starts with a short technical plan.
 
-**Migrations:** V10 and V11 join the postponed cloud rollout. Precondition P3 of
+**Migrations:** V10 (on `main`) and V11 join the postponed cloud rollout. Precondition P3 of
 [`roulette-rollout.md`](../../infrastructure/roulette-rollout.md) (exactly V8 and V9) must be updated before
 that rollout runs.
+
+## 4. W6-1 record: round history backend (2026-12-03)
+
+Approved technical plan, implemented directly on `main`, design first. Not deployed; V10 is applied only
+to local and Testcontainers databases.
+
+**API** (contract 0.6.0, [api.md](../api.md#roulette-history-get-apiv1gamesroulettehistory)):
+`GET /api/v1/games/roulette/history?limit=1–100 (default 20)&cursor=…` → `RouletteRoundPage`
+(`items`: `RouletteSpinResult`, newest first; `nextCursor`, `null` on the last page). Players only
+(`401` anonymous, `403` administrator); the player comes from the session alone.
+
+**Implementation:**
+
+| Layer | Change |
+|---|---|
+| Contract | `openapi.yaml` 0.6.0: `listRouletteRounds`, `RouletteRoundPage` |
+| Database | `V10__index_roulette_rounds_history.sql`: `ix_roulette_rounds_user_id_stake_transaction_id (user_id, stake_transaction_id DESC)` ([database.md](../database.md#round-history-index-v10)) |
+| Repository | `RouletteRoundRepository`: two keyset queries ordered by `stake_transaction_id`; `@BatchSize(100)` on `RouletteRound.bets` |
+| Service | `RouletteService.listRounds` (read-only transaction, no wallet call); `RoundCursor` (same format and errors as the wallet's cursor); model `RoundHistoryPage` |
+| Controller and DTO | `RouletteController` `GET /history`; `RouletteRoundPage` |
+| Read-only scripts | `verify-migrations.sql` recognises V10; `verify-roulette.sql` valid at V9 and V10 (comments only) |
+
+**Clarifications checked:**
+
+- **Historical values, not the current balance:** each item is mapped from the stored round exactly like
+  the spin result. `RouletteHistoryIT` plays three rounds (balances 1330, 1280, 1445) and finds each
+  item's `balance` equal to its round's, while the current balance is 1445.
+- **Cursor = position:** `RoundCursor` accepts any well-formed value; it is not signed or tied to a
+  player. Tested: another player's cursor and a hand-built `v1:<Long.MAX_VALUE>` page only through the
+  caller's own rounds.
+- **Malformed cursors like the wallet:** `RoundCursorTest` uses the same 17 malformed values as
+  `TransactionCursorTest`. `RouletteHistoryIT` sends 4 malformed cursors and 3 bad limits to both
+  endpoints and finds the same status, `title`, `code`, `detail` and `errors`.
+- **No N+1, measured:** Hibernate statistics (`getPrepareStatementCount`) in `RoundHistoryQueryIT`: 2
+  statements for pages of 1, 20 and 100 rounds and for a following page, 1 for an empty history. The SQL
+  log showed the two statements: the rounds query, and `select … from roulette_bets … where round_id = any (?)
+  order by id`.
+- **V10 with EXPLAIN, nothing forced:** see [database.md](../database.md#round-history-index-v10). With 200
+  players × 100 interleaved rounds (20,030 rounds), the first page, a following page and a player with
+  only old rounds use `Index Scan using ix_roulette_rounds_user_id_stake_transaction_id` (no sort, no
+  filter); the bets of a page use `uq_roulette_bets_selection`. A diagnostic run (not kept as a test)
+  showed that with only 20 players whose rounds are dense among the newest, the planner prefers a cheap
+  backward scan of `uq_roulette_rounds_stake_entry` with a filter (11 buffers); 1,000 players × 20 rounds
+  use V10 through a bitmap scan and a sort of the player's 20 rows.
+- **Semantic, not byte-for-byte, equality:** `RouletteHistoryIT` compares the field names and every field
+  by value (UUID, numbers, `Instant`, the bets array).
+- **Unchanged:** security rules, the wallet, the spin, idempotency (a replay adds no round). The guard tests
+  that list game handlers and repository methods were updated to include the two read-only additions.
+
+**Verification (2026-12-03, before the commit):**
+
+| Check | Result |
+|---|---|
+| `./mvnw -o verify` | **BUILD SUCCESS**: 490 unit and slice tests (2 skipped by design), 308 integration tests (PostgreSQL 17 and 18 via Testcontainers), all JaCoCo checks met; `game.service` and `game.model` 100 % lines and branches |
+| New tests | `RoundCursorTest` 4, `RouletteServiceTest` +6 (14), `RouletteHistoryControllerTest` 9, `RouletteHistoryIT` 6, `RoundHistoryQueryIT` 3, `MigrationCompatibilityIT` V10 test and V10 step of the read-only check (22 per PostgreSQL version), `OpenApiContractTest` +3 (40), `OpenApiContractIT` history check (16) |
+| Contract and architecture | `OpenApiContractTest`, `OpenApiContractIT` (implementation = contract), `AccessRulesContractIT`, `ArchitectureRulesTest`, `ModuleArchitectureTest`: green |
+| Frontend (compatibility) | `npm run lint`, `typecheck`, `test` (**726/726**, 57 files), `build`: green; no frontend file changed |
+| Local Docker PostgreSQL | The W6-1 jar on port 8092: Flyway applied V10 in 58 ms; `schemaVersion` 10; anonymous history `401 AUTHENTICATION_REQUIRED`; the index is present. The local database is small (5 rounds, 1 player), so the plan check relies on the Testcontainers data |
+| Cloud | Nothing: no Neon, Render or Vercel action |
+
+The first full run had 5 failures in 4 existing tests that pin the schema version or list the game
+handlers, repository methods and migrations (`CasinoSimulatorApplicationIT`, `RouletteSpinIT`,
+`RouletteRoundRepositoryIT`, `ProductionArtifactIT`). Each was updated for V10 and the two read-only
+additions; the second run passed. A first draft of the plan test, which expected V10 for 20 players with
+1,000 rounds each, failed because the planner rightly chose another index for that shape; the test now uses
+representative data and asserts nothing the planner may legitimately choose otherwise.
+
+**Limitations:**
+- No screen yet (W6-2); no statistics (W6-3).
+- Not deployed; V10 joins the postponed cloud rollout (P3 of `roulette-rollout.md` to be updated first).
+- The plan check covers PostgreSQL 17 with synthetic data; plans depend on real data shapes and statistics.
+- The cursor is unsigned by design (a position, as in the wallet history).
