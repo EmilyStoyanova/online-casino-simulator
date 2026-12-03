@@ -16,10 +16,17 @@ decision **Q15** of [`docs/plans/week-04.md`](../docs/plans/week-04.md#131-decis
 *Proposed* until the project owner approves the deployment explicitly. The procedure follows the
 executed [Week 3 wallet rollout](wallet-rollout.md) (V5 → V7, 2026-11-15).
 
-**Week 5 frontend (not merged).** The roulette and wallet UI exists only on
-`feature/week-05-roulette-ui`; this runbook was written before it and is unchanged by it. Because Vercel
-deploys `main` automatically, a Week 5 merge reaches the staging frontend at once. Against the Week 3
-backend the UI shows roulette as unavailable and keeps the wallet pages working
+**Postponed (2026-12-03).** The Neon account is temporarily unavailable, so this rollout is postponed;
+nothing in it has been executed. The pending steps are listed in
+[infrastructure/README.md](README.md#postponed-cloud-rollout-2026-12-03). This runbook, its approvals
+and its safety requirements are unchanged.
+
+**Week 5 frontend (merged, not deployed).** The roulette and wallet UI was merged into `main` with
+PR #11 (2026-12-01), followed by the Bulgarian language (#12) and the visual redesign (#13); this
+runbook was written before them and is unchanged by them. The owner switched off Vercel's automatic
+production deployments before those merges, so they did not reach the staging frontend. Wherever this
+runbook says that Vercel deploys `main` automatically, a deliberate Vercel deployment is needed instead.
+Against the Week 3 backend the UI shows roulette as unavailable and keeps the wallet pages working
 ([architecture §4.9](../docs/architecture.md#49-older-backends)); that behaviour was verified locally
 against the real Week 3 backend on V7 (W5-10, 2026-11-25). Merging Week 5 does not replace or approve any
 step of this runbook.

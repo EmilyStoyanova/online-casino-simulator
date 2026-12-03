@@ -11,10 +11,30 @@
 | final hosting decision | Production routing and hosting (ADR-0007) | 12 |
 
 **Current staging state:** Render (`https://online-casino-simulator.onrender.com`) runs the Week 3
-build of `main` (manual deploy, Auto-Deploy Off), and Vercel (`https://online-casino-simulator.vercel.app`)
-deploys `main` automatically; the Neon `staging` branch is at schema **V7** since the Week 3 rollout of
+build of `main` (manual deploy, Auto-Deploy Off). Vercel (`https://online-casino-simulator.vercel.app`)
+has its automatic production deployments switched off (by the owner, before the Week 5, Bulgarian-language
+and visual-redesign merges, PR #11–#13), so it still serves an earlier build. The Neon `staging` branch is at schema **V7** since the Week 3 rollout of
 2026-11-15, and its V5 restore point `staging-before-week-03` is kept. Registration stays closed. Neon
 `production` is untouched. The Week 4 roulette backend (V8/V9) is merged into `main` (PR #10) but
 **not deployed**; its staging rollout waits for a separate approval ([roulette-rollout.md](roulette-rollout.md)).
+
+## Postponed cloud rollout (2026-12-03)
+
+The cloud rollout is postponed because the Neon account is temporarily unavailable. Nothing below has
+been run. Development and testing continue on the local Docker PostgreSQL.
+
+Pending, in this order, each with the owner's separate approval and following the existing runbooks
+(their procedures and safety requirements are unchanged):
+
+1. Manual Neon verification: the read-only preflight of [roulette-rollout.md §3](roulette-rollout.md#3-read-only-preflight-at-v7).
+2. Creation of the restore point [`staging-before-week-04`](roulette-rollout.md#4-restore-point-staging-before-week-04).
+3. Render backend rollout: a manual deploy of `main` ([roulette-rollout.md §5](roulette-rollout.md#5-deployment)).
+4. Flyway V8/V9 on Neon `staging`, applied at that start-up, then the read-only checks
+   ([§6](roulette-rollout.md#6-flyway-v8-and-v9-at-start-up), [§7](roulette-rollout.md#7-read-only-post-deployment-verification)).
+5. A controlled frontend deployment on Vercel, only after the backend is verified
+   ([vercel/README.md](vercel/README.md)).
+
+If a migration after V9 reaches `main` before the rollout, precondition P3 and the preflight of
+`roulette-rollout.md` are updated first.
 
 Local development infrastructure lives in the repository-root `docker-compose.yml` (PostgreSQL).

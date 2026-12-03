@@ -28,7 +28,7 @@ the original version 1.0 is [`docs/OnlineCasinoSimulator_ImplementationPlan.pdf`
 | Deployment foundation | — | Neon staging database, Render backend staging, Vercel frontend staging | ✅ Done: Render backend and Vercel frontend deployed and verified (registration closed); Neon `staging` now at V7 |
 | 2 — Virtual currency & game logic | 3 | Virtual wallet and immutable ledger | ✅ Done: merged into `main` (PR #9) and deployed to staging; Neon `staging` migrated V5 → V7 and verified ([rollout record](infrastructure/wallet-rollout.md#rollout-record-2026-11-15)) |
 | | 4 | Roulette engine | ✅ Merged into `main` (PR #10, [Week 4 plan](docs/plans/week-04.md)). **Not deployed**: the Render backend still runs the Week 3 build and Neon `staging` stays at V7 until a separately approved [rollout](infrastructure/roulette-rollout.md) |
-| 3 — Casino UI | 5–6 | Roulette UI, Phaser animations | 🚧 Week 5 in progress on `feature/week-05-roulette-ui`: player lobby, wallet page, roulette page with the Phaser wheel implemented and verified locally against the real backend; final verification (W5-10) done locally and approved; pull request #11 open (draft), CI green; manual screen-reader test deferred by the owner (not performed). **Not merged into `main`, not deployed** ([plan](docs/plans/week-05.md)) |
+| 3 — Casino UI | 5–6 | Roulette UI, wheel animation | 🚧 Week 5, the Bulgarian language and the visual redesign are merged into `main` (PR #11, #12, #13), with the Three.js wheel that replaced Phaser; verified locally; manual screen-reader test deferred by the owner (not performed). **Not deployed.** Week 6 in progress ([Week 5 plan](docs/plans/week-05.md), [Week 6 status](docs/plans/week-06.md)) |
 | 4 — Learning & rewards | 7–8 | Learning library, quizzes, rewards | Planned |
 | 5 — Statistics & responsible play | 9–10 | Dashboard, limits, admin panel | Planned |
 | 6 — QA & release | 11–12 | Testing, deployment, beta release | Planned |
@@ -58,8 +58,8 @@ Week 3 (on `main`, deployed to staging):
 - **Immutable ledger:** every balance change is one append-only ledger entry; balances never go
   below 0 or above 2⁵³ − 1, and repeated operations (idempotency keys) never apply twice.
 - **Read-only API for players:** `GET /api/v1/wallet` (balance) and `GET /api/v1/wallet/transactions`
-  (history in pages). There is no endpoint that adds or removes coins. `main` has no wallet UI yet;
-  it is part of Week 5 (feature branch, below).
+  (history in pages). There is no endpoint that adds or removes coins. The wallet UI came
+  with Week 5 (below).
 
 ### Week 4 (on `main`, not deployed)
 
@@ -75,12 +75,12 @@ Week 4 (PR #10) adds the European roulette backend. It runs locally and in the a
   ([API](docs/api.md#roulette-spin-post-apiv1gamesroulettespins)).
 - **Ledger:** stakes and payouts appear in the wallet history as `ROULETTE_STAKE` and
   `ROULETTE_PAYOUT`; rounds and bets are append-only (V9).
-- `main` has no roulette screen yet (Week 5, feature branch, below) and no round history (Week 6).
+- The roulette screen came with Week 5 (below); round history is part of Week 6.
 
-### Week 5 (feature branch only: not merged, not deployed)
+### Week 5 (on `main`, not deployed)
 
-On `feature/week-05-roulette-ui` the frontend gets the player interface for the Week 3 wallet and the
-Week 4 roulette backend. None of it is on `main` or on staging yet
+Week 5 (PR #11, merged 2026-12-01) gives the frontend the player interface for the Week 3 wallet and
+the Week 4 roulette backend. It is on `main`, not on staging
 ([plan](docs/plans/week-05.md); architecture: [§4](docs/architecture.md#4-frontend-structure)).
 
 - **Player lobby and navigation:** players see Lobby · Roulette · Wallet and their balance in the
@@ -113,9 +113,9 @@ older Week 3 backend
 ([W5-10 record](docs/plans/week-05.md#167-w5-10-final-verification-2026-11-25),
 [first run](docs/plans/week-05.md#165-first-real-local-integration-run-2026-11-25-accepted)).
 
-### Visual redesign (feature branch only: not merged, not deployed)
+### Visual redesign (on `main`, not deployed)
 
-On `feature/visual-redesign`, stacked on the Week 5 and Bulgarian-language branches
+Merged into `main` with PR #13, after the Week 5 (#11) and Bulgarian-language (#12) branches
 ([plan](docs/plans/visual-redesign.md), [ADR-0007](docs/decisions/0007-visual-design-system.md),
 [ADR-0008](docs/decisions/0008-threejs-roulette-renderer.md)):
 
@@ -142,25 +142,23 @@ On `feature/visual-redesign`, stacked on the Week 5 and Bulgarian-language branc
 ### Deployed to staging
 
 Staging runs Weeks 1–3: the backend on Render (the Week 3 build, deployed manually; Auto-Deploy Off)
-with the Neon `staging` branch (schema **V7**) and closed registration, the frontend on Vercel, which
-deploys `main` automatically (Week 4 changed no frontend file; [runbook](infrastructure/vercel/README.md)). The wallet
-reached staging through the approved [Week 3 rollout](infrastructure/wallet-rollout.md). **Staging has
-no roulette:** V8/V9 and the spin endpoint reach it only through the separately approved
-[Week 4 rollout](infrastructure/roulette-rollout.md), which is prepared but not executed.
+with the Neon `staging` branch (schema **V7**) and closed registration, and the frontend on Vercel
+([runbook](infrastructure/vercel/README.md)). The wallet reached staging through the approved
+[Week 3 rollout](infrastructure/wallet-rollout.md).
 
-**Week 5 is not on staging.** Vercel deploys `main` automatically, so merging Week 5 would put the new
-UI in front of the Week 3 staging backend at once; roulette would show as unavailable there (checked
-locally against the Week 3 backend on V7 in W5-10). The Week 5 frontend is not staging-ready until the
-approved roulette rollout has been followed. CI is green on the pull request; the manual screen-reader
-test is deferred (not performed). Automatic Vercel deployments are to be switched off before the merge,
-so that merging Week 5 deploys nothing.
+- **Automatic Vercel production deployments are off** (switched off by the owner before the merges of
+  #11–#13), so `main` with Week 5 and the redesign is **not** deployed.
+- **Staging has no roulette:** V8/V9 and the spin endpoint reach it only through the separately approved
+  [Week 4 rollout](infrastructure/roulette-rollout.md), which is prepared but not executed.
+- **The cloud rollout is postponed** (2026-12-03): the pending steps are listed in
+  [infrastructure/README.md](infrastructure/README.md#postponed-cloud-rollout-2026-12-03). Development and
+  testing continue on the local Docker PostgreSQL.
 
 ### Planned (later weeks)
 
-Finishing Week 5: switching off automatic Vercel deployments, then, after approval, the merge into
-`main`. The manual screen-reader smoke test is deferred to a later stage. Week 6:
-refinement of the wheel animation, sound, an in-app reduced-motion setting, round history and
-statistics. Later: learning modules,
+Week 6: round history, statistics, sound and an in-app reduced-motion setting
+([status and order](docs/plans/week-06.md)); the wheel animation itself is done. The manual
+screen-reader smoke test is deferred to a later stage. Later: learning modules,
 quizzes and rewards (Weeks 7–8), statistics and play limits (Week 9), the admin panel (Week 10), and
 the release (Weeks 11–12). See the table above.
 
@@ -339,9 +337,9 @@ In the browser:
 - **My profile** (`/profile`, signed-in users only) edits the display name and the interests.
 - After a page reload the session is restored from the cookie.
 
-#### Roulette and wallet (Week 5 feature branch only)
+#### Roulette and wallet (since Week 5)
 
-These pages exist only on `feature/week-05-roulette-ui` and need a backend from `main` since Week 4
+These pages need a backend from `main` since Week 4
 (schema V9; `GET /api/v1/system/status` shows `schemaVersion` 9). Sign in as a **player** (a new account
 from **Create account** starts with 1,000 virtual coins); administrators have no wallet.
 
@@ -500,7 +498,7 @@ What the tests use:
 - **Reports:** failures leave a screenshot and a trace in `frontend/test-results/`; the HTML report
   is in `frontend/playwright-report/` (`npx playwright show-report`). Both are git-ignored. Traces
   contain the disposable test passwords.
-- **Week 5 branch:** `e2e/w5-roulette.spec.ts` adds two roulette scenarios (a round with several bets
+- **Week 5:** `e2e/w5-roulette.spec.ts` adds two roulette scenarios (a round with several bets
   checked against the database; a lost answer that is retried with the same key after a reload). The
   whole suite passed 15/15 on `feature/week-05-roulette-ui` (2026-11-25). The W5 scenario registers its
   players through the form: after W2-16 the fixture address has used its 10 registrations per hour
@@ -605,7 +603,10 @@ Next milestones:
   branch and verified locally against the real backend; final verification (W5-10) done and approved,
   pull request #11 open with green CI, manual screen-reader test deferred (not performed); not merged,
   not deployed ([`docs/plans/week-05.md`](docs/plans/week-05.md)).
-- **Week 6:** animation refinement, sound, round history and statistics.
+  *Merged into `main` (PR #11), together with the Bulgarian language (#12) and the visual redesign
+  (#13); not deployed.*
+- **Week 6:** round history, statistics, sound and an in-app reduced-motion setting
+  ([`docs/plans/week-06.md`](docs/plans/week-06.md)).
 
 ## Documentation
 
@@ -615,12 +616,29 @@ Next milestones:
 - [User scenarios](docs/user-scenarios.md)
 - [Architecture decision records](docs/decisions/)
 - [Week 2 implementation plan](docs/plans/week-02.md), [Week 3 implementation plan](docs/plans/week-03.md),
-  [Week 4 implementation plan](docs/plans/week-04.md), [Week 5 implementation plan](docs/plans/week-05.md) (in progress)
+  [Week 4 implementation plan](docs/plans/week-04.md), [Week 5 implementation plan](docs/plans/week-05.md),
+  [visual redesign](docs/plans/visual-redesign.md), [Week 6 status](docs/plans/week-06.md)
 - Deployment: [Render](infrastructure/render/README.md), [Vercel](infrastructure/vercel/README.md),
   [Week 3 wallet rollout](infrastructure/wallet-rollout.md) (executed),
   [Week 4 roulette rollout](infrastructure/roulette-rollout.md) (prepared, not executed)
 
 ## Development workflow
 
-Short-lived feature branches → pull request → automated CI checks → review → merge to `main`.
-Tasks are tracked with GitHub Issues/Projects (Backlog → Ready → In Progress → In Review → Testing → Done).
+One developer, no regular code reviewer:
+
+- **`main` is the development branch.** Features, fixes and documentation are committed directly to it.
+- **Separate branches only** for substantial experimental, risky or architectural changes. They are
+  merged back with a merge commit; a pull request is optional.
+- **Commits:** small and logically scoped (Conventional Commits).
+- **Checks before every commit:**
+  - backend: `./mvnw verify`;
+  - frontend: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`;
+  - Playwright locally when a user flow changes.
+
+  CI runs the same checks on every push to `main`.
+- **Pushes** to `main` only after the owner's approval. No history rewriting, no force-push.
+- **Deployments:** none are automatic (Vercel production deployments off, Render Auto-Deploy Off).
+  Every deployment and every cloud database migration needs the owner's explicit approval and follows
+  the runbooks in [`infrastructure/`](infrastructure/README.md).
+
+Tasks are tracked with GitHub Issues/Projects (Backlog → Ready → In Progress → Testing → Done).

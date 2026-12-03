@@ -25,8 +25,8 @@
 | Localization: CI | **Not run**: no pull request yet |
 | Localization: screen reader | **Deferred, not performed** |
 | Localization: layout at 320–1440 px in Bulgarian | **Not performed**: moved to R8 |
-| Vercel: automatic production deployments off before any merge | **Pending** (owner action in the Vercel dashboard) |
-| Merges of #11 and the localization branch | **Pending** (owner approval; merge commits, not squash) |
+| Vercel: automatic production deployments off before any merge | **Pending** (owner action in the Vercel dashboard). *Update 2026-12-03: done by the owner before the merges below* |
+| Merges of #11 and the localization branch | **Pending** (owner approval; merge commits, not squash). *Update 2026-12-03: done with merge commits: #11 and #12 on 2026-12-01, this branch as #13 on 2026-12-03* |
 
 ## 2. Visual reference and direction
 
@@ -1091,7 +1091,8 @@ production bundle changes.
 ### Production deployment requirements
 
 1. **Vercel:** automatic production deployments switched off (Settings → Git → Ignored Build Step) before any merge
-   into `main`. This is still pending (§1).
+   into `main`. This is still pending (§1). *Update 2026-12-03: done by the owner before the merges; the
+   cloud rollout is postponed ([infrastructure/README.md](../../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)).*
 2. **Merges:** with merge commits, in the order recorded in the integration readiness review: Week 5, the localization branch, then
    `feature/visual-redesign`. CI must be green on each. CI runs no Playwright, so the local runs are the record.
 3. **Backend:** staging still runs the Week 3 build.
