@@ -133,6 +133,32 @@ app:
       register-ip:
         max-attempts: 10
         window: 1h
+      # Registration and resend requests per email address, counted for every address (V11).
+      email-recipient:
+        max-attempts: 5
+        window: 1h
+      resend-ip:
+        max-attempts: 20
+        window: 1h
+      # Uses of emailed links (registration completion, email verification) per client IP.
+      verify-ip:
+        max-attempts: 30
+        window: 1h
+  # Transactional emails (common.email). `file` (default) writes them to APP_EMAIL_FILE_DIR instead of
+  # sending them: local development only, refused on a public deployment. `brevo` sends them with the Brevo
+  # REST API; the key and sender come only from the environment (BREVO_*), never from a file in Git.
+  email:
+    provider: ${APP_EMAIL_PROVIDER:file}
+    file:
+      # Outside the repository; the files contain secret links and are deleted after 24 h.
+      directory: ${APP_EMAIL_FILE_DIR:${user.home}/.online-casino-simulator/mail}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+      sender-email: ${BREVO_SENDER_EMAIL:}
+      sender-name: ${BREVO_SENDER_NAME:}
+  # Email verification (auth): links open the frontend at APP_PUBLIC_BASE_URL; a link lives 24 h.
+  email-verification:
+    public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:5173}
   # First administrator, created at start-up when both values are set (AdminBootstrapRunner, AC-9.4).
   # Empty = disabled. Never committed: set them once in the secret store and remove them after the
   # first start. An existing account is never changed or promoted.

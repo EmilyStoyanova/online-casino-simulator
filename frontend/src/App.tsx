@@ -12,6 +12,9 @@ import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { CheckEmailPage } from './pages/CheckEmailPage'
+import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage'
+import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { preloadPlayerPages, ProfilePage, RoulettePage, WalletPage } from './routes/playerPages'
 
 /** Once a user is signed in, the pages behind the sign-in are loaded while the browser is idle (R7). */
@@ -50,6 +53,9 @@ export function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/check-email" element={<CheckEmailPage />} />
+                <Route path="/complete-registration" element={<CompleteRegistrationPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route element={<RequireAuth />}>
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route element={<PlayerOnly />}>

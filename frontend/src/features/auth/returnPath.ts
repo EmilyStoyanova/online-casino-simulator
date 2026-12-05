@@ -11,7 +11,7 @@ const HOME = '/'
 /** Placeholder origin to resolve a path against; only paths that stay on it are internal. */
 const BASE = 'https://app.invalid'
 /** Returning to these would show a sign-in form again. */
-const AUTH_PAGES: ReadonlySet<string> = new Set(['/login', '/register'])
+const AUTH_PAGES: ReadonlySet<string> = new Set(['/login', '/register', '/check-email', '/complete-registration', '/verify-email'])
 
 /**
  * `value` if it is a path of this application (with query and fragment), otherwise `/`.

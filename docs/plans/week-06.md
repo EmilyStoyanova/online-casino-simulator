@@ -3,6 +3,9 @@
 - **Status (2026-12-03):** reviewed against the code. Part of the original scope was done in Week 5 and
   in the [visual redesign](visual-redesign.md) (R6–R8). The remaining tasks are listed in
   implementation order (§3). **W6-1 (round history backend) is done** (§4).
+- **Paused (2026-12-05):** Week 6 is paused for email verification, which took migration **V11**
+  ([ADR-0009](../decisions/0009-email-verification.md)). The `user_preferences` migration of W6-4 moves
+  to **V12**.
 - **Source:** implementation plan v1.1, §4 "Седмица 6: Анимации и интеграция"
   ([HTML source](../sources/OnlineCasinoSimulator_ImplementationPlan_v1.1.html)).
 - **Expected result (unchanged):** an interactive roulette with realistic rules, virtual currency and
@@ -61,15 +64,15 @@ No numbered Week 6 task is blocked by the cloud rollout.
 | ~~W6-1~~ | Round history: backend (**done**, §4) | Design-first `GET /api/v1/games/roulette/history`: the signed-in player's own rounds, in keyset pages like `GET /api/v1/wallet/transactions`. A V10 index for the query (foreseen in [Week 4 §5.3](week-04.md)). Contract, integration and ArchUnit tests | — |
 | W6-2 | Round history: UI | The player's rounds (number, colour, bets, staked, returned, net) in English and Bulgarian; accessible; no "play again" prompts | W6-1 |
 | W6-3 | Statistics panel | Server-side totals for the player: rounds, staked, returned, net, and the observed return next to the theoretical 97.30 %. Educational; no streak or near-miss hints. Does not duplicate the Week 9 dashboard | W6-1 |
-| W6-4 | `user_preferences` and the in-app reduced-motion setting | Table (V11), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
+| W6-4 | `user_preferences` and the in-app reduced-motion setting | Table (V12; V11 is email verification), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
 | W6-5 | Sound effects | Off by default; the same weight for wins and losses; Web Audio API (no audio files, no dependency); stored in `user_preferences`; no CSP change | W6-4 |
 | W6-6 | Complete game scenarios and Week 6 verification | Playwright for history, statistics and preferences; all checks; documentation | W6-1 to W6-5 |
 
 **Next task:** W6-2 (the round history screen), then W6-3. Each starts with a short technical plan.
 
-**Migrations:** V10 (on `main`) and V11 join the postponed cloud rollout. Precondition P3 of
-[`roulette-rollout.md`](../../infrastructure/roulette-rollout.md) (exactly V8 and V9) must be updated before
-that rollout runs.
+**Migrations:** V10 (on `main`), V11 (email verification) and V12 (`user_preferences`) join the postponed
+cloud rollout. Precondition P3 of [`roulette-rollout.md`](../../infrastructure/roulette-rollout.md)
+(exactly V8 and V9) must be updated before that rollout runs.
 
 ## 4. W6-1 record: round history backend (2026-12-03)
 

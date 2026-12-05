@@ -33,6 +33,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * Spring Security configuration (ADR-0006, {@code docs/plans/week-02.md} §7.1–7.2).
  *
  * <p>Filter chain: Spring Session (servlet filter before this chain) → absolute session lifetime →
+ * sessions from before email verification →
  * security context → CORS → CSRF → authorization (deny by default) → controllers. Login, logout and registration are controller
  * endpoints (contract-testable), so form login, HTTP Basic and the logout filter are disabled.
  * Sessions live in PostgreSQL (Spring Session JDBC); cookie and timeout settings come from
@@ -40,7 +41,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({SecurityProperties.class, ThrottleProperties.class, BootstrapAdminProperties.class,
-        RegistrationProperties.class})
+        RegistrationProperties.class, VerificationProperties.class})
 public class SecurityConfig {
 
     private static final String BCRYPT = "bcrypt";
@@ -62,6 +63,8 @@ public class SecurityConfig {
         http.authorizeHttpRequests(requests -> requests
                         // Public operations of openapi.yaml (`security: []`).
                         .requestMatchers("/api/v1/system/status", "/api/v1/auth/csrf", "/api/v1/auth/register",
+                                "/api/v1/auth/registration/complete", "/api/v1/auth/email-verification/confirm",
+                                "/api/v1/auth/email-verification/resend",
                                 "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/interests").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // API documentation (development; disabled in production in Week 12).
@@ -88,6 +91,8 @@ public class SecurityConfig {
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // 12 h absolute lifetime: ends an old session before its security context is loaded.
                 .addFilterBefore(absoluteTimeout, SecurityContextHolderFilter.class)
+                // Ends player sessions from before email verification was enforced (admins are exempt).
+                .addFilterAfter(new VerifiedSessionFilter(), AbsoluteSessionTimeoutFilter.class)
                 // Uses the CorsConfigurationSource bean (common.config.WebConfig).
                 .cors(Customizer.withDefaults())
                 .formLogin(AbstractHttpConfigurer::disable)

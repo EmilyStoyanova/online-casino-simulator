@@ -1,29 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { CheckboxField } from '../../components/form/CheckboxField'
 import { FormAlert } from '../../components/form/FormAlert'
 import { statusTones } from '../../components/statusTones'
-import { PasswordField } from '../../components/form/PasswordField'
 import { TextField } from '../../components/form/TextField'
 import { primaryButton } from '../../components/buttonStyles'
 import { useI18n } from '../../i18n/useI18n'
-import { useAuth } from './useAuth'
+import { register } from '../../services/authApi'
 import { useAuthForm } from './useAuthForm'
-import { PASSWORD_MAX_UTF8_BYTES, PASSWORD_MIN_CHARACTERS, validateRegistration } from './validation'
+import { validateRegistrationStart } from './validation'
 
 /**
- * Registration form (`POST /api/v1/auth/register`). The server signs the new user in, so `onSuccess`
- * is called with a session already in place.
+ * Start of a registration (`POST /api/v1/auth/register`): the email address only. The server answers the
+ * same for every address and emails a link; `onSuccess` gets the address as the server normalised it.
+ * No account and no session exist yet.
  */
-export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
-  const { register } = useAuth()
-  const { t } = useI18n()
+export function RegisterForm({ onSuccess }: { onSuccess: (email: string) => void }) {
+  const { t, locale } = useI18n()
   const { formRef, fieldErrors, message, failureCode, submitting, locked, submit, clearFieldError } =
     useAuthForm('register')
   const [email, setEmail] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [password, setPassword] = useState('')
-  const [adultConfirmed, setAdultConfirmed] = useState(false)
   const fieldError = (field: string) => {
     const error = fieldErrors[field]
     return error && t(error)
@@ -31,10 +26,9 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const values = { email, displayName, password, adultConfirmed }
-    void submit(validateRegistration(values), async () => {
-      await register(values)
-      onSuccess()
+    void submit(validateRegistrationStart(email), async () => {
+      const accepted = await register({ email: email.trim(), language: locale })
+      onSuccess(accepted.email)
     })
   }
 
@@ -44,16 +38,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate aria-busy={submitting} className="space-y-5">
-      {message && (
-        <FormAlert tone="error">
-          {t(message)}{' '}
-          {failureCode === 'EMAIL_ALREADY_REGISTERED' && (
-            <Link to="/login" className="font-semibold text-rose-100 underline underline-offset-2">
-              {t('register.goToSignIn')}
-            </Link>
-          )}
-        </FormAlert>
-      )}
+      {message && <FormAlert tone="error">{t(message)}</FormAlert>}
 
       <TextField
         id="register-email"
@@ -62,6 +47,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         autoComplete="email"
         inputMode="email"
         maxLength={254}
+        hint={t('register.emailHint')}
         value={email}
         onChange={(event) => {
           setEmail(event.target.value)
@@ -70,47 +56,9 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         error={fieldError('email')}
         disabled={submitting}
       />
-      <TextField
-        id="register-display-name"
-        label={t('common.displayName')}
-        autoComplete="nickname"
-        maxLength={30}
-        hint={t('common.displayNameHint')}
-        value={displayName}
-        onChange={(event) => {
-          setDisplayName(event.target.value)
-          clearFieldError('displayName')
-        }}
-        error={fieldError('displayName')}
-        disabled={submitting}
-      />
-      <PasswordField
-        id="register-password"
-        label={t('common.password')}
-        autoComplete="new-password"
-        hint={t('register.passwordHint', { min: PASSWORD_MIN_CHARACTERS, max: PASSWORD_MAX_UTF8_BYTES })}
-        value={password}
-        onChange={(event) => {
-          setPassword(event.target.value)
-          clearFieldError('password')
-        }}
-        error={fieldError('password')}
-        disabled={submitting}
-      />
-      <CheckboxField
-        id="register-adult"
-        label={t('register.adult')}
-        checked={adultConfirmed}
-        onChange={(event) => {
-          setAdultConfirmed(event.target.checked)
-          clearFieldError('adultConfirmed')
-        }}
-        error={fieldError('adultConfirmed')}
-        disabled={submitting}
-      />
 
       <button type="submit" disabled={submitting || locked} className={`${primaryButton} w-full`}>
-        {submitting ? t('register.submitting') : t('common.createAccount')}
+        {submitting ? t('register.sending') : t('register.submit')}
       </button>
     </form>
   )
@@ -120,7 +68,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
  * Replaces the form after `403 REGISTRATION_DISABLED` (a server setting, e.g. on the staging deployment),
  * so nobody fills it in again. Focus moves to the heading, because the button that had it is gone.
  */
-function RegistrationClosed({ message }: { message: string }) {
+export function RegistrationClosed({ message }: { message: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { t } = useI18n()
 

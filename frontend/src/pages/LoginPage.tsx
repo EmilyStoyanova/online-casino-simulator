@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { FormAlert } from '../components/form/FormAlert'
 import { AuthCard } from '../components/layout/AuthCard'
 import { LoginForm } from '../features/auth/LoginForm'
@@ -11,6 +11,10 @@ export function LoginPage() {
   const { state } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Pre-filled after a completed registration or a link page (history state, never the URL).
+  const navigationState = location.state as { email?: unknown } | null
+  const initialEmail = typeof navigationState?.email === 'string' ? navigationState.email : ''
   // The page that sent the user here (`RequireAuth`), checked to be internal.
   const returnTo = useReturnPath()
 
@@ -42,7 +46,7 @@ export function LoginPage() {
           <FormAlert tone="info">{t('login.required')}</FormAlert>
         </div>
       )}
-      <LoginForm onSuccess={() => navigate(returnTo, { replace: true })} />
+      <LoginForm initialEmail={initialEmail} onSuccess={() => navigate(returnTo, { replace: true })} />
     </AuthCard>
   )
 }

@@ -145,7 +145,10 @@ class ThrottleKeyTest {
                 .withPropertyValues("app.security.throttle.login-account-ip.max-attempts=5",
                         "app.security.throttle.login-account-ip.window=15m",
                         "app.security.throttle.login-ip.max-attempts=50", "app.security.throttle.login-ip.window=15m",
-                        "app.security.throttle.register-ip.max-attempts=10", "app.security.throttle.register-ip.window=1h");
+                        "app.security.throttle.register-ip.max-attempts=10", "app.security.throttle.register-ip.window=1h",
+                        "app.security.throttle.email-recipient.max-attempts=5", "app.security.throttle.email-recipient.window=1h",
+                        "app.security.throttle.resend-ip.max-attempts=20", "app.security.throttle.resend-ip.window=1h",
+                        "app.security.throttle.verify-ip.max-attempts=30", "app.security.throttle.verify-ip.window=1h");
 
         // Explicitly empty, so an APP_SECURITY_THROTTLE_SECRET of the machine running the test does not interfere.
         runner.withPropertyValues("app.security.throttle.secret=")
@@ -170,7 +173,8 @@ class ThrottleKeyTest {
     }
 
     private static List<ThrottleKey> allKeys(ThrottleKeys keys) {
-        return List.of(keys.loginAccountIp(EMAIL, IP), keys.loginIp(IP), keys.registerIp(IP));
+        return List.of(keys.loginAccountIp(EMAIL, IP), keys.loginIp(IP), keys.registerIp(IP), keys.emailRecipient(EMAIL),
+                keys.resendIp(IP), keys.verifyIp(IP));
     }
 
     private static List<String> values(List<ThrottleKey> keys) {
@@ -183,7 +187,7 @@ class ThrottleKeyTest {
 
     private static ThrottleProperties properties(String secret, boolean ephemeralSecret) {
         Limit limit = new Limit(5, Duration.ofMinutes(15));
-        return new ThrottleProperties(limit, limit, limit, secret, ephemeralSecret);
+        return new ThrottleProperties(limit, limit, limit, limit, limit, limit, secret, ephemeralSecret);
     }
 
     /** Generated per test run: no secret is stored in the repository. */

@@ -11,6 +11,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 /**
  * Creates accounts directly in {@code users} for login tests, including disabled ones, which the API
  * cannot create. The BCrypt hash of each password is computed once per test run.
+ *
+ * <p>Accounts have a verified email address, like every account the registration flow creates (V11),
+ * unless created with {@link #unverified}: an account from before email verification.
  */
 public final class TestAccounts {
 
@@ -25,11 +28,16 @@ public final class TestAccounts {
     }
 
     public UUID active(String email, String password) {
-        return create(email, password, "ACTIVE");
+        return create(email, password, "ACTIVE", true);
     }
 
     public UUID disabled(String email, String password) {
-        return create(email, password, "DISABLED");
+        return create(email, password, "DISABLED", true);
+    }
+
+    /** An active player created before email verification existed: its address is not verified. */
+    public UUID unverified(String email, String password) {
+        return create(email, password, "ACTIVE", false);
     }
 
     /**
@@ -56,15 +64,18 @@ public final class TestAccounts {
      * ({@code fk_wallets_user}); every other test cleans up with {@link TestDatabase#reset()}.
      */
     public void deleteAll() {
+        jdbcTemplate.update("DELETE FROM email_verification_tokens");
+        jdbcTemplate.update("DELETE FROM email_outbox");
         jdbcTemplate.update("DELETE FROM spring_session");
         jdbcTemplate.update("DELETE FROM users");
         jdbcTemplate.update("DELETE FROM auth_throttle");
     }
 
-    private UUID create(String email, String password, String status) {
+    private UUID create(String email, String password, String status, boolean verified) {
         String hash = HASHES.computeIfAbsent(password, passwordEncoder::encode);
         return jdbcTemplate.queryForObject("""
-                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, status)
-                VALUES (?, ?, ?, now(), ?) RETURNING id""", UUID.class, email, hash, email.substring(0, email.indexOf('@')), status);
+                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, status, email_verified_at)
+                VALUES (?, ?, ?, now(), ?, CASE WHEN ? THEN now() END) RETURNING id""", UUID.class, email, hash,
+                email.substring(0, email.indexOf('@')), status, verified);
     }
 }

@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.6.0
+  version: 0.7.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -53,12 +53,19 @@ info:
       `x-planned-enum-values` are designed, but not returned yet.
 
     ## Authentication
-    - Server-side sessions: registration and login set an `HttpOnly` session
-      cookie (security scheme `sessionCookie`). There are no tokens in browser storage.
+    - Server-side sessions: only login sets an `HttpOnly` session cookie (security scheme
+      `sessionCookie`). There are no tokens in browser storage.
+    - Email verification: a registration starts with the email address only; the address owner
+      completes it from an emailed link, then signs in. Player accounts sign in only with a
+      verified address (`403 EMAIL_NOT_VERIFIED` otherwise); accounts created before email
+      verification verify their address with `POST /api/v1/auth/email-verification/confirm`.
+      Links carry their token in the URL fragment and are used with an explicit `POST`, so opening
+      a link (for example by an email security scanner) changes nothing. A signed-in player session
+      created before email verification existed ends with `401 SESSION_EXPIRED`.
     - CSRF protection (security scheme `csrfHeader`): every `POST`, `PUT`, `PATCH` and `DELETE`
       request, including login and registration, sends the `XSRF-TOKEN` cookie value in the
       `X-XSRF-TOKEN` header. The token is obtained with `GET /api/v1/auth/csrf` at start-up and
-      again after registration, login and logout. On `403` with code `CSRF_TOKEN_INVALID` the
+      again after login and logout. On `403` with code `CSRF_TOKEN_INVALID` the
       client fetches a new token and retries once.
     - Operations with `security: []` are public. All other operations require a session;
       without one they return `401 AUTHENTICATION_REQUIRED`, or `401 SESSION_EXPIRED` when the
@@ -109,7 +116,7 @@ tags:
   - name: System
     description: Platform status
   - name: Authentication
-    description: CSRF token, registration, login and logout
+    description: CSRF token, registration, email verification, login and logout
   - name: Users
     description: Profile of the signed-in user
   - name: Interests
@@ -190,19 +197,25 @@ paths:
     post:
       tags: [Authentication]
       operationId: register
-      summary: Register a player account and sign in
+      summary: Start a registration with an email address
       description: |
-        Creates a `PLAYER` account and signs the new user in: a new session id is issued and the
-        `XSRF-TOKEN` cookie is deleted, so the client fetches a new token with `GET /api/v1/auth/csrf`. The
-        email is trimmed and lower-cased before it is checked and stored. `adultConfirmed` must be
-        `true`; the confirmation time is taken from the server clock. Properties that are not in
-        `RegisterRequest` (for example `role`) are ignored. All invalid properties are reported
-        together in one `400 VALIDATION_FAILED`.
+        Starts the registration of a `PLAYER` account. Only the email address is sent; the email
+        is trimmed and lower-cased. No account, wallet or session is created: the server emails a
+        registration link (`<public base URL>/complete-registration#token=…`) and the email owner
+        chooses the password, the display name and the 18+ confirmation with
+        `POST /api/v1/auth/registration/complete`.
+
+        The response is the same `202` for every email, whether it is new, already registered
+        or disabled, so it does not reveal which addresses have an account. An already registered
+        (active) address receives an email that it has an account instead of a link; a disabled
+        account receives nothing. Emails are sent asynchronously (at least once), so the response
+        does not depend on the email provider.
 
         Public, but requires a CSRF token. At most 10 registration attempts per client IP and hour:
-        every request that passes the CSRF check counts, whatever its outcome (`201`, `400`, `409`).
+        every request that passes the CSRF check counts, whatever its outcome (`202`, `400`).
         The limit is checked before the body is read, so a throttled client gets `429` even for an
-        invalid request.
+        invalid request. In addition, at most 5 registration or resend requests per email address
+        and hour, counted for every address, whether it has an account or not.
 
         Registration can be closed by server configuration (for example on a staging deployment);
         no request can open it. While it is closed, every request that passes the CSRF check gets
@@ -218,27 +231,16 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
             example:
               email: alice@example.com
-              password: correct-horse-battery
-              displayName: Alice
-              adultConfirmed: true
+              language: en
       responses:
-        '201':
-          description: Account created; the user is signed in
-          headers:
-            Set-Cookie:
-              $ref: '#/components/headers/SessionCookie'
+        '202':
+          description: Accepted; if the address can register, a registration link is on its way
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserProfile'
+                $ref: '#/components/schemas/RegistrationAccepted'
               example:
-                id: 0b8f0c2e-5f3a-4c55-9d8e-2f6c1a7e9b10
                 email: alice@example.com
-                displayName: Alice
-                role: PLAYER
-                interests: []
-                adultConfirmedAt: '2026-11-02T09:15:00Z'
-                createdAt: '2026-11-02T09:15:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -267,8 +269,91 @@ paths:
                     code: REGISTRATION_DISABLED
                     detail: New registrations are currently closed.
                     instance: /api/v1/auth/register
-        '409':
-          description: The email is already registered
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/registration/complete:
+    post:
+      tags: [Authentication]
+      operationId: completeRegistration
+      summary: Complete a registration from its emailed link
+      description: |
+        Creates the `PLAYER` account (with its wallet and the starting balance) for the email
+        address that received the registration link. The password, the display name and the 18+
+        confirmation are chosen here, by the person who controls the address; nothing chosen by an
+        earlier registration request is used. The email counts as verified.
+
+        **No session is created**: the client signs in with `POST /api/v1/auth/login` afterwards.
+        The token comes from the URL fragment of the link (`#token=…`), never from a query
+        parameter, and is sent only in this request body.
+
+        A link is valid for 24 hours and can be used once. Using any link of an address completes
+        the registration and invalidates the other links of that address. A link that was already
+        used, or whose address got an account meanwhile, returns `409 VERIFICATION_LINK_USED`
+        (the client directs the user to sign in). An unknown, expired or malformed token returns
+        `400 VERIFICATION_LINK_INVALID`. Invalid properties return `400 VALIDATION_FAILED`, checked
+        before the token. The password must not equal the email address (`VALIDATION_FAILED` on
+        `password`).
+
+        Public, but requires a CSRF token. At most 30 link confirmations per client IP and hour
+        (`429`). While registration is closed, `403 REGISTRATION_DISABLED`.
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteRegistrationRequest'
+            example:
+              token: 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+              password: correct-horse-battery
+              displayName: Alice
+              adultConfirmed: true
+      responses:
+        '201':
+          description: Account created; sign in with `POST /api/v1/auth/login`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationCompleted'
+              example:
+                email: alice@example.com
+        '400':
+          description: |
+            Invalid properties (`VALIDATION_FAILED`), an unreadable request (`MALFORMED_REQUEST`) or an
+            unknown, expired or superseded link (`VERIFICATION_LINK_INVALID`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                linkInvalid:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VERIFICATION_LINK_INVALID
+                    detail: The link is invalid or has expired. Request a new one.
+                    instance: /api/v1/auth/registration/complete
+                validationFailed:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/auth/registration/complete
+                    errors:
+                      - field: password
+                        message: must be at least 12 characters long
+        '403':
+          description: |
+            The `X-XSRF-TOKEN` header is missing or does not match the `XSRF-TOKEN` cookie
+            (`CSRF_TOKEN_INVALID`), or registration is closed (`REGISTRATION_DISABLED`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -277,11 +362,129 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
               example:
-                title: Conflict
-                status: 409
-                code: EMAIL_ALREADY_REGISTERED
-                detail: An account with this email already exists.
-                instance: /api/v1/auth/register
+                title: Forbidden
+                status: 403
+                code: REGISTRATION_DISABLED
+                detail: New registrations are currently closed.
+                instance: /api/v1/auth/registration/complete
+        '409':
+          $ref: '#/components/responses/VerificationLinkUsed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/email-verification/confirm:
+    post:
+      tags: [Authentication]
+      operationId: confirmEmailVerification
+      summary: Verify the email address of an existing account
+      description: |
+        Verifies the email address of an existing player account whose address is not verified yet
+        (accounts created before email verification existed). The link (`<public base URL>/verify-email#token=…`)
+        is requested at sign-in (`403 EMAIL_NOT_VERIFIED`) with
+        `POST /api/v1/auth/email-verification/resend`. The **current password** must be sent with the
+        token, so an address owner cannot activate an account whose password someone else chose.
+
+        **No session is created**: the client signs in with `POST /api/v1/auth/login` afterwards.
+        A link is valid for 24 hours and can be used once; using one invalidates the other links of
+        the account. An already verified account returns `409 VERIFICATION_LINK_USED`. An unknown,
+        expired or malformed token, a disabled account or a token of another purpose returns
+        `400 VERIFICATION_LINK_INVALID`. A wrong password returns `401 INVALID_CREDENTIALS` and does
+        not use up the link; failures count towards the login limits (per account and client IP,
+        per client IP), checked before the password.
+
+        Public, but requires a CSRF token. At most 30 link confirmations per client IP and hour (`429`).
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEmailVerificationRequest'
+            example:
+              token: 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+              password: correct-horse-battery
+      responses:
+        '204':
+          description: The email address is verified; sign in with `POST /api/v1/auth/login`
+        '400':
+          description: |
+            Invalid properties (`VALIDATION_FAILED`), an unreadable request (`MALFORMED_REQUEST`) or a
+            link that cannot verify an account (`VERIFICATION_LINK_INVALID`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                code: VERIFICATION_LINK_INVALID
+                detail: The link is invalid or has expired. Request a new one.
+                instance: /api/v1/auth/email-verification/confirm
+        '401':
+          description: The password is wrong; the link stays valid.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Unauthorized
+                status: 401
+                code: INVALID_CREDENTIALS
+                detail: The email or password is incorrect.
+                instance: /api/v1/auth/email-verification/confirm
+        '403':
+          $ref: '#/components/responses/CsrfTokenInvalid'
+        '409':
+          $ref: '#/components/responses/VerificationLinkUsed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/email-verification/resend:
+    post:
+      tags: [Authentication]
+      operationId: resendEmailVerification
+      summary: Request a new verification or registration link
+      description: |
+        Requests a new link for an email address. The response is always the same `202`, so it does
+        not reveal whether the address has an account:
+
+        - an active player account whose address is not verified gets a new verification link;
+        - an address without an account gets a new registration link (only while registration is
+          open);
+        - every other address (verified, disabled, administrator) gets nothing.
+
+        Earlier links stay valid until they expire or one of them is used. Public, but requires a
+        CSRF token. At most 20 requests per client IP and hour, and at most 5 registration or resend
+        requests per email address and hour, counted for every address (`429`).
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendEmailVerificationRequest'
+            example:
+              email: alice@example.com
+              language: bg
+      responses:
+        '202':
+          description: Accepted; if the address needs a link, a new one is on its way
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/CsrfTokenInvalid'
         '429':
           $ref: '#/components/responses/TooManyAttempts'
         '500':
@@ -304,6 +507,11 @@ paths:
         before the password, and the response is the same for existing and unknown accounts.
         Accounts are never locked; a successful login resets the account and IP counter. Public, but
         requires a CSRF token.
+
+        A player account whose email address is not verified gets `403 EMAIL_NOT_VERIFIED`, and no
+        session, after the password was verified: a wrong password still gets `401`, so this answer
+        does not reveal more than a successful login would. The client offers
+        `POST /api/v1/auth/email-verification/resend`. Administrator accounts are exempt.
       security:
         - csrfHeader: []
       requestBody:
@@ -343,7 +551,32 @@ paths:
                 detail: The email or password is incorrect.
                 instance: /api/v1/auth/login
         '403':
-          $ref: '#/components/responses/CsrfTokenInvalid'
+          description: |
+            The `X-XSRF-TOKEN` header is missing or does not match the `XSRF-TOKEN` cookie
+            (`CSRF_TOKEN_INVALID`), or the password is right but the player account's email address is
+            not verified (`EMAIL_NOT_VERIFIED`; no session is created).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                csrfTokenInvalid:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: CSRF_TOKEN_INVALID
+                    detail: The CSRF token is missing or invalid.
+                    instance: /api/v1/auth/login
+                emailNotVerified:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: EMAIL_NOT_VERIFIED
+                    detail: Confirm your email address before you sign in.
+                    instance: /api/v1/auth/login
         '429':
           $ref: '#/components/responses/TooManyAttempts'
         '500':
@@ -1203,7 +1436,7 @@ components:
       description: |
         Server-side session (Spring Session JDBC). The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`
         and has no `Domain`. In production it is named `__Host-SESSION` and is `Secure`. Issued by
-        registration and login; it ends with logout, after 30 minutes of inactivity or
+        login; it ends with logout, after 30 minutes of inactivity or
         12 hours after sign-in. The browser sends it automatically. A request whose
         session has ended gets `401 SESSION_EXPIRED` on protected operations.
     csrfHeader:
@@ -1344,6 +1577,23 @@ components:
             code: TOO_MANY_ATTEMPTS
             detail: Too many attempts. Try again later.
             instance: /api/v1/auth/login
+    VerificationLinkUsed:
+      description: |
+        The link was already used, or its purpose is already fulfilled (the address has an account or
+        is verified). The client directs the user to sign in.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            title: Conflict
+            status: 409
+            code: VERIFICATION_LINK_USED
+            detail: This link was already used. Sign in to continue.
+            instance: /api/v1/auth/registration/complete
     PlayerRoleRequired:
       description: |
         Signed in, but not as a player (`ACCESS_DENIED`): administrators have no wallet.
@@ -1420,8 +1670,11 @@ components:
 
     RegisterRequest:
       type: object
-      description: New player account. Properties not listed here are ignored.
-      required: [email, password, displayName, adultConfirmed]
+      description: |
+        Start of a registration: the email address only. The password, the display name and the
+        18+ confirmation are chosen when the registration is completed from the emailed link.
+        Properties not listed here (for example `password` or `role`) are ignored.
+      required: [email]
       properties:
         email:
           type: string
@@ -1431,6 +1684,41 @@ components:
             Trimmed and lower-cased by the server before it is checked and stored. Only ASCII
             characters are accepted.
           examples: [alice@example.com]
+        language:
+          $ref: '#/components/schemas/EmailLanguage'
+
+    EmailLanguage:
+      type: string
+      description: Language of the emails sent for this request; `en` when omitted.
+      enum: [en, bg]
+      default: en
+
+    RegistrationAccepted:
+      type: object
+      description: |
+        The registration request was accepted. The same response for every address; it does not
+        say whether an email was sent.
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          description: The address as normalised by the server (trimmed, lower-cased)
+
+    CompleteRegistrationRequest:
+      type: object
+      description: Completion of a registration from its emailed link. Properties not listed here are ignored.
+      required: [token, password, displayName, adultConfirmed]
+      properties:
+        token:
+          type: string
+          description: |
+            The token from the fragment of the emailed link (`#token=…`): 32 random bytes, Base64url
+            without padding. The server stores only its SHA-256 hash.
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          writeOnly: true
         password:
           type: string
           minLength: 12
@@ -1450,6 +1738,50 @@ components:
         adultConfirmed:
           type: boolean
           description: Confirms that the user is at least 18 years old. Must be `true`.
+
+    RegistrationCompleted:
+      type: object
+      description: The account exists; the user signs in with it.
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          description: The verified address of the new account
+
+    ConfirmEmailVerificationRequest:
+      type: object
+      description: Verification of an existing account's address. Properties not listed here are ignored.
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          description: |
+            The token from the fragment of the emailed link (`#token=…`): 32 random bytes, Base64url
+            without padding. The server stores only its SHA-256 hash.
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          writeOnly: true
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: The current password of the account
+
+    ResendEmailVerificationRequest:
+      type: object
+      description: Request for a new link. Properties not listed here are ignored.
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Trimmed and lower-cased by the server. Only ASCII characters are accepted.
+          examples: [alice@example.com]
+        language:
+          $ref: '#/components/schemas/EmailLanguage'
 
     LoginRequest:
       type: object
@@ -1889,13 +2221,13 @@ components:
 
             | `code` | Status |
             |---|---|
-            | `VALIDATION_FAILED`, `MALFORMED_REQUEST` | 400 |
+            | `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `VERIFICATION_LINK_INVALID` | 400 |
             | `AUTHENTICATION_REQUIRED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS` | 401 |
-            | `ACCESS_DENIED`, `CSRF_TOKEN_INVALID`, `REGISTRATION_DISABLED` | 403 |
+            | `ACCESS_DENIED`, `CSRF_TOKEN_INVALID`, `REGISTRATION_DISABLED`, `EMAIL_NOT_VERIFIED` | 403 |
             | `NOT_FOUND` | 404 |
             | `METHOD_NOT_ALLOWED` | 405 |
             | `NOT_ACCEPTABLE` | 406 |
-            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED` | 409 |
+            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_LINK_USED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED` | 409 |
             | `CONTENT_TOO_LARGE` | 413 |
             | `UNSUPPORTED_MEDIA_TYPE` | 415 |
             | `TOO_MANY_ATTEMPTS` | 429 |
@@ -1909,22 +2241,27 @@ components:
             `IDEMPOTENCY_KEY_REUSED` (an operation key reused with different values) and
             `BALANCE_LIMIT_EXCEEDED` (a credit beyond 2^53 − 1) belong to balance-changing
             operations: they are returned by `POST /api/v1/games/roulette/spins`.
+            `EMAIL_ALREADY_REGISTERED` is no longer returned since 0.7.0 (registration answers `202`
+            for every address); it stays reserved.
             New specific codes may be added in later versions, so clients treat an unknown code like
             the generic code of its status class.
           enum:
             - VALIDATION_FAILED
             - MALFORMED_REQUEST
+            - VERIFICATION_LINK_INVALID
             - AUTHENTICATION_REQUIRED
             - SESSION_EXPIRED
             - INVALID_CREDENTIALS
             - ACCESS_DENIED
             - CSRF_TOKEN_INVALID
             - REGISTRATION_DISABLED
+            - EMAIL_NOT_VERIFIED
             - NOT_FOUND
             - METHOD_NOT_ALLOWED
             - NOT_ACCEPTABLE
             - CONFLICT
             - EMAIL_ALREADY_REGISTERED
+            - VERIFICATION_LINK_USED
             - CONCURRENT_MODIFICATION
             - INSUFFICIENT_FUNDS
             - IDEMPOTENCY_KEY_REUSED

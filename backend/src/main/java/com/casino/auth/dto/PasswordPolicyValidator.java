@@ -6,15 +6,18 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
 /** Checks {@link PasswordPolicy}; each broken rule is one error of the {@code password} property. */
-public class PasswordPolicyValidator implements ConstraintValidator<PasswordPolicy, RegisterRequest> {
+public class PasswordPolicyValidator implements ConstraintValidator<PasswordPolicy, PasswordPolicySubject> {
 
     static final int MIN_CHARACTERS = 12;
     static final int MAX_UTF8_BYTES = 72;
     static final String PASSWORD = "password";
 
+    /** The message of the rule that the password must not equal the email. */
+    public static final String EQUALS_EMAIL = "must not equal the email";
+
     @Override
-    public boolean isValid(RegisterRequest request, ConstraintValidatorContext context) {
-        String password = request == null ? null : request.password();
+    public boolean isValid(PasswordPolicySubject request, ConstraintValidatorContext context) {
+        String password = request == null ? null : request.policyPassword();
         if (password == null) {
             // Reported by @NotNull.
             return true;
@@ -30,16 +33,17 @@ public class PasswordPolicyValidator implements ConstraintValidator<PasswordPoli
         if (CommonPasswords.contains(password)) {
             valid = reject(context, "must not be a commonly used password");
         }
-        if (matches(password, request.email())) {
-            valid = reject(context, "must not equal the email");
+        if (matches(password, request.policyEmail())) {
+            valid = reject(context, EQUALS_EMAIL);
         }
-        if (matches(password, request.displayName())) {
+        if (matches(password, request.policyDisplayName())) {
             valid = reject(context, "must not equal the display name");
         }
         return valid;
     }
 
-    private static boolean matches(String password, String other) {
+    /** Whether the password equals {@code other}, ignoring case and surrounding whitespace (the rule above). */
+    public static boolean matches(String password, String other) {
         return other != null && password.strip().equalsIgnoreCase(other.strip());
     }
 

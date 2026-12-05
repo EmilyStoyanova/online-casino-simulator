@@ -27,7 +27,7 @@ public final class TestDatabase {
      * {@code CASCADE}: a new table that references one of these makes the statement fail instead of being
      * emptied silently. The roulette tables (V9) reference the ledger and the users, so they come first.
      */
-    static final String TRUNCATE = "TRUNCATE roulette_bets, roulette_rounds, wallet_transactions, wallets, user_interests, "
+    static final String TRUNCATE = "TRUNCATE email_verification_tokens, email_outbox, roulette_bets, roulette_rounds, wallet_transactions, wallets, user_interests, "
             + "spring_session_attributes, spring_session, auth_throttle, users RESTART IDENTITY";
 
     private final DataSource dataSource;

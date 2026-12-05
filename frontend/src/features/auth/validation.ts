@@ -17,6 +17,13 @@ export interface RegistrationValues {
   adultConfirmed: boolean
 }
 
+/** The values chosen when a registration is completed from its link (the email comes from the link). */
+export interface CompletionValues {
+  displayName: string
+  password: string
+  adultConfirmed: boolean
+}
+
 export interface LoginValues {
   email: string
   password: string
@@ -56,6 +63,32 @@ export function validateRegistration(values: RegistrationValues): FieldErrors {
     errors.adultConfirmed = msg('validation.adult')
   }
   return errors
+}
+
+/** The start of a registration: the email address only. */
+export function validateRegistrationStart(email: string): FieldErrors {
+  const error = validateEmail(email.trim())
+  return error ? { email: error } : {}
+}
+
+/**
+ * The completion of a registration: the same rules as before, without the email comparison, which the
+ * server makes with the address of the link.
+ */
+export function validateCompletion(values: CompletionValues): FieldErrors {
+  const errors = validateRegistration({ ...values, email: 'placeholder@invalid.invalid' })
+  delete errors.email
+  return errors
+}
+
+/** A required email address, for the resend forms. */
+export function validateEmailField(email: string): FieldErrors {
+  return validateRegistrationStart(email)
+}
+
+/** The current password, for verifying an existing account. */
+export function validatePasswordPresent(password: string): FieldErrors {
+  return password === '' ? { password: msg('validation.loginPasswordRequired') } : {}
 }
 
 export function validateLogin(values: LoginValues): FieldErrors {

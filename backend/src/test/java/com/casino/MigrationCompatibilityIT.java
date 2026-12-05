@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("10");
+                    .isEqualTo("11");
         }
     }
 
@@ -348,7 +348,7 @@ class MigrationCompatibilityIT {
             assertThat(v9.get(5)).isEqualTo("8,2,1,1,0,0,2,2,0,0");
 
             // V10 (W6-1) adds an index only; the check recognises it, with the same tables and counts.
-            flyway(schema, null).migrate();
+            flyway(schema, "10").migrate();
             List<String> v10 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v10.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
@@ -357,6 +357,17 @@ class MigrationCompatibilityIT {
             assertThat(v10.get(3)).isEqualTo(v9.get(3));
             assertThat(v10.get(4)).isEqualTo("0");
             assertThat(v10.get(5)).isEqualTo(v9.get(5));
+
+            // V11 adds the email verification tables; they are expected, not unexpected.
+            flyway(schema, null).migrate();
+            List<String> v11 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v11.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
+                    .filteredOn(row -> row.contains(",SQL,")).hasSize(11);
+            assertThat(v11.get(2)).isEqualTo("11,0,V11: email verification");
+            assertThat(v11.get(3)).doesNotContain(",f").contains("email_verification_tokens,11,t", "email_outbox,11,t");
+            assertThat(v11.get(4)).isEqualTo("0");
+            assertThat(v11.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -815,7 +826,7 @@ class MigrationCompatibilityIT {
             Map<String, String> tablesBefore = untouchedTables(connection);
             String indexesBefore = indexes(connection);
 
-            flyway(schema, null).migrate();
+            flyway(schema, "10").migrate();
 
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("10");
             assertThat(rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "wallets")
@@ -826,6 +837,91 @@ class MigrationCompatibilityIT {
                     + "CREATE INDEX ix_roulette_rounds_user_id_stake_transaction_id ON " + schema
                     + ".roulette_rounds USING btree (user_id, stake_transaction_id DESC)");
             assertThat(readOnlyScript(connection, "verify-roulette.sql")).containsExactly(zeros(), "2,3,1,1,2,1");
+        }
+    }
+
+    // ------------------------------------------------------------------ V11: email verification
+
+    @Test
+    void v11AddsTheVerificationSchemaAndVerifiesNoExistingAccount() throws SQLException {
+        // A database at V10 with players, an administrator, a disabled player, sessions and played rounds.
+        String schema = migrated("10");
+        try (Connection connection = connect(schema)) {
+            Book book = new Book(connection);
+            UUID alice = book.player("alice@example.com");
+            book.round(alice, 17, bet("STRAIGHT", null, 17, 10, 360));
+            insertUser(connection, "admin@example.com", "ADMIN", "ACTIVE");
+            insertUser(connection, "bob@example.com", "PLAYER", "DISABLED");
+            execute(connection, "INSERT INTO spring_session (primary_id, session_id, creation_time, last_access_time, "
+                    + "max_inactive_interval, expiry_time, principal_name) VALUES ('00000000-0000-0000-0000-000000000001', "
+                    + "'00000000-0000-0000-0000-000000000002', 1, 1, 1800, 2, '" + alice + "')");
+            String usersBefore = rows(connection, "users");
+            String othersBefore = rows(connection, "spring_session") + rows(connection, "wallets") + rows(connection, "wallet_transactions")
+                    + rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "auth_throttle");
+
+            flyway(schema, null).migrate();
+
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("11");
+            // No account is verified automatically; every other value of every row is unchanged.
+            assertThat(queryString(connection, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")).isEqualTo("0");
+            execute(connection, "ALTER TABLE users DROP COLUMN email_verified_at");
+            assertThat(rows(connection, "users")).isEqualTo(usersBefore);
+            assertThat(rows(connection, "spring_session") + rows(connection, "wallets") + rows(connection, "wallet_transactions")
+                    + rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "auth_throttle"))
+                    .isEqualTo(othersBefore);
+            assertThat(queryString(connection, "SELECT (SELECT count(*) FROM email_verification_tokens) || ':' "
+                    + "|| (SELECT count(*) FROM email_outbox)")).isEqualTo("0:0");
+            assertThat(constraintNames(connection, "email_outbox")).contains("ck_email_outbox_recipient", "ck_email_outbox_attempts",
+                    "ck_email_outbox_lease", "ck_email_outbox_completed", "ck_email_outbox_sent");
+            assertThat(constraintNames(connection, "email_verification_tokens")).contains("uq_email_verification_tokens_hash",
+                    "ck_email_verification_tokens_user", "ck_email_verification_tokens_hash_length");
+        }
+    }
+
+    @Test
+    void v11ConstraintsRejectInconsistentOutboxAndTokenRows() throws SQLException {
+        String schema = migrated(null);
+        try (Connection connection = connect(schema)) {
+            UUID alice = insertUser(connection, "alice@example.com");
+            String due = "now()";
+            List<String> invalid = List.of(
+                    // Recipient combinations.
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) VALUES ('VERIFICATION_LINK', 'a@example.com', 'en', " + due + ", now())",
+                    "INSERT INTO email_outbox (kind, user_id, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', '" + alice + "', 'en', " + due + ", now())",
+                    "INSERT INTO email_outbox (kind, email, user_id, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'a@example.com', '" + alice + "', 'en', " + due + ", now())",
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'A@example.com', 'en', " + due + ", now())",
+                    // Attempts, language, state.
+                    "INSERT INTO email_outbox (kind, email, language, attempts, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'b@example.com', 'en', -1, " + due + ", now())",
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'c@example.com', 'de', " + due + ", now())",
+                    // Lease fields: both or neither, and only while pending.
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at, lease_token) VALUES ('REGISTRATION_LINK', 'd@example.com', 'en', " + due + ", now(), gen_random_uuid())",
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at, lease_expires_at) VALUES ('REGISTRATION_LINK', 'e@example.com', 'en', " + due + ", now(), now())",
+                    "INSERT INTO email_outbox (kind, email, language, state, next_attempt_at, created_at, completed_at, lease_token, lease_expires_at) VALUES ('REGISTRATION_LINK', 'f@example.com', 'en', 'SENT', " + due + ", now(), now(), gen_random_uuid(), now())",
+                    // Completion time exactly for finished rows; a message id only when sent.
+                    "INSERT INTO email_outbox (kind, email, language, state, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'g@example.com', 'en', 'SENT', " + due + ", now())",
+                    "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at, completed_at) VALUES ('REGISTRATION_LINK', 'h@example.com', 'en', " + due + ", now(), now())",
+                    "INSERT INTO email_outbox (kind, email, language, state, next_attempt_at, created_at, completed_at, provider_message_id) VALUES ('REGISTRATION_LINK', 'i@example.com', 'en', 'FAILED', " + due + ", now(), now(), 'x')",
+                    // Tokens: purpose and account, hash length, expiry, normalised address.
+                    "INSERT INTO email_verification_tokens (purpose, email, user_id, outbox_id, token_hash, created_at, expires_at) VALUES ('REGISTRATION', 'a@example.com', '" + alice + "', gen_random_uuid(), decode(repeat('ab', 32), 'hex'), now(), now() + interval '1 day')",
+                    "INSERT INTO email_verification_tokens (purpose, email, outbox_id, token_hash, created_at, expires_at) VALUES ('VERIFICATION', 'a@example.com', gen_random_uuid(), decode(repeat('ab', 32), 'hex'), now(), now() + interval '1 day')",
+                    "INSERT INTO email_verification_tokens (purpose, email, outbox_id, token_hash, created_at, expires_at) VALUES ('REGISTRATION', 'a@example.com', gen_random_uuid(), decode(repeat('ab', 16), 'hex'), now(), now() + interval '1 day')",
+                    "INSERT INTO email_verification_tokens (purpose, email, outbox_id, token_hash, created_at, expires_at) VALUES ('REGISTRATION', 'a@example.com', gen_random_uuid(), decode(repeat('ab', 32), 'hex'), now(), now())",
+                    "INSERT INTO email_verification_tokens (purpose, email, outbox_id, token_hash, created_at, expires_at) VALUES ('REGISTRATION', 'A@example.com', gen_random_uuid(), decode(repeat('ab', 32), 'hex'), now(), now() + interval '1 day')");
+            for (String statement : invalid) {
+                assertThatThrownBy(() -> execute(connection, statement)).as(statement).isInstanceOf(SQLException.class)
+                        .hasMessageContaining("violates check constraint");
+            }
+            // One pending email of a kind per recipient; a finished one does not count.
+            execute(connection, "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'z@example.com', 'en', now(), now())");
+            assertThatThrownBy(() -> execute(connection, "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) "
+                    + "VALUES ('REGISTRATION_LINK', 'z@example.com', 'bg', now(), now())")).hasMessageContaining("uq_email_outbox_pending");
+            execute(connection, "UPDATE email_outbox SET state = 'SENT', completed_at = now() WHERE email = 'z@example.com'");
+            execute(connection, "INSERT INTO email_outbox (kind, email, language, next_attempt_at, created_at) VALUES ('REGISTRATION_LINK', 'z@example.com', 'bg', now(), now())");
+            // A token hash is unique.
+            String token = "INSERT INTO email_verification_tokens (purpose, email, outbox_id, token_hash, created_at, expires_at) "
+                    + "VALUES ('REGISTRATION', 'z@example.com', gen_random_uuid(), decode(repeat('cd', 32), 'hex'), now(), now() + interval '1 day')";
+            execute(connection, token);
+            assertThatThrownBy(() -> execute(connection, token)).hasMessageContaining("uq_email_verification_tokens_hash");
         }
     }
 
@@ -883,7 +979,8 @@ class MigrationCompatibilityIT {
             Map<String, String> before = untouchedTables(connection);
             String carolBefore = carolsWallet(connection, carol);
 
-            flyway(schema, null).migrate();
+            // Up to V10: V11 adds a column to users and is checked by its own test.
+            flyway(schema, "10").migrate();
 
             assertThat(wallet(connection, alice)).isEqualTo(STARTING_WALLET);
             assertThat(wallet(connection, bob)).isEqualTo(STARTING_WALLET);

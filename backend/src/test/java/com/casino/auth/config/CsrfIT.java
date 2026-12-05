@@ -74,8 +74,13 @@ class CsrfIT {
         Cookie session = cookie(sessionCookie(perform(json(post("/api/v1/auth/login"), LOGIN_BODY).with(csrf))));
         // Suppliers: request builders are mutable, every check needs a fresh one.
         List<Supplier<MockHttpServletRequestBuilder>> unsafe = List.of(
-                () -> json(post("/api/v1/auth/register"), "{\"email\":\"bob@example.com\",\"password\":\"" + PASSWORD
-                        + "\",\"displayName\":\"Bob\",\"adultConfirmed\":true}"),
+                () -> json(post("/api/v1/auth/register"), "{\"email\":\"bob@example.com\"}"),
+                // The emailed-link operations (V11).
+                () -> json(post("/api/v1/auth/registration/complete"), "{\"token\":\"" + "A".repeat(43) + "\",\"password\":\""
+                        + PASSWORD + "\",\"displayName\":\"Bob\",\"adultConfirmed\":true}"),
+                () -> json(post("/api/v1/auth/email-verification/confirm"), "{\"token\":\"" + "A".repeat(43)
+                        + "\",\"password\":\"" + PASSWORD + "\"}"),
+                () -> json(post("/api/v1/auth/email-verification/resend"), "{\"email\":\"bob@example.com\"}"),
                 // AC-4.2: login CSRF (signing a victim in to the attacker's account) is prevented too.
                 () -> json(post("/api/v1/auth/login"), LOGIN_BODY),
                 // No forced logout.
@@ -90,8 +95,9 @@ class CsrfIT {
             expectCsrfRejected(perform(request.get().with(csrf.withWrongHeader())));
             expectCsrfRejected(perform(request.get().cookie(csrf.cookie())));
         }
-        // Nothing happened: no account, no throttling attempt, the session is still signed in.
+        // Nothing happened: no account, no email, no throttling attempt, the session is still signed in.
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users", Integer.class)).isOne();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM email_outbox", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth_throttle", Integer.class)).isZero();
         assertThat(perform(get("/api/v1/unknown").cookie(session)).getStatus()).isEqualTo(404);
     }

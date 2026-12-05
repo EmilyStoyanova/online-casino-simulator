@@ -16,7 +16,10 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
+import com.casino.EmailFlow;
 import com.casino.RealCsrfToken;
+import com.casino.RecordingEmailSender;
+import com.casino.auth.service.EmailOutboxWorker;
 import com.casino.TestAccounts;
 import com.casino.TestDatabase;
 import com.casino.TestcontainersConfiguration;
@@ -54,6 +57,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class OpenApiContractIT {
 
     private static final String REGISTER = "/api/v1/auth/register";
+    private static final String COMPLETE = EmailFlow.COMPLETE;
+    private static final String CONFIRM = EmailFlow.CONFIRM;
+    private static final String RESEND = EmailFlow.RESEND;
     private static final String LOGIN = "/api/v1/auth/login";
     private static final String LOGOUT = "/api/v1/auth/logout";
     private static final String PROFILE = "/api/v1/users/me";
@@ -78,6 +84,12 @@ class OpenApiContractIT {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private EmailOutboxWorker worker;
+
+    @Autowired
+    private RecordingEmailSender mail;
 
     @Autowired
     private WalletService walletService;
@@ -113,6 +125,9 @@ class OpenApiContractIT {
                 "GET /api/v1/system/status",
                 "GET /api/v1/auth/csrf",
                 "POST /api/v1/auth/register",
+                "POST /api/v1/auth/registration/complete",
+                "POST /api/v1/auth/email-verification/confirm",
+                "POST /api/v1/auth/email-verification/resend",
                 "POST /api/v1/auth/login",
                 "POST /api/v1/auth/logout",
                 "GET /api/v1/interests",
@@ -135,8 +150,8 @@ class OpenApiContractIT {
     @Test
     void profileRespondsAccordingToContract() throws Exception {
         jdbcTemplate.update("""
-                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at)
-                VALUES ('profile@example.com', ?, 'Profile', now())""", passwordEncoder.encode("correct-horse-battery"));
+                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, email_verified_at)
+                VALUES ('profile@example.com', ?, 'Profile', now(), now())""", passwordEncoder.encode("correct-horse-battery"));
         RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
         try {
             Cookie session = new Cookie("SESSION", perform(jsonPost(LOGIN,
@@ -295,22 +310,17 @@ class OpenApiContractIT {
 
     @Test
     void registrationRespondsAccordingToContract() throws Exception {
-        String valid = """
-                {"email":"contract@example.com","password":"correct-horse-battery","displayName":"Contract",\
-                "adultConfirmed":true}""";
+        String valid = "{\"email\":\"contract@example.com\",\"language\":\"bg\"}";
         RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
         try {
-            assertConformsToContract(REGISTER, "POST", register(valid, "192.0.2.10").with(csrf), 201);
-            assertConformsToContract(REGISTER, "POST", register("""
-                    {"email":"not-an-email","password":"short","displayName":"C","adultConfirmed":false}""", "192.0.2.10")
-                    .with(csrf), 400);
+            assertConformsToContract(REGISTER, "POST", register(valid, "192.0.2.10").with(csrf), 202);
+            assertConformsToContract(REGISTER, "POST", register("{\"email\":\"not-an-email\"}", "192.0.2.10").with(csrf), 400);
             assertConformsToContract(REGISTER, "POST", register("{\"email\":", "192.0.2.10").with(csrf), 400);
             assertConformsToContract(REGISTER, "POST", register(valid, "192.0.2.10"), 403);
-            assertConformsToContract(REGISTER, "POST", register(valid, "192.0.2.10").with(csrf), 409);
-            // 10 attempts per IP and hour: the 4 above (201, 400, 400, 409; the 403 is not counted) and
-            // 6 more duplicates, then 429.
-            for (int i = 0; i < 6; i++) {
-                assertThat(perform(register(valid, "192.0.2.10").with(csrf)).getStatus()).isEqualTo(409);
+            // 10 attempts per IP and hour: the 3 above (202, 400, 400; the 403 is not counted) and 7 more, then 429.
+            for (int i = 0; i < 7; i++) {
+                assertThat(perform(register("{\"email\":\"c" + i + "@example.com\"}", "192.0.2.10").with(csrf)).getStatus())
+                        .isEqualTo(202);
             }
             MockHttpServletResponse throttled =
                     assertConformsToContract(REGISTER, "POST", register(valid, "192.0.2.10").with(csrf), 429);
@@ -321,11 +331,78 @@ class OpenApiContractIT {
     }
 
     @Test
+    void registrationCompletionRespondsAccordingToContract() throws Exception {
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        EmailFlow flow = new EmailFlow(mockMvc, worker, mail);
+        try {
+            flow.register("complete@example.com", "192.0.2.11");
+            String token = flow.deliverToken("complete@example.com");
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE, EmailFlow.completeBody(token, "short", "C", false),
+                    "192.0.2.11").with(csrf), 400);
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
+                    EmailFlow.completeBody("A".repeat(43), "correct-horse-battery", "Contract", true), "192.0.2.11").with(csrf), 400);
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
+                    EmailFlow.completeBody(token, "correct-horse-battery", "Contract", true), "192.0.2.11"), 403);
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
+                    EmailFlow.completeBody(token, "correct-horse-battery", "Contract", true), "192.0.2.11").with(csrf), 201);
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
+                    EmailFlow.completeBody(token, "correct-horse-battery", "Contract", true), "192.0.2.11").with(csrf), 409);
+            // 30 link uses per IP and hour: the 3 above that reached the service (400, 201, 409) and 27 more, then 429.
+            for (int i = 0; i < 27; i++) {
+                perform(jsonPost(COMPLETE, EmailFlow.completeBody("B".repeat(43), "correct-horse-battery", "C" + i + "xx", true),
+                        "192.0.2.11").with(csrf));
+            }
+            assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
+                    EmailFlow.completeBody("B".repeat(43), "correct-horse-battery", "Contract", true), "192.0.2.11").with(csrf), 429);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
+    void emailVerificationRespondsAccordingToContract() throws Exception {
+        String password = "correct-horse-battery";
+        new TestAccounts(jdbcTemplate, passwordEncoder).unverified("legacy@example.com", password);
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        EmailFlow flow = new EmailFlow(mockMvc, worker, mail);
+        try {
+            // Login of the unverified player: 403 EMAIL_NOT_VERIFIED.
+            assertConformsToContract(LOGIN, "POST", jsonPost(LOGIN,
+                    "{\"email\":\"legacy@example.com\",\"password\":\"" + password + "\"}", "192.0.2.12").with(csrf), 403);
+            String resend = "{\"email\":\"legacy@example.com\"}";
+            assertConformsToContract(RESEND, "POST", jsonPost(RESEND, resend, "192.0.2.12").with(csrf), 202);
+            assertConformsToContract(RESEND, "POST", jsonPost(RESEND, "{\"email\":\"x\"}", "192.0.2.12").with(csrf), 400);
+            assertConformsToContract(RESEND, "POST", jsonPost(RESEND, resend, "192.0.2.12"), 403);
+            String token = flow.deliverToken("legacy@example.com");
+            String confirm = "{\"token\":\"" + token + "\",\"password\":\"" + password + "\"}";
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM, "{\"token\":\"x\",\"password\":\"\"}", "192.0.2.12")
+                    .with(csrf), 400);
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM,
+                    "{\"token\":\"" + token + "\",\"password\":\"wrong-password-1\"}", "192.0.2.12").with(csrf), 401);
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM, confirm, "192.0.2.12"), 403);
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM, confirm, "192.0.2.12").with(csrf), 204);
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM, confirm, "192.0.2.12").with(csrf), 409);
+            // 30 link uses per IP and hour: 401, 204 and 409 above and 27 more, then 429.
+            for (int i = 0; i < 27; i++) {
+                perform(jsonPost(CONFIRM, "{\"token\":\"" + "C".repeat(43) + "\",\"password\":\"p\"}", "192.0.2.12").with(csrf));
+            }
+            assertConformsToContract(CONFIRM, "POST", jsonPost(CONFIRM, confirm, "192.0.2.12").with(csrf), 429);
+            // 5 requests per address and hour (this address: 1 above), then 429.
+            for (int i = 0; i < 4; i++) {
+                perform(jsonPost(RESEND, resend, "192.0.2.13").with(csrf));
+            }
+            assertConformsToContract(RESEND, "POST", jsonPost(RESEND, resend, "192.0.2.13").with(csrf), 429);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
     void loginAndLogoutRespondAccordingToContract() throws Exception {
         String password = "correct-horse-battery";
         jdbcTemplate.update("""
-                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at)
-                VALUES ('login@example.com', ?, 'Login', now())""", passwordEncoder.encode(password));
+                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, email_verified_at)
+                VALUES ('login@example.com', ?, 'Login', now(), now())""", passwordEncoder.encode(password));
         String valid = "{\"email\":\"login@example.com\",\"password\":\"" + password + "\"}";
         String wrong = "{\"email\":\"login@example.com\",\"password\":\"wrong-password-123\"}";
         RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);

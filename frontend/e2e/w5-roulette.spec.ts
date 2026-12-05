@@ -4,7 +4,7 @@
  * test lets the spin reach the real server and only drops its response on the way back to the page.
  */
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { newAccount } from './support/accounts'
+import { createAccount, signInFromHome } from './support/accounts'
 import { queryDatabase } from './support/stack'
 
 interface SettledBet {
@@ -48,19 +48,11 @@ function payoutByRules(bet: SettledBet, n: number): number {
 }
 
 /**
- * Registers a disposable player through the real form (IPv4, through the Vite proxy) and ends signed in.
- * Not `createAccount`: in a full run the W2-16 suite uses all 10 registrations per hour of the IPv6
- * fixture address before this file starts, while the browser's address has room left.
+ * A disposable player, registered with email verification through the real API (`createAccount`: start,
+ * emailed link, completion), then signed in through the form. Ends signed in on the home page.
  */
 async function registerInBrowser(page: Page, label: string): Promise<void> {
-  const account = newAccount(label)
-  await page.goto('/register')
-  await page.getByLabel('Email').fill(account.email)
-  await page.getByLabel('Display name').fill(account.displayName)
-  await page.getByLabel('Password', { exact: true }).fill(account.password)
-  await page.getByLabel('I confirm that I am at least 18 years old.').check()
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('navigation', { name: 'Account' }).getByText(account.displayName)).toBeVisible()
+  await signInFromHome(page, await createAccount(label))
 }
 
 async function openRoulette(page: Page): Promise<void> {

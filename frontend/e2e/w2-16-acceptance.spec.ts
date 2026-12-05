@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { createAccount, newAccount, recordProfileUpdates, signIn, signInFromHome } from './support/accounts'
+import { createAccount, emailedLink, newAccount, recordProfileUpdates, registerInBrowser, signIn, signInFromHome } from './support/accounts'
 import { FRONTEND_URL, startBackend, stopBackend } from './support/stack'
 
 const header = (page: Page) => page.getByRole('navigation', { name: 'Account' })
@@ -329,12 +329,11 @@ test.describe('Scenario 8 — repeated authentication', () => {
       expect(await me()).toBe(401)
     }
 
-    await page.goto('/register')
-    await page.getByLabel('Email').fill(account.email)
-    await page.getByLabel('Display name').fill(account.displayName)
+    // Registration with email verification never signs in: the first session comes from the login.
+    await registerInBrowser(page, account)
+    expect(await sessionFingerprint(context)).toBeUndefined()
     await page.getByLabel('Password', { exact: true }).fill(account.password)
-    await page.getByLabel(/at least 18 years old/).check()
-    await page.getByRole('button', { name: 'Create account' }).click()
+    await page.getByRole('button', { name: 'Sign in' }).click()
     await signedInAs()
     const sessions = [await sessionFingerprint(context)]
 
@@ -359,10 +358,14 @@ test.describe('Scenario 9 — registration validation', () => {
     const account = newAccount('s9')
     const registrations: number[] = []
     page.on('response', (r) => {
-      if (r.request().method() === 'POST' && r.url().endsWith('/api/v1/auth/register')) registrations.push(r.status())
+      if (r.request().method() === 'POST' && r.url().endsWith('/api/v1/auth/registration/complete')) registrations.push(r.status())
     })
+    // The start asks for the email only; the account values are checked on the page of the emailed link.
     await page.goto('/register')
     await page.getByLabel('Email').fill(account.email)
+    await page.getByRole('button', { name: 'Send registration link' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible()
+    await page.goto(await emailedLink(account.email, 'complete-registration'))
     await page.getByLabel('Display name').fill('Al')
     await page.getByLabel('Password', { exact: true }).fill('Password1234')
     await page.getByRole('button', { name: 'Create account' }).click()
@@ -384,7 +387,7 @@ test.describe('Scenario 9 — registration validation', () => {
 
     await page.getByLabel('Password', { exact: true }).fill(account.password)
     await page.getByRole('button', { name: 'Create account' }).click()
-    await expect(header(page).getByText(account.displayName)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible()
     expect(registrations).toEqual([400, 201])
   })
 })

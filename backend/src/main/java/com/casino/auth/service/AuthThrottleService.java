@@ -138,6 +138,9 @@ public class AuthThrottleService {
             case LOGIN_ACCOUNT_IP -> properties.loginAccountIp();
             case LOGIN_IP -> properties.loginIp();
             case REGISTER_IP -> properties.registerIp();
+            case EMAIL_RECIPIENT -> properties.emailRecipient();
+            case RESEND_IP -> properties.resendIp();
+            case VERIFY_IP -> properties.verifyIp();
         };
     }
 }

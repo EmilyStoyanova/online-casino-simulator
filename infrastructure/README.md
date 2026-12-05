@@ -38,5 +38,24 @@ If a migration after V9 reaches `main` before the rollout, precondition P3 and t
 `roulette-rollout.md` are updated first. **This now applies:** V10 (W6-1, an index for the round history)
 is on `main` since 2026-12-03, so the first Render start of `main` would apply V8, V9 and V10; P3 must
 be updated for V10 before the rollout is executed (`verify-migrations.sql` already recognises V10).
+**Also V11** (email verification, [ADR-0009](../docs/decisions/0009-email-verification.md); local only so
+far): `verify-migrations.sql` recognises it. Before a deploy that contains V11, in addition:
+
+- `APP_EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` (restricted to transactional emails),
+  `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` and `APP_PUBLIC_BASE_URL` (the HTTPS frontend origin) in
+  Render's secret store; the backend does not start without them on the `render` profile;
+- Render's outbound IP ranges of the service region added to Brevo's Authorized IPs (IP blocking
+  stays on);
+- the click-tracking exposure of link tokens resolved (ADR-0009, Consequences): a **blocker for any
+  public deployment**;
+- a separately approved **manual Brevo test** (pending; automated tests never contact Brevo): a local
+  backend with `APP_EMAIL_PROVIDER=brevo`, the key only in the local `.env`, one address of the owner.
+  It checks that Brevo accepts the request as sent (HTML and plain-text content together,
+  `contactPixelTrackingConsent=false`; both are unverified against the live API), that the email
+  arrives with both parts and the expected sender, whether the delivered hyperlink was rewritten by
+  click tracking (the plain-text link must stay intact), and that the registration and verification
+  links complete the flow in the browser;
+- existing staging players must verify their address before their next login (no account is verified
+  automatically); the bootstrap administrator is exempt.
 
 Local development infrastructure lives in the repository-root `docker-compose.yml` (PostgreSQL).

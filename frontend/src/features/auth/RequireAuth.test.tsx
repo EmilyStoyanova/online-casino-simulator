@@ -33,7 +33,7 @@ function backend({ currentUser = noSession() }: { currentUser?: Handlers } = {})
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     [CURRENT_USER]: currentUser,
     [LOGIN]: signedIn(alice),
-    'POST /api/v1/auth/register': signedIn(alice, 201),
+    'POST /api/v1/auth/register': () => jsonResponse({ email: 'alice@example.com' }, 202),
     'POST /api/v1/auth/logout': () => {
       deleteCookie('XSRF-TOKEN')
       return noContent()
@@ -129,21 +129,21 @@ describe('RequireAuth', () => {
     expect(api.requestsTo(LOGIN)).toHaveLength(1)
   })
 
-  it('keeps the requested page when the user creates an account instead', async () => {
+  it('keeps the requested page on the registration page; registering itself never signs in', async () => {
     backend()
     const router = renderAt('/vault')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('link', { name: 'Create an account' }))
     expect(router.current()).toBe('/register?returnTo=%2Fvault')
+    // Back to sign-in from the registration page still leads to the requested page.
+    expect(screen.getByRole('main').querySelector('a[href="/login?returnTo=%2Fvault"]')).not.toBeNull()
     await user.type(screen.getByLabelText('Email'), 'alice@example.com')
-    await user.type(screen.getByLabelText('Display name'), 'Alice')
-    await user.type(screen.getByLabelText('Password'), PASSWORD)
-    await user.click(screen.getByLabelText(/at least 18 years old/))
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await user.click(screen.getByRole('button', { name: 'Send registration link' }))
 
-    expect(await screen.findByRole('heading', { name: 'Coin vault' })).toBeInTheDocument()
-    expect(router.current()).toBe('/vault')
+    // This test's router has no check-email page: the navigation itself is what matters here.
+    await waitFor(() => expect(router.current()).toBe('/check-email'))
+    expect(screen.queryByRole('heading', { name: 'Coin vault' })).not.toBeInTheDocument()
   })
 
   it('ignores a return address that leads to another site', async () => {

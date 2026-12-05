@@ -33,6 +33,10 @@ import org.hibernate.generator.EventType;
  * else. New accounts are always {@link Role#PLAYER} and {@link UserStatus#ACTIVE}.
  * {@code createdAt} and {@code updatedAt} are set by the database (default and trigger).
  *
+ * <p>{@code emailVerifiedAt} (migration V11) is set when a registration is completed from its emailed
+ * link ({@link #markEmailVerified}) or, for accounts created before email verification, by a query of
+ * the repository that, like {@code last_login_at}, does not increment {@code version}.
+ *
  * <p>Only the display name and the interests can change through this class. Every change, also one
  * of the interests only, increments {@code version} (optimistic locking), so overlapping updates of
  * a profile fail instead of overwriting each other. An update writes only the changed columns
@@ -71,6 +75,8 @@ public class UserAccount {
     private Instant adultConfirmedAt;
 
     private Instant lastLoginAt;
+
+    private Instant emailVerifiedAt;
 
     @Generated(event = EventType.INSERT)
     @Column(nullable = false, insertable = false, updatable = false)
@@ -152,6 +158,19 @@ public class UserAccount {
 
     public Instant getLastLoginAt() {
         return lastLoginAt;
+    }
+
+    /** When the email address was verified; {@code null} if it never was (accounts created before V11, administrators). */
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    /**
+     * Records that the address is verified, for a new account created from a verified registration
+     * link. Never cleared.
+     */
+    public void markEmailVerified(Instant at) {
+        this.emailVerifiedAt = Objects.requireNonNull(at, "at");
     }
 
     public Instant getCreatedAt() {

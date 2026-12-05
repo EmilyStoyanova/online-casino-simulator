@@ -8,6 +8,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.casino.user.dto.AccountSummary;
+import com.casino.user.dto.EmailVerificationResult;
 import com.casino.user.dto.NewAccount;
 import com.casino.user.dto.UserCredentials;
 import com.casino.user.dto.UserProfileResponse;
@@ -25,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * User accounts: creation (registration, administrator bootstrap), credentials and last login
- * (login), and the normalisation of email addresses.
+ * (login), email verification, and the normalisation of email addresses.
  *
  * <p>The email is normalised here, once for every caller: trimmed and lower-cased, as the database
  * requires ({@code ck_users_email_normalized}), so case variants can never become a second account.
@@ -52,8 +54,10 @@ public class UserAccountService {
     }
 
     /**
-     * Creates a {@code PLAYER} account in status {@code ACTIVE} and publishes {@link UserRegistered}.
-     * The 18+ confirmation time comes from the server clock.
+     * Creates a {@code PLAYER} account in status {@code ACTIVE} with a verified email address and
+     * publishes {@link UserRegistered}. Called only when a registration is completed from its emailed
+     * link, so the address has just proved control. The 18+ confirmation and verification times come
+     * from the server clock. Joins the caller's transaction.
      *
      * @throws EmailAlreadyRegisteredException if the email already has an account, also when another
      *                                         request registers it at the same moment
@@ -61,7 +65,7 @@ public class UserAccountService {
      */
     @Transactional
     public UserProfileResponse createAccount(NewAccount account) {
-        UserAccount saved = save(account, Role.PLAYER);
+        UserAccount saved = save(account, Role.PLAYER, true);
         events.publishEvent(new UserRegistered(saved.getId()));
         return UserProfiles.of(saved);
     }
@@ -76,10 +80,10 @@ public class UserAccountService {
      */
     @Transactional
     public UserProfileResponse createAdministrator(NewAccount account) {
-        return UserProfiles.of(save(account, Role.ADMIN));
+        return UserProfiles.of(save(account, Role.ADMIN, false));
     }
 
-    private UserAccount save(NewAccount account, Role role) {
+    private UserAccount save(NewAccount account, Role role, boolean emailVerified) {
         if (!account.adultConfirmed()) {
             throw new IllegalArgumentException("An account requires the confirmation of being at least 18");
         }
@@ -90,9 +94,12 @@ public class UserAccountService {
         try {
             // Flushed here, so a concurrent registration of the same email fails inside this method.
             // Microseconds, as PostgreSQL stores them, so the response shows the stored value.
-            Instant adultConfirmedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
-            return repository.saveAndFlush(new UserAccount(email, account.passwordHash(), account.displayName(),
-                    adultConfirmedAt, role));
+            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            UserAccount created = new UserAccount(email, account.passwordHash(), account.displayName(), now, role);
+            if (emailVerified) {
+                created.markEmailVerified(now);
+            }
+            return repository.saveAndFlush(created);
         } catch (DataIntegrityViolationException ex) {
             if (violates(ex, EMAIL_UNIQUE_CONSTRAINT)) {
                 throw new EmailAlreadyRegisteredException();
@@ -113,6 +120,51 @@ public class UserAccountService {
     }
 
     /**
+     * The account with this email (normalised first), without its password hash.
+     *
+     * @return empty if no account has this email
+     */
+    @Transactional(readOnly = true)
+    public Optional<AccountSummary> findAccount(String email) {
+        return repository.findByEmail(normalizeEmail(email)).map(UserAccountService::summary);
+    }
+
+    /** @return the account, empty if it does not exist */
+    @Transactional(readOnly = true)
+    public Optional<AccountSummary> findAccount(UUID userId) {
+        return repository.findById(userId).map(UserAccountService::summary);
+    }
+
+    /**
+     * Verifies the address of an existing account, for a verification link used with the account's
+     * current password. Joins the caller's transaction and locks the account row until it ends, so the
+     * checks below and the update cannot interleave with a status, address or password change.
+     *
+     * @param expectedEmail        the address the link was sent to
+     * @param expectedPasswordHash the hash the password was checked against, before this call
+     */
+    @Transactional
+    public EmailVerificationResult verifyEmail(UUID userId, String expectedEmail, String expectedPasswordHash) {
+        Optional<UserAccount> locked = repository.findByIdForUpdate(userId);
+        if (locked.isEmpty()) {
+            return EmailVerificationResult.NOT_ELIGIBLE;
+        }
+        UserAccount account = locked.get();
+        if (account.getStatus() != UserStatus.ACTIVE || account.getRole() != Role.PLAYER
+                || !account.getEmail().equals(normalizeEmail(expectedEmail))) {
+            return EmailVerificationResult.NOT_ELIGIBLE;
+        }
+        if (!account.getPasswordHash().equals(expectedPasswordHash)) {
+            return EmailVerificationResult.CREDENTIALS_CHANGED;
+        }
+        if (account.getEmailVerifiedAt() != null) {
+            return EmailVerificationResult.ALREADY_VERIFIED;
+        }
+        repository.markEmailVerified(userId, clock.instant().truncatedTo(ChronoUnit.MICROS));
+        return EmailVerificationResult.VERIFIED;
+    }
+
+    /**
      * Records a successful login ({@code last_login_at}, server clock) and returns the profile.
      *
      * @throws IllegalStateException if the account no longer exists
@@ -121,6 +173,11 @@ public class UserAccountService {
     public UserProfileResponse recordLogin(UUID userId) {
         repository.updateLastLoginAt(userId, clock.instant().truncatedTo(ChronoUnit.MICROS));
         return UserProfiles.of(repository.findById(userId).orElseThrow(() -> new IllegalStateException("The account no longer exists")));
+    }
+
+    private static AccountSummary summary(UserAccount account) {
+        return new AccountSummary(account.getId(), account.getEmail(), account.getDisplayName(), UserProfiles.role(account),
+                account.getStatus() == UserStatus.ACTIVE, account.getEmailVerifiedAt() != null);
     }
 
     private static boolean violates(DataIntegrityViolationException ex, String constraint) {

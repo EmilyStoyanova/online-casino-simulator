@@ -1,30 +1,43 @@
 import { describe, expect, it } from 'vitest'
 import { alice, PASSWORD } from '../test/fixtures'
-import { csrfEndpoint, deleteCookie, noContent, problemResponse, signedIn, stubApi } from '../test/http'
+import { csrfEndpoint, deleteCookie, jsonResponse, noContent, problemResponse, signedIn, stubApi } from '../test/http'
 import { readCsrfToken } from './csrf'
-import { login, logout, register } from './authApi'
+import { completeRegistration, confirmEmailVerification, login, logout, register, resendEmailVerification } from './authApi'
 
 describe('authApi', () => {
-  it('registers with the CSRF token and fetches a new token afterwards', async () => {
+  it('starts a registration with the email only and changes no session or token', async () => {
     const api = stubApi({
       'GET /api/v1/auth/csrf': csrfEndpoint(),
-      'POST /api/v1/auth/register': signedIn(alice, 201),
+      'POST /api/v1/auth/register': () => jsonResponse({ email: 'alice@example.com' }, 202),
     })
-    const request = { email: 'alice@example.com', password: PASSWORD, displayName: 'Alice', adultConfirmed: true }
 
-    await expect(register(request)).resolves.toEqual(alice)
+    await expect(register({ email: 'alice@example.com', language: 'bg' })).resolves.toEqual({ email: 'alice@example.com' })
 
-    expect(api.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
-      'GET /api/v1/auth/csrf',
-      'POST /api/v1/auth/register',
-      'GET /api/v1/auth/csrf',
-    ])
+    expect(api.requests.map((r) => `${r.method} ${r.path}`)).toEqual(['GET /api/v1/auth/csrf', 'POST /api/v1/auth/register'])
     expect(api.requestsTo('POST /api/v1/auth/register')[0]).toMatchObject({
       headers: { 'X-XSRF-TOKEN': 'csrf-1' },
-      body: request,
+      body: { email: 'alice@example.com', language: 'bg' },
     })
-    // The token deleted by the server has been replaced.
-    expect(readCsrfToken()).toBe('csrf-2')
+    expect(readCsrfToken()).toBe('csrf-1')
+  })
+
+  it('sends the link operations with the token in the body only', async () => {
+    const api = stubApi({
+      'GET /api/v1/auth/csrf': csrfEndpoint(),
+      'POST /api/v1/auth/registration/complete': () => jsonResponse({ email: 'alice@example.com' }, 201),
+      'POST /api/v1/auth/email-verification/confirm': () => noContent(),
+      'POST /api/v1/auth/email-verification/resend': () => noContent(),
+    })
+    const token = 'T'.repeat(43)
+
+    await expect(completeRegistration({ token, password: PASSWORD, displayName: 'Alice', adultConfirmed: true })).resolves.toEqual({
+      email: 'alice@example.com',
+    })
+    await expect(confirmEmailVerification({ token, password: PASSWORD })).resolves.toBeUndefined()
+    await expect(resendEmailVerification({ email: 'alice@example.com' })).resolves.toBeUndefined()
+
+    expect(api.requests.every((r) => !r.path.includes(token))).toBe(true)
+    expect(api.requestsTo('POST /api/v1/auth/email-verification/confirm')[0]?.body).toEqual({ token, password: PASSWORD })
   })
 
   it('logs in and replaces the deleted token', async () => {

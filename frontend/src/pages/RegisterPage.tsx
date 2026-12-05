@@ -11,7 +11,7 @@ export function RegisterPage() {
   const { state } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
-  // Kept from the login page, so a new account also comes back to the requested page.
+  // Kept from the login page, so the sign-in link keeps the requested page.
   const returnTo = useReturnPath()
 
   if (state.status === 'authenticated') {
@@ -35,8 +35,8 @@ export function RegisterPage() {
         </>
       }
     >
-      {/* Registration signs the user in, so the account is shown right away. */}
-      <RegisterForm onSuccess={() => navigate(returnTo, { replace: true })} />
+      {/* The address goes to the next page in history state, never into the URL. */}
+      <RegisterForm onSuccess={(email) => navigate('/check-email', { state: { email } })} />
     </AuthCard>
   )
 }

@@ -16,7 +16,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import com.casino.Concurrency;
+import com.casino.EmailFlow;
 import com.casino.RealCsrfToken;
+import com.casino.RecordingEmailSender;
+import com.casino.auth.service.EmailOutboxWorker;
 import com.casino.TestAccounts;
 import com.casino.TestDatabase;
 import com.casino.TestcontainersConfiguration;
@@ -69,6 +72,12 @@ class ProfileIT {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EmailOutboxWorker worker;
+
+    @Autowired
+    private RecordingEmailSender mail;
+
     private TestAccounts accounts;
     private RealCsrfToken csrf;
 
@@ -86,15 +95,10 @@ class ProfileIT {
 
     @Test
     void theProfileAfterRegistrationIsTheRegisteredOne() throws Exception {
-        MockHttpServletResponse registered = perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email":"alice@example.com","password":"%s","displayName":"Alice","adultConfirmed":true}"""
-                        .formatted(PASSWORD))
-                .with(csrf).with(request -> {
-                    request.setRemoteAddr("192.0.2.60");
-                    return request;
-                }));
-        assertThat(registered.getStatus()).isEqualTo(201);
+        // Registration with email verification, then the first login.
+        new EmailFlow(mockMvc, worker, mail).registerPlayer("alice@example.com", PASSWORD, "Alice", "192.0.2.60");
+        MockHttpServletResponse registered = perform(login("alice@example.com", "192.0.2.60"));
+        assertThat(registered.getStatus()).isEqualTo(200);
         Cookie session = cookie(sessionCookie(registered));
 
         // AC-7.1: the start-up check of the SPA restores exactly this profile.

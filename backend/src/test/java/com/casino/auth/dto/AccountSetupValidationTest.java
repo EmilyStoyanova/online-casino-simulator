@@ -10,8 +10,8 @@ import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
-/** Bean Validation of {@link RegisterRequest}, including the {@link PasswordPolicy} (AC-1.2, AC-1.5). */
-class RegisterRequestValidationTest {
+/** Bean Validation of {@link AccountSetup}, including the {@link PasswordPolicy} (AC-1.2, AC-1.5). */
+class AccountSetupValidationTest {
 
     private static final ValidatorFactory FACTORY = Validation.buildDefaultValidatorFactory();
     private static final Validator VALIDATOR = FACTORY.getValidator();
@@ -29,7 +29,7 @@ class RegisterRequestValidationTest {
 
     @Test
     void emailAndDisplayNameAreTrimmedButThePasswordIsNot() {
-        RegisterRequest request = request("  Alice@Example.com\t", "  " + PASSWORD + "  ", "  Alice ", true);
+        AccountSetup request = request("  Alice@Example.com\t", "  " + PASSWORD + "  ", "  Alice ", true);
 
         assertThat(request.email()).isEqualTo("Alice@Example.com");
         assertThat(request.displayName()).isEqualTo("Alice");
@@ -112,12 +112,12 @@ class RegisterRequestValidationTest {
     @Test
     void adultConfirmationMustBeExplicitlyTrue() {
         assertThat(errors(request("a@example.com", PASSWORD, "Alice", false))).containsExactly("adultConfirmed: must be true");
-        assertThat(errors(new RegisterRequest("a@example.com", PASSWORD, "Alice", null))).containsExactly("adultConfirmed: must be true");
+        assertThat(errors(new AccountSetup("a@example.com", PASSWORD, "Alice", null))).containsExactly("adultConfirmed: must be true");
     }
 
     @Test
     void everyPropertyIsRequired() {
-        assertThat(errors(new RegisterRequest(null, null, null, null))).containsExactlyInAnyOrder(
+        assertThat(errors(new AccountSetup(null, null, null, null))).containsExactlyInAnyOrder(
                 "email: must not be blank", "password: must not be null", "displayName: must not be blank",
                 "adultConfirmed: must be true");
     }
@@ -127,11 +127,11 @@ class RegisterRequestValidationTest {
         assertThat(request("alice@example.com", PASSWORD, "Alice", true).toString()).doesNotContain(PASSWORD);
     }
 
-    private static RegisterRequest request(String email, String password, String displayName, boolean adultConfirmed) {
-        return new RegisterRequest(email, password, displayName, adultConfirmed);
+    private static AccountSetup request(String email, String password, String displayName, boolean adultConfirmed) {
+        return new AccountSetup(email, password, displayName, adultConfirmed);
     }
 
-    private static List<String> errors(RegisterRequest request) {
+    private static List<String> errors(AccountSetup request) {
         return VALIDATOR.validate(request).stream()
                 .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
                 .toList();

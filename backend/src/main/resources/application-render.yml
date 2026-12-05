@@ -40,6 +40,12 @@ app:
     # Closed on a public deployment unless APP_REGISTRATION_ENABLED=true is set on purpose, after the
     # deployment has been verified.
     enabled: ${APP_REGISTRATION_ENABLED:false}
+  email:
+    # A public deployment must send real emails; `file` is refused here (EmailConfig).
+    provider: ${APP_EMAIL_PROVIDER:brevo}
+  email-verification:
+    # Required: the HTTPS origin of the frontend that emailed links open (no default on a public deployment).
+    public-base-url: ${APP_PUBLIC_BASE_URL}
   cors:
     # No browser origin is allowed until a frontend exists. Then set APP_CORS_ALLOWED_ORIGINS to its
     # exact HTTPS origin. Never localhost on a public deployment. Also needed behind the Vercel

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { ApiError, onSessionExpired } from '../../services/apiClient'
 import * as authApi from '../../services/authApi'
 import { getCurrentUser, updateCurrentUser } from '../../services/userApi'
-import type { LoginRequest, RegisterRequest } from '../../types/auth'
+import type { LoginRequest } from '../../types/auth'
 import type { UpdateProfileRequest, UserProfile } from '../../types/user'
 import { AuthContext, type AuthContextValue, type AuthState } from './authContext'
 import { loginPath } from './returnPath'
@@ -74,13 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [navigate],
   )
 
-  const register = useCallback(async (request: RegisterRequest) => {
-    const user = await authApi.register(request)
-    generation.current += 1
-    setState({ status: 'authenticated', user })
-    return user
-  }, [])
-
   const login = useCallback(async (request: LoginRequest) => {
     const user = await authApi.login(request)
     generation.current += 1
@@ -146,8 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyProfile, endSessionOnUnauthorized])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ state, register, login, logout, checkSession, updateProfile, reloadProfile }),
-    [state, register, login, logout, checkSession, updateProfile, reloadProfile],
+    () => ({ state, login, logout, checkSession, updateProfile, reloadProfile }),
+    [state, login, logout, checkSession, updateProfile, reloadProfile],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }

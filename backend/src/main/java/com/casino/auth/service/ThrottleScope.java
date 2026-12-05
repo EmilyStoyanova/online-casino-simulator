@@ -9,6 +9,18 @@ public enum ThrottleScope {
     /** Failed logins from one client IP for any accounts. */
     LOGIN_IP,
 
-    /** Registration attempts from one client IP, including those that end in {@code 409}. */
-    REGISTER_IP
+    /** Registration attempts from one client IP, whatever their outcome. */
+    REGISTER_IP,
+
+    /**
+     * Registration and resend requests for one email address, counted for every address (with or without
+     * an account), so the limit reveals nothing; limits the emails one address can receive.
+     */
+    EMAIL_RECIPIENT,
+
+    /** Resend requests from one client IP. */
+    RESEND_IP,
+
+    /** Uses of emailed links (registration completion, email verification) from one client IP. */
+    VERIFY_IP
 }

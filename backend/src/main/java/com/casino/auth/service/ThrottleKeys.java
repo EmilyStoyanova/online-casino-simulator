@@ -62,6 +62,21 @@ public class ThrottleKeys {
         return key(ThrottleScope.REGISTER_IP, requireIp(clientIp));
     }
 
+    /** Registration and resend requests for {@code email} (normalised first). */
+    public ThrottleKey emailRecipient(String email) {
+        return key(ThrottleScope.EMAIL_RECIPIENT, UserAccountService.normalizeEmail(email));
+    }
+
+    /** Resend requests from {@code clientIp}. */
+    public ThrottleKey resendIp(String clientIp) {
+        return key(ThrottleScope.RESEND_IP, requireIp(clientIp));
+    }
+
+    /** Link uses from {@code clientIp}. */
+    public ThrottleKey verifyIp(String clientIp) {
+        return key(ThrottleScope.VERIFY_IP, requireIp(clientIp));
+    }
+
     private ThrottleKey key(ThrottleScope scope, String... parts) {
         return new ThrottleKey(scope, hmacHex(scope, parts));
     }

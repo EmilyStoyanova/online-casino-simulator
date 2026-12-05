@@ -7,3 +7,7 @@ app:
       # No secret in the repository: without APP_SECURITY_THROTTLE_SECRET, every test application
       # context uses a random throttling secret.
       ephemeral-secret: true
+  # Tests run the email outbox worker explicitly (EmailOutboxWorker#processDueEmails), never on a timer.
+  email-verification:
+    outbox:
+      poll-interval: 1h

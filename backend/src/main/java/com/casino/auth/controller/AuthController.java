@@ -2,6 +2,7 @@ package com.casino.auth.controller;
 
 import com.casino.auth.dto.LoginRequest;
 import com.casino.auth.dto.RegisterRequest;
+import com.casino.auth.dto.RegistrationAccepted;
 import com.casino.auth.service.LoginService;
 import com.casino.auth.service.RegistrationService;
 import com.casino.auth.service.SessionSignInService;
@@ -56,28 +57,23 @@ class AuthController {
     }
 
     /**
-     * Creates the account, then signs the user in. The attempt has already been counted by
-     * {@link RegistrationAttemptInterceptor}, before the body was validated.
+     * Starts a registration: queues the registration link (or a notice for an existing account) and
+     * answers the same `202` for every address. No account and no session are created. The attempt has
+     * already been counted by {@link RegistrationAttemptInterceptor}, before the body was validated.
      */
     @PostMapping(path = "/register", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(operationId = "register", summary = "Register a player account and sign in",
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(operationId = "register", summary = "Start a registration with an email address",
             security = @SecurityRequirement(name = "csrfHeader"))
-    @ApiResponse(responseCode = "201", description = "Account created; the user is signed in")
+    @ApiResponse(responseCode = "202", description = "Accepted")
     @ApiResponse(responseCode = "400", description = "Invalid request",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
     @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or registration is closed",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
-    @ApiResponse(responseCode = "409", description = "The email is already registered",
-            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
     @ApiResponse(responseCode = "429", description = "Too many registration attempts",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
-    UserProfileResponse register(@Valid @RequestBody RegisterRequest request,
-                                 @Parameter(hidden = true) HttpServletRequest httpRequest,
-                                 @Parameter(hidden = true) HttpServletResponse httpResponse) {
-        UserProfileResponse profile = registrationService.register(request);
-        sessionSignInService.signIn(profile.id(), profile.role(), httpRequest, httpResponse);
-        return profile;
+    RegistrationAccepted register(@Valid @RequestBody RegisterRequest request) {
+        return new RegistrationAccepted(registrationService.register(request));
     }
 
     /** Verifies the credentials (throttled per account + IP and per IP), then signs the user in. */
@@ -88,7 +84,7 @@ class AuthController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
     @ApiResponse(responseCode = "401", description = "Sign-in failed",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
-    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token",
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or the email address is not verified",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
     @ApiResponse(responseCode = "429", description = "Too many failed logins",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))

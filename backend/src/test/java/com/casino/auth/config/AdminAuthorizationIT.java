@@ -11,7 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import com.casino.EmailFlow;
 import com.casino.RealCsrfToken;
+import com.casino.RecordingEmailSender;
+import com.casino.auth.service.EmailOutboxWorker;
 import com.casino.TestAccounts;
 import com.casino.TestDatabase;
 import com.casino.TestcontainersConfiguration;
@@ -58,6 +61,12 @@ class AdminAuthorizationIT {
     private static final String PLAYER_PASSWORD = "correct-horse-battery-2c6a";
     private static final String PROBE = "/api/v1/admin/test/probe";
     private static final OpenApiContract CONTRACT = OpenApiContract.load();
+
+    @Autowired
+    private EmailOutboxWorker worker;
+
+    @Autowired
+    private RecordingEmailSender mail;
 
     @Autowired
     private MockMvc mockMvc;
@@ -141,12 +150,17 @@ class AdminAuthorizationIT {
     @Test
     void playersAreForbiddenEvenWhenTheyClaimTheAdministratorRole() throws Exception {
         // S9: registration, login and profile ignore a client-supplied role.
-        MockHttpServletResponse registered = perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email":"mallory@example.com","password":"%s","displayName":"Mallory","adultConfirmed":true,
-                         "role":"ADMIN","roles":["ADMIN"],"authorities":["ROLE_ADMIN"]}""".formatted(PLAYER_PASSWORD))
-                .with(csrf).with(remoteAddr("192.0.2.71")));
-        assertThat(registered.getStatus()).isEqualTo(201);
+        // Both registration steps (email verification) ignore the role; only the login creates a session.
+        EmailFlow flow = new EmailFlow(mockMvc, worker, mail);
+        assertThat(flow.post(EmailFlow.REGISTER, """
+                {"email":"mallory@example.com","role":"ADMIN","roles":["ADMIN"],"authorities":["ROLE_ADMIN"]}""", "192.0.2.71")
+                .getStatus()).isEqualTo(202);
+        String token = flow.deliverToken("mallory@example.com");
+        MockHttpServletResponse completed = flow.post(EmailFlow.COMPLETE, """
+                {"token":"%s","password":"%s","displayName":"Mallory","adultConfirmed":true,
+                 "role":"ADMIN","roles":["ADMIN"],"authorities":["ROLE_ADMIN"]}""".formatted(token, PLAYER_PASSWORD), "192.0.2.71");
+        assertThat(completed.getStatus()).isEqualTo(201);
+        MockHttpServletResponse registered = perform(login("mallory@example.com", PLAYER_PASSWORD, "192.0.2.71"));
         assertThat(json(registered).path("role").asText()).isEqualTo("PLAYER");
         Cookie player = cookie(sessionCookie(registered));
         assertThat(perform(patch("/api/v1/users/me").contentType(MediaType.APPLICATION_JSON)
@@ -207,7 +221,8 @@ class AdminAuthorizationIT {
         Cookie admin = signIn(ADMIN_EMAIL, ADMIN_PASSWORD);
 
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE email = 'bob@example.com'");
-        jdbcTemplate.update("UPDATE users SET role = 'PLAYER' WHERE email = ?", ADMIN_EMAIL);
+        // The demoted administrator is a player now, and players sign in only with a verified address.
+        jdbcTemplate.update("UPDATE users SET role = 'PLAYER', email_verified_at = now() WHERE email = ?", ADMIN_EMAIL);
 
         expectProblem(perform(get(PROBE).cookie(before)), ProblemCode.ACCESS_DENIED);
         assertThat(perform(get(PROBE).cookie(admin)).getStatus()).isEqualTo(200);

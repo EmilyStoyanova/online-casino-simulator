@@ -3,7 +3,7 @@ package com.casino.auth.config;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.casino.auth.dto.RegisterRequest;
+import com.casino.auth.dto.AccountSetup;
 import com.casino.user.dto.NewAccount;
 import com.casino.user.dto.UserProfileResponse;
 import com.casino.user.dto.UserRole;
@@ -64,8 +64,8 @@ public class AdminBootstrapRunner implements ApplicationRunner {
             throw new IllegalStateException(
                     "Set both APP_BOOTSTRAP_ADMIN_EMAIL and APP_BOOTSTRAP_ADMIN_PASSWORD to create the first administrator, or neither");
         }
-        RegisterRequest admin = new RegisterRequest(properties.email(), properties.password(), DISPLAY_NAME, true);
-        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(admin);
+        AccountSetup admin = new AccountSetup(properties.email(), properties.password(), DISPLAY_NAME, true);
+        Set<ConstraintViolation<AccountSetup>> violations = validator.validate(admin);
         if (!violations.isEmpty()) {
             // Property names and rule messages only; the messages never contain the rejected value.
             throw new IllegalStateException("The bootstrap administrator is invalid: " + violations.stream()

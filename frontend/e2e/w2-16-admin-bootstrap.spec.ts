@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { newAccount, signInFromHome, type Account } from './support/accounts'
+import { emailedLink, newAccount, signInFromHome, type Account } from './support/accounts'
 import { backendLog, queryDatabase, startBackend, stopBackend } from './support/stack'
 
 const header = (page: Page) => page.getByRole('navigation', { name: 'Account' })
@@ -105,12 +105,24 @@ test.describe('Administrator bootstrap', () => {
         const player = await browser.newPage()
         await player.goto('/register')
         await player.waitForLoadState('networkidle')
-        const registered = await browserRequest(player, '/api/v1/auth/register', {
+        // Both steps of the registration with email verification ignore a requested role.
+        const started = await browserRequest(player, '/api/v1/auth/register', {
           method: 'POST',
-          body: { email: mallory.email, password: mallory.password, displayName: mallory.displayName, adultConfirmed: true,
+          body: { email: mallory.email, role: 'ADMIN', roles: ['ADMIN'], authorities: ['ROLE_ADMIN'] },
+        })
+        expect(started).toMatchObject({ status: 202 })
+        const token = (await emailedLink(mallory.email, 'complete-registration')).split('#token=')[1]
+        const registered = await browserRequest(player, '/api/v1/auth/registration/complete', {
+          method: 'POST',
+          body: { token, password: mallory.password, displayName: mallory.displayName, adultConfirmed: true,
             role: 'ADMIN', roles: ['ADMIN'], authorities: ['ROLE_ADMIN'] },
         })
-        expect(registered).toMatchObject({ status: 201, role: 'PLAYER' })
+        expect(registered).toMatchObject({ status: 201 })
+        // Registration never signs in: the player signs in, which proves the role is PLAYER.
+        expect(await browserRequest(player, '/api/v1/auth/login', {
+          method: 'POST',
+          body: { email: mallory.email, password: mallory.password },
+        })).toMatchObject({ status: 200, role: 'PLAYER' })
         // W2-16 as amended 2026-11-26: a player's account details are on /profile (no account panel in the lobby).
         await player.goto('/profile')
         await expect(roleIn(details(player))).toHaveText('Player')

@@ -28,7 +28,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Service;
 
 /**
- * Signs a user in to and out of the current HTTP session (registration, login, logout), with Spring
+ * Signs a user in to and out of the current HTTP session (login, logout), with Spring
  * Security's standard components (week-02.md §7.4–7.6).
  *
  * <p>Sign-in:
@@ -37,7 +37,8 @@ import org.springframework.stereotype.Service;
  *   <li>the {@code XSRF-TOKEN} cookie is deleted ({@link CsrfAuthenticationStrategy}); the client
  *       fetches a new token with {@code GET /api/v1/auth/csrf};</li>
  *   <li>{@link #AUTHENTICATED_AT} is stored for the absolute session lifetime
- *       ({@code AbsoluteSessionTimeoutFilter});</li>
+ *       ({@code AbsoluteSessionTimeoutFilter}), and {@link #EMAIL_VERIFICATION_ENFORCED} for
+ *       {@code VerifiedSessionFilter};</li>
  *   <li>the security context is stored in the session (Spring Session JDBC).</li>
  * </ol>
  *
@@ -54,6 +55,13 @@ public class SessionSignInService {
 
     /** Session attribute: when the user signed in ({@link Instant}). */
     public static final String AUTHENTICATED_AT = SessionSignInService.class.getName() + ".AUTHENTICATED_AT";
+
+    /**
+     * Session attribute ({@code Boolean.TRUE}): the session was signed in by a login that enforces email
+     * verification. Player sessions without it (from before email verification) are ended by
+     * {@code VerifiedSessionFilter}.
+     */
+    public static final String EMAIL_VERIFICATION_ENFORCED = SessionSignInService.class.getName() + ".EMAIL_VERIFICATION_ENFORCED";
 
     private final SessionAuthenticationStrategy sessionStrategy;
     private final LogoutHandler logoutHandler;
@@ -79,6 +87,7 @@ public class SessionSignInService {
 
         sessionStrategy.onAuthentication(authentication, request, response);
         request.getSession().setAttribute(AUTHENTICATED_AT, clock.instant());
+        request.getSession().setAttribute(EMAIL_VERIFICATION_ENFORCED, Boolean.TRUE);
         SecurityContext context = contextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         contextHolder.setContext(context);

@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { LoginRequest, RegisterRequest } from '../../types/auth'
+import type { LoginRequest } from '../../types/auth'
 import type { UpdateProfileRequest, UserProfile } from '../../types/user'
 
 /**
@@ -7,7 +7,8 @@ import type { UpdateProfileRequest, UserProfile } from '../../types/user'
  * itself is the `HttpOnly` cookie, which JavaScript cannot read.
  *
  * - `checking`: after a page load, while `GET /api/v1/users/me` asks the server.
- * - `authenticated`: the server confirmed the session (start-up check, registration or login).
+ * - `authenticated`: the server confirmed the session (start-up check or login). Registration and
+ *   email verification never sign in: only login creates a session.
  * - `anonymous`: the server confirmed that there is no valid session (`401`), or the user signed out.
  *   `session-expired` when the session had ended (`401 SESSION_EXPIRED`).
  * - `unknown`: the start-up check failed (no connection, server error). An earlier session may still
@@ -24,7 +25,6 @@ export type AuthState =
 
 export interface AuthContextValue {
   state: AuthState
-  register: (request: RegisterRequest) => Promise<UserProfile>
   login: (request: LoginRequest) => Promise<UserProfile>
   /** Ends the session and goes to the home page; on failure the state is unchanged. */
   logout: () => Promise<void>

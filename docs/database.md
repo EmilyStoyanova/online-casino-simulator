@@ -32,6 +32,7 @@ mappings (`spring.jpa.hibernate.ddl-auto=validate`).
 | V8 | Week 4 ledger types: replaces `ck_wallet_transactions_type` (now `STARTING_BALANCE`, `ROULETTE_STAKE`, `ROULETTE_PAYOUT`) and `ck_wallet_transactions_direction` (stake < 0, payout and starting balance > 0). No row, table, key or trigger changes. Details: [V8](#v8-roulette-ledger-types) |
 | V9 | `roulette_rounds` and `roulette_bets` (game module): append-only (generic `reject_row_change()` trigger), rounds unique per player and request, ledger entries referenced by id (`ON DELETE RESTRICT`), bet options checked per category, no selection twice per round. Details: [Roulette rounds and bets](#roulette-rounds-and-bets-v9) |
 | V10 | Week 6 round history: index `ix_roulette_rounds_user_id_stake_transaction_id (user_id, stake_transaction_id DESC)` for `GET /api/v1/games/roulette/history`. An index only: no row, table, constraint or trigger changes. Details: [Round history index](#round-history-index-v10) |
+| V11 | Email verification: `users.email_verified_at` (nullable; **no existing row is changed**), `email_verification_tokens` (SHA-256 hashes of link tokens only) and `email_outbox` (transactional outbox with leases). Details: [Email verification](#email-verification-v11) |
 
 Flyway records every applied migration in `flyway_schema_history`. `GET /api/v1/system/status`
 reports the latest version as `schemaVersion`.
@@ -40,12 +41,12 @@ reports the latest version as `schemaVersion`.
 
 | Database | Schema version |
 |---|---|
-| Testcontainers, and a local Docker database started from `main` since W6-1 | **V10** (Flyway applies V8, V9 and V10 at the first start of a build that contains them) |
-| `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9) |
-| Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9 and V10 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
+| Testcontainers, and the local Docker database | **V11** (email verification, applied locally on 2026-12-05; not committed yet) |
+| `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9); V11 is in the working tree, not committed |
+| Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9, V10 and V11 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
-## Current schema (after V10)
+## Current schema (after V11)
 
 ```mermaid
 erDiagram
@@ -58,7 +59,11 @@ erDiagram
     users ||--o{ roulette_rounds : "plays (ON DELETE RESTRICT)"
     wallet_transactions ||--o| roulette_rounds : "stake / payout entry (ON DELETE RESTRICT, unique)"
     roulette_rounds ||--|{ roulette_bets : "bets (ON DELETE RESTRICT, append-only)"
+    users ||--o{ email_verification_tokens : "verification links (ON DELETE CASCADE)"
+    users ||--o{ email_outbox : "emails to accounts (ON DELETE CASCADE)"
 ```
+
+Registration links and their outbox rows have no account yet: they carry the normalised address instead.
 
 `auth_throttle` stands alone: its keys are HMACs, so it does not reference `users`.
 
@@ -314,6 +319,32 @@ level = kept by the single writer and detected read-only):
 | Bet totals and the exact payout for the winning number | — (multiple only) | `RouletteRules.settle` | `verify-roulette.sql`, `RoundLedgerIntegrityIT` |
 | Bet limits (1–10 bets, 1–1,000 coins) | — (structural bounds only) | Contract constants, DTO validation, `RouletteService` | `RouletteControllerTest`, `RouletteServiceTest` |
 
+### Email verification (V11)
+
+Design: [ADR-0009](decisions/0009-email-verification.md). V11 adds a column and two tables; it changes no
+existing row (MigrationCompatibilityIT, PostgreSQL 17 and 18).
+
+- **`users.email_verified_at`** (`TIMESTAMPTZ`, nullable). Set at creation for accounts created by
+  the registration flow (the account only exists after the address proved control), or by a verification
+  link for accounts from before V11 (a query that, like `last_login_at`, does not increment
+  `version`). Existing rows stay `NULL`: players must verify before their next login; the bootstrap
+  administrator is exempt by an application rule, not by data.
+- **`email_verification_tokens`**: `purpose` (`REGISTRATION` without account, `VERIFICATION` with
+  `user_id`, enforced by `ck_email_verification_tokens_user`), the normalised address the link was
+  sent to, the creating `outbox_id`, `token_hash` (`BYTEA`, exactly 32 bytes, unique), `created_at`,
+  `expires_at` (> created), `consumed_at`. Insert-only until consumed; using one link consumes all
+  unconsumed links of the address and purpose. Partial index on active links per address and purpose;
+  index on `expires_at` for the hourly cleanup (7 days after expiry).
+- **`email_outbox`**: `kind` (`REGISTRATION_LINK`, `VERIFICATION_LINK`, `ACCOUNT_EXISTS`), recipient
+  (`email` for a registration link, `user_id` otherwise: `ck_email_outbox_recipient`), `language`
+  (`en`, `bg`), `state` (`PENDING`, `SENT`, `SKIPPED`, `FAILED`), `attempts` (≥ 0),
+  `next_attempt_at`, the lease (`lease_token` and `lease_expires_at` both or neither, only while
+  pending: `ck_email_outbox_lease`), `completed_at` exactly for finished rows, `provider_message_id`
+  only when sent, `failure_code` (a code, never a message, address or token). `uq_email_outbox_pending`
+  allows one pending row per kind and recipient; `ix_email_outbox_due` is the worker's queue. Finished
+  rows hold addresses and are deleted after 1 day (sent, skipped) or 7 days (failed).
+- No plaintext token is ever stored: the worker creates the token when it sends the email.
+
 ### Read-only verification scripts
 
 In [`infrastructure/neon/`](../infrastructure/neon/), run with
@@ -325,9 +356,9 @@ rolled back; credentials from `.env.neon`, never printed). They count rows and n
 | Script | Valid at | Checks | Run against Neon |
 |---|---|---|---|
 | `preflight.sql` | an empty branch | location, no tables, privileges | 2026-11-07 (staging, before V1) |
-| `verify-migrations.sql` | V5, V7, V8, V9, V10 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
+| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
 | `verify-wallets.sql` | V6 and later | every player has one wallet with one starting entry; every balance equals its ledger | Week 3 rollout (V7) |
-| `verify-roulette.sql` | **V9 and V10** (V10 adds an index only) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
+| `verify-roulette.sql` | **V9, V10 and V11** (V10 adds an index only, V11 no roulette table) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
 
 The Week 4 rollout uses them in this order: preflight at V7 (`verify-migrations`, `verify-wallets`),
 then after the deploy `verify-migrations` (gate: V9), `verify-wallets` and `verify-roulette`

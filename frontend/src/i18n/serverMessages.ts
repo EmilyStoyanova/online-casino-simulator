@@ -24,6 +24,7 @@ const SERVER_FIELD_MESSAGES: readonly (readonly [RegExp, MessageKey, readonly st
   [/^must not equal the email$/, 'server.notEmail', []],
   [/^must not equal the display name$/, 'server.notDisplayName', []],
   [/^must be a valid email address$/, 'server.validEmail', []],
+  [/^must be a link token$/, 'server.linkToken', []],
   [/^must not contain the same interest twice$/, 'server.duplicateInterest', []],
   [/^must contain at most (\d+) interests$/, 'server.maxInterests', ['max']],
   [/^must be an interest code$/, 'server.interestCode', []],

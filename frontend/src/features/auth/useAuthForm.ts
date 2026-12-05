@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { describeAuthFailure, type FormFailure } from './authErrors'
+import { describeAuthFailure, type AuthAction, type FormFailure } from './authErrors'
 import { hasErrors, type FieldErrors } from './validation'
 
 /**
- * Submission state shared by the login and registration forms: field errors (client or server), the
+ * Submission state shared by the login, registration and emailed-link forms: field errors (client or server), the
  * alert message, the pending request, focus on the first invalid field, and the lock after
  * `429 TOO_MANY_ATTEMPTS` until `Retry-After` has passed.
  */
-export function useAuthForm(action: 'login' | 'register') {
+export function useAuthForm(action: AuthAction) {
   const formRef = useRef<HTMLFormElement>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [failure, setFailure] = useState<FormFailure | null>(null)

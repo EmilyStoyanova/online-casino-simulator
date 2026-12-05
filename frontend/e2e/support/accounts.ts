@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { expect, request, type Page } from '@playwright/test'
-import { BACKEND_IPV6 } from './stack'
+import { expect, type Page } from '@playwright/test'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
+import { join } from 'node:path'
+import { BACKEND_PORT, MAIL_DIR } from './stack'
 
 export interface Account {
   email: string
@@ -19,25 +22,89 @@ export function newAccount(label: string): Account {
 }
 
 /**
- * Registers an account through the real API, over IPv6. The browser reaches the backend over IPv4
- * (Vite proxy), so fixture accounts do not use up the registration limit of the browser tests
- * (10 per client IP and hour).
+ * One HTTP exchange with the backend from `localAddress` (a loopback address other than 127.0.0.1): the
+ * backend sees that address as the client IP. Returns the status and the `Set-Cookie` values.
+ */
+function exchange(localAddress: string, method: string, path: string, headers: Record<string, string>, body?: unknown):
+    Promise<{ status: number; cookies: string[] }> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body)
+    const req = httpRequest({ host: '127.0.0.1', port: BACKEND_PORT, localAddress, method, path,
+      headers: { ...headers, ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}) } },
+    (res) => {
+      res.resume()
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, cookies: res.headers['set-cookie'] ?? [] }))
+    })
+    req.on('error', reject)
+    if (payload) req.write(payload)
+    req.end()
+  })
+}
+
+/** A random loopback address other than 127.0.0.1 (the browser's, through the Vite proxy). */
+function fixtureClientAddress(): string {
+  const [a, b, c] = randomBytes(3)
+  return `127.${(a % 250) + 1}.${b % 256}.${(c % 250) + 2}`
+}
+
+/**
+ * The newest emailed link of `kind` for `email`, read from the files the backend writes
+ * (APP_EMAIL_PROVIDER=file, {@link MAIL_DIR}). The outbox worker sends within seconds; this waits for it.
+ */
+export async function emailedLink(email: string, kind: 'complete-registration' | 'verify-email'): Promise<string> {
+  const pattern = new RegExp(`https?://\\S+/${kind}#token=[A-Za-z0-9_-]{43}`)
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    const files = existsSync(MAIL_DIR) ? readdirSync(MAIL_DIR).filter((name) => name.endsWith('.txt')).sort().reverse() : []
+    for (const name of files) {
+      const text = readFileSync(join(MAIL_DIR, name), 'utf8')
+      const link = pattern.exec(text)?.[0]
+      if (text.startsWith(`To: ${email}\n`) && link) return link
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`No ${kind} link was emailed to the test address within 30 s`)
+}
+
+/**
+ * Registers an account through the real API: start, emailed link, completion (as the address owner does).
+ * Each fixture connects from its own loopback client address (127.x.y.z), so fixtures never use up the
+ * registration limit (10 per client IP and hour) of each other or of the browser tests, and the limit
+ * itself stays as configured.
  */
 export async function createAccount(label: string): Promise<Account> {
   const account = newAccount(label)
-  const api = await request.newContext({ baseURL: BACKEND_IPV6 })
-  try {
-    await api.get('/api/v1/auth/csrf')
-    const token = (await api.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? ''
-    const response = await api.post('/api/v1/auth/register', {
-      headers: { 'X-XSRF-TOKEN': token },
-      data: { email: account.email, password: account.password, displayName: account.displayName, adultConfirmed: true },
-    })
-    expect(response.status(), 'fixture registration').toBe(201)
-  } finally {
-    await api.dispose()
-  }
+  const from = fixtureClientAddress()
+  const csrf = await exchange(from, 'GET', '/api/v1/auth/csrf', {})
+  const cookie = csrf.cookies.map((c) => c.split(';')[0]).find((c) => c.startsWith('XSRF-TOKEN=')) ?? ''
+  const headers = { Cookie: cookie, 'X-XSRF-TOKEN': decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) }
+  const started = await exchange(from, 'POST', '/api/v1/auth/register', headers, { email: account.email })
+  expect(started.status, 'fixture registration start').toBe(202)
+  const link = await emailedLink(account.email, 'complete-registration')
+  const completed = await exchange(from, 'POST', '/api/v1/auth/registration/complete', headers, {
+    token: link.split('#token=')[1], password: account.password, displayName: account.displayName, adultConfirmed: true,
+  })
+  expect(completed.status, 'fixture registration completion').toBe(201)
   return account
+}
+
+/** Registers through the browser as a user does: email, emailed link, completion form; ends on the sign-in page. */
+export async function registerInBrowser(page: Page, account: Account): Promise<void> {
+  await page.goto('/register')
+  await page.getByLabel('Email').fill(account.email)
+  await page.getByRole('button', { name: 'Send registration link' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible()
+  await page.goto(await emailedLink(account.email, 'complete-registration'))
+  // The page removed the token fragment from the address at once.
+  await expect(page).toHaveURL(/\/complete-registration$/)
+  await page.getByLabel('Display name').fill(account.displayName)
+  await page.getByLabel('Password', { exact: true }).fill(account.password)
+  await page.getByLabel(/at least 18 years old/).check()
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible()
+  await page.getByRole('region', { name: 'Your account is ready' }).getByRole('link', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
+  await expect(page.getByLabel('Email')).toHaveValue(account.email)
 }
 
 /** Fills and submits the login form of the current page. */

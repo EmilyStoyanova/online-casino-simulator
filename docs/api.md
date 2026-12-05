@@ -129,8 +129,11 @@ itself (`springdoc.swagger-ui.csrf.enabled`).
 |---|---|---|---|---|
 | GET | `/api/v1/system/status` | System | `200` `SystemStatus`, `503` `SystemStatus`, `500` `ProblemDetail` | Application version and database connectivity (public) |
 | GET | `/api/v1/auth/csrf` | Authentication | `204` (`XSRF-TOKEN` cookie), `500` `ProblemDetail` | CSRF token for unsafe requests (public) |
-| POST | `/api/v1/auth/register` | Authentication | `201` `UserProfile` (+ session cookie), `400`, `403`, `409`, `429`, `500` `ProblemDetail` | Creates a `PLAYER` account and signs it in (public, CSRF token required; `403 REGISTRATION_DISABLED` while closed) |
-| POST | `/api/v1/auth/login` | Authentication | `200` `UserProfile` (+ session cookie), `400`, `401`, `403`, `429`, `500` `ProblemDetail` | Signs in (public, CSRF token required) |
+| POST | `/api/v1/auth/register` | Authentication | `202` `RegistrationAccepted`, `400`, `403`, `429`, `500` `ProblemDetail` | Starts a registration with the email only and emails a link; no account, no session (public, CSRF token required; `403 REGISTRATION_DISABLED` while closed) |
+| POST | `/api/v1/auth/registration/complete` | Authentication | `201` `RegistrationCompleted`, `400`, `403`, `409`, `429`, `500` `ProblemDetail` | Creates the verified player account from the emailed link with the password, display name and 18+ confirmation chosen now; no session (public, CSRF token required) |
+| POST | `/api/v1/auth/email-verification/confirm` | Authentication | `204`, `400`, `401`, `403`, `409`, `429`, `500` `ProblemDetail` | Verifies the address of an existing account with its current password; no session (public, CSRF token required) |
+| POST | `/api/v1/auth/email-verification/resend` | Authentication | `202`, `400`, `403`, `429`, `500` `ProblemDetail` | Requests a new link; the same answer for every address (public, CSRF token required) |
+| POST | `/api/v1/auth/login` | Authentication | `200` `UserProfile` (+ session cookie), `400`, `401`, `403`, `429`, `500` `ProblemDetail` | Signs in; the only operation that creates a session; `403 EMAIL_NOT_VERIFIED` for a player with an unverified address (public, CSRF token required) |
 | POST | `/api/v1/auth/logout` | Authentication | `204`, `403`, `500` `ProblemDetail` | Ends the session (public, CSRF token required) |
 | GET | `/api/v1/interests` | Interests | `200` `Interest[]`, `500` `ProblemDetail` | Active educational interests in display order (public) |
 | GET | `/api/v1/users/me` | Users | `200` `UserProfile`, `401`, `500` `ProblemDetail` | Profile of the signed-in user (session required) |
@@ -172,16 +175,43 @@ Example `GET /api/v1/system/status` → `200`:
 - The token is a stateless double-submit value: the server compares the cookie with the
   `X-XSRF-TOKEN` header and stores nothing.
 
-### Registration (`POST /api/v1/auth/register`)
+### Registration with email verification (since 0.7.0)
+
+A registration has two steps, and only the address owner can complete it. Design and security
+decisions: [ADR-0009](decisions/0009-email-verification.md).
+
+**1. Start (`POST /api/v1/auth/register`)**
 
 ```json
-{ "email": "alice@example.com", "password": "correct-horse-battery", "displayName": "Alice", "adultConfirmed": true }
+{ "email": "alice@example.com", "language": "bg" }
 ```
 
-- `201` with `UserProfile` (`id`, `email`, `displayName`, `role` = `PLAYER`, `interests` = `[]`,
-  `adultConfirmedAt` from the server clock, `createdAt`). The user is signed in: a new session id
-  in the session cookie, and the CSRF token is cleared, so the client calls `GET /api/v1/auth/csrf`
-  again.
+- `202` with `{ "email": "alice@example.com" }` (the normalised address) for **every** address: new,
+  already registered or disabled. No account, wallet or session is created. The server queues an email
+  (sent by the outbox worker, at least once): a registration link
+  `<APP_PUBLIC_BASE_URL>/complete-registration#token=…` for a new address, a notice "you already have a
+  profile, sign in" for an active account, nothing for a disabled one. `language` (`en` default, `bg`)
+  chooses the language of the email.
+- `400 VALIDATION_FAILED` for an invalid email (trimmed, well-formed, ASCII, ≤ 254 characters).
+- Limits: 10 attempts per client IP and hour (counted before the body is read, as before) and 5
+  registration or resend requests per email address and hour, counted for every address → `429`.
+
+**2. Completion (`POST /api/v1/auth/registration/complete`)**
+
+```json
+{ "token": "<43 characters from the link fragment>", "password": "correct-horse-battery", "displayName": "Alice", "adultConfirmed": true }
+```
+
+- `201` with `{ "email": "alice@example.com" }`: the `PLAYER` account exists with a verified address,
+  its wallet with the starting balance (same transaction). **No session**: the client signs in with
+  `POST /api/v1/auth/login`. The password, display name and 18+ confirmation are chosen in this step,
+  by whoever controls the address; an earlier registration request never chose any of them.
+- A link is valid for 24 hours and once. Using any link of an address consumes all of them.
+  `409 VERIFICATION_LINK_USED` for a used link or an address that has an account meanwhile (the client
+  shows "sign in"); `400 VERIFICATION_LINK_INVALID` for an unknown, expired or other-purpose token;
+  `403 REGISTRATION_DISABLED` while registration is closed; at most 30 link uses per client IP and hour.
+
+The rules below for the account values apply to the completion:
 - Validation (`400 VALIDATION_FAILED`, every invalid property in one response): `email` trimmed,
   well-formed, ASCII, ≤ 254 characters; `password` 12 characters to 72 UTF-8 bytes, not equal to
   the email or display name (ignoring case), not a commonly used password (`must not be a commonly
@@ -189,22 +219,38 @@ Example `GET /api/v1/system/status` → `200`:
   whitespace, see `backend/src/main/resources/auth/common-passwords-NOTICE.md`); `displayName`
   trimmed, 3–30 characters, no control characters; `adultConfirmed` must be `true`. Rejected values
   are never echoed.
-- The email is lower-cased before the duplicate check and storage; an existing email (also a case
-  variant, also a concurrent request) → `409 EMAIL_ALREADY_REGISTERED`, without a session.
+- The email comes from the link (lower-cased when the registration was started). A concurrent
+  completion of the same address creates exactly one account; the others get `409`.
 - Other properties (`role`, `status`, `id`, …) are ignored. The password is stored only as a BCrypt
   hash and never logged or returned.
-- At most 10 attempts per client IP and hour → `429 TOO_MANY_ATTEMPTS` with `Retry-After`. Every
-  request that passes the CSRF check counts (`201`, `400`, `409`); the limit is checked before the
-  body, so the order is `403` → `429` → `400` → `409`. The client IP is the TCP peer; forwarded
-  headers are ignored unless a trusted proxy is configured.
-- The registration response deletes the `XSRF-TOKEN` cookie; the client calls `GET /api/v1/auth/csrf`
-  before its next unsafe request.
+- The client IP of every limit is the TCP peer; forwarded headers are ignored unless a trusted proxy
+  is configured. Neither step changes the session or the `XSRF-TOKEN` cookie.
 - **Closed registration:** with `APP_REGISTRATION_ENABLED=false` (server configuration only; the
   default is `true`, and `false` for the Render profile), every request that passes the CSRF check
   gets `403 REGISTRATION_DISABLED`. The order is then `403 CSRF_TOKEN_INVALID` →
   `403 REGISTRATION_DISABLED`. Nothing is counted, no body is read, no account or session is
   created. Login, logout and sessions are unaffected. The registration form shows "New registrations
   are currently closed" with a link to sign in.
+
+### Email verification of existing accounts (`POST /api/v1/auth/email-verification/confirm`, `…/resend`)
+
+- Player accounts created before V11 have no verified address. Their login with the right password
+  answers `403 EMAIL_NOT_VERIFIED` (a wrong password stays `401`), and the client offers
+  `POST /api/v1/auth/email-verification/resend` with `{ "email": "…", "language": "en" }`.
+- Resend answers `202` for every address: an active unverified player gets a verification link
+  (`<APP_PUBLIC_BASE_URL>/verify-email#token=…`), an address without an account a registration link
+  (while registration is open), every other address nothing. Limits: 20 per client IP and hour, 5 per
+  address and hour (shared with registration).
+- Confirm takes `{ "token": "…", "password": "<current password>" }` → `204`, **no session**. Wrong
+  password → `401 INVALID_CREDENTIALS`, counted with the login limits; the link stays valid. Disabled
+  account or other purpose → `400 VERIFICATION_LINK_INVALID`; already verified or used →
+  `409 VERIFICATION_LINK_USED`.
+- The bootstrap administrator is exempt: administrators sign in without a verified address.
+- Player sessions created before email verification was enforced end on their next request
+  (`401 SESSION_EXPIRED`); administrator sessions are unaffected.
+- Links carry their token in the URL fragment, are used only with an explicit `POST` (with the CSRF
+  token), and the token is removed from the address bar by the page at once. Opening a link changes
+  nothing.
 
 ### Login and logout (`POST /api/v1/auth/login`, `POST /api/v1/auth/logout`)
 
@@ -213,6 +259,8 @@ Example `GET /api/v1/system/status` → `200`:
 ```
 
 - Login `200` with `UserProfile`; a new session id in the session cookie, `XSRF-TOKEN` deleted.
+  Login is the only operation that creates a session. A player whose address is not verified gets
+  `403 EMAIL_NOT_VERIFIED` after the password check, without a session.
   `400 VALIDATION_FAILED` only for a missing email or password (or an email over 254 characters).
 - Every failed login (unknown email, wrong password, disabled account) is the same
   `401 INVALID_CREDENTIALS`. Failed logins are limited to 5 per account and client IP and 50 per
@@ -622,6 +670,15 @@ Example validation error (`400`):
   (`listRouletteRounds`) and the schema `RouletteRoundPage`, whose items are `RouletteSpinResult`.
   Designed and implemented in the same change, so it was never `planned`. No new error code; every
   existing operation is unchanged. Record: [`docs/plans/week-06.md`](plans/week-06.md).
+- **0.7.0 (email verification, 2026-12-05; local only, not committed yet):** registration starts with
+  the email only (`202 RegistrationAccepted`; `201`, the session and `409` are gone: breaking for the
+  registration client, updated in the same change), `POST /api/v1/auth/registration/complete`,
+  `POST /api/v1/auth/email-verification/confirm`, `POST /api/v1/auth/email-verification/resend`, the
+  schemas `EmailLanguage`, `RegistrationAccepted`, `CompleteRegistrationRequest`,
+  `RegistrationCompleted`, `ConfirmEmailVerificationRequest`, `ResendEmailVerificationRequest`, and the
+  codes `VERIFICATION_LINK_INVALID` (400), `EMAIL_NOT_VERIFIED` (403, also on login) and
+  `VERIFICATION_LINK_USED` (409). `EMAIL_ALREADY_REGISTERED` is no longer returned. Decisions:
+  [ADR-0009](decisions/0009-email-verification.md).
 
 ## Planned (from the implementation plan)
 

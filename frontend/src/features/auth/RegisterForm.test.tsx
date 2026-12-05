@@ -1,220 +1,130 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { alice, PASSWORD, upStatus } from '../../test/fixtures'
-import { csrfEndpoint, jsonResponse, noSession, problemResponse, signedIn, stubApi } from '../../test/http'
+import { describe, expect, it, vi } from 'vitest'
+import { upStatus } from '../../test/fixtures'
+import { csrfEndpoint, jsonResponse, noContent, noSession, problemResponse, stubApi } from '../../test/http'
 import { renderApp } from '../../test/renderApp'
 
-const REGISTER = 'POST /api/v1/auth/register'
+vi.mock('./resendCooldown', () => ({ RESEND_COOLDOWN_SECONDS: 3 }))
 
-function backend(register: Parameters<typeof stubApi>[0][string]) {
+const REGISTER = 'POST /api/v1/auth/register'
+const RESEND = 'POST /api/v1/auth/email-verification/resend'
+
+function backend(register: Parameters<typeof stubApi>[0][string], resend: Parameters<typeof stubApi>[0][string] = noContent) {
   return stubApi({
     'GET /api/v1/auth/csrf': csrfEndpoint(),
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     'GET /api/v1/users/me': noSession(),
     [REGISTER]: register,
+    [RESEND]: resend,
   })
 }
 
-async function fillIn(values: { email?: string; displayName?: string; password?: string; adult?: boolean } = {}) {
+async function start(email = 'alice@example.com') {
   const user = userEvent.setup()
-  const { email = 'alice@example.com', displayName = 'Alice', password = PASSWORD, adult = true } = values
   if (email) await user.type(screen.getByLabelText('Email'), email)
-  if (displayName) await user.type(screen.getByLabelText('Display name'), displayName)
-  if (password) await user.type(screen.getByLabelText('Password'), password)
-  if (adult) await user.click(screen.getByLabelText(/at least 18 years old/))
+  await user.click(screen.getByRole('button', { name: 'Send registration link' }))
   return user
 }
 
-describe('Registration', () => {
-  it('creates the account, signs the user in and shows the account without another login', async () => {
-    const api = backend(signedIn(alice, 201))
+describe('Registration start', () => {
+  it('asks for the email only, sends no password and shows the check-your-email page without signing in', async () => {
+    const api = backend(() => jsonResponse({ email: 'alice@example.com' }, 202))
     renderApp('/register')
     expect(screen.getByText(/cannot be bought, withdrawn or exchanged/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
 
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await start('  Alice@Example.com ')
 
-    // Back on the home page, signed in with the profile from the response: the header names the player,
-    // and the profile page shows the details (W2-16 as amended 2026-11-26: no account panel in the lobby).
-    const header = screen.getByRole('navigation', { name: 'Account' })
-    expect(await within(header).findByText('Alice')).toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
-    await user.click(within(header).getByRole('link', { name: 'My profile' }))
-    const account = await screen.findByRole('region', { name: 'Account details' })
-    expect(within(account).getByText('Alice')).toBeInTheDocument()
-    expect(within(account).getByText('alice@example.com')).toBeInTheDocument()
-    expect(within(account).getByText('Player')).toBeInTheDocument()
-    expect(within(account).getAllByText('2 November 2026')).toHaveLength(2)
-
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument()
+    expect(screen.getByText('If alice@example.com can receive one, a link is on its way.')).toBeInTheDocument()
     expect(api.requestsTo(REGISTER)).toEqual([
       expect.objectContaining({
         headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'csrf-1' }),
-        body: { email: 'alice@example.com', password: PASSWORD, displayName: 'Alice', adultConfirmed: true },
+        body: { email: 'Alice@Example.com', language: 'en' },
       }),
     ])
-    // A new token after the server deleted the old one; nothing about the user is kept in storage.
-    expect(api.requestsTo('GET /api/v1/auth/csrf')).toHaveLength(2)
+    // Not signed in: the header still offers sign-in, no new CSRF token was needed.
+    expect(screen.getByRole('navigation', { name: 'Account' })).toHaveTextContent('Sign in')
+    expect(api.requestsTo('GET /api/v1/auth/csrf')).toHaveLength(1)
     expect(localStorage).toHaveLength(0)
     expect(sessionStorage).toHaveLength(0)
-    expect(document.cookie).not.toContain(PASSWORD)
   })
 
-  it('checks every field before sending and focuses the first error', async () => {
-    const api = backend(signedIn(alice, 201))
+  it('checks the email before sending and focuses it', async () => {
+    const api = backend(() => jsonResponse({ email: 'x' }, 202))
     renderApp('/register')
-    const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await start('not-an-email')
 
-    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter your email address.')
-    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
+    expect(await screen.findByText('Enter a valid email address, e.g. alice@example.com.')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveFocus()
-    expect(screen.getByText('Enter a display name.')).toBeInTheDocument()
-    expect(screen.getByText('Enter a password.')).toBeInTheDocument()
-    expect(screen.getByText('Confirm that you are at least 18 years old.')).toBeInTheDocument()
     expect(api.requestsTo(REGISTER)).toHaveLength(0)
   })
 
-  it('applies the password policy of the server', async () => {
-    const api = backend(signedIn(alice, 201))
+  it('replaces the form when registration is closed', async () => {
+    backend(() => problemResponse(403, 'REGISTRATION_DISABLED'))
     renderApp('/register')
 
-    const user = await fillIn({ password: 'short' })
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(screen.getByText('Use at least 12 characters.')).toBeInTheDocument()
-
-    await user.clear(screen.getByLabelText('Password'))
-    await user.type(screen.getByLabelText('Password'), 'ALICE@example.com')
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(screen.getByText('Your password must not be your email address.')).toBeInTheDocument()
-
-    await user.clear(screen.getByLabelText('Password'))
-    await user.type(screen.getByLabelText('Password'), 'é'.repeat(37))
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(screen.getByText(/Use at most 72 bytes/)).toBeInTheDocument()
-    expect(api.requestsTo(REGISTER)).toHaveLength(0)
-  })
-
-  it('shows the field errors of the server next to the fields', async () => {
-    backend(() =>
-      problemResponse(400, 'VALIDATION_FAILED', {
-        errors: [
-          { field: 'displayName', message: 'must not contain control characters' },
-          { field: 'password', message: 'must not equal the display name' },
-        ],
-      }),
-    )
-    renderApp('/register')
-
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please correct the highlighted fields.')
-    expect(screen.getByLabelText('Display name')).toHaveAccessibleDescription(
-      expect.stringContaining('Must not contain control characters.'),
-    )
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
-      expect.stringContaining('Must not equal the display name.'),
-    )
-    expect(screen.getByLabelText('Display name')).toHaveFocus()
-
-    // Editing a field removes its error.
-    await user.type(screen.getByLabelText('Display name'), 'x')
-    expect(screen.queryByText('Must not contain control characters.')).not.toBeInTheDocument()
-  })
-
-  it('shows the rejection of a commonly used password, which only the server checks', async () => {
-    const api = backend(() =>
-      problemResponse(400, 'VALIDATION_FAILED', {
-        errors: [{ field: 'password', message: 'must not be a commonly used password' }],
-      }),
-    )
-    renderApp('/register')
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
-      expect.stringContaining('not a commonly used password'),
-    )
-
-    const user = await fillIn({ password: 'Password1234' })
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    // The list stays on the server, so the request is sent and its field error is shown.
-    expect(api.requestsTo(REGISTER)).toHaveLength(1)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please correct the highlighted fields.')
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
-      expect.stringContaining('Must not be a commonly used password.'),
-    )
-    expect(screen.getByLabelText('Password')).toHaveFocus()
-  })
-
-  it('reports an email that is already registered and links to sign in', async () => {
-    backend(() => problemResponse(409, 'EMAIL_ALREADY_REGISTERED'))
-    renderApp('/register')
-
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    expect(await screen.findByText('An account with this email already exists.')).toBeInTheDocument()
-    expect(within(screen.getByRole('alert')).getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login')
-  })
-
-  it('replaces the form when registration is closed, links to sign in and does not retry like a CSRF error', async () => {
-    const api = backend(() => problemResponse(403, 'REGISTRATION_DISABLED'))
-    renderApp('/register')
-
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await start()
 
     const closed = await screen.findByRole('region', { name: 'Registration is closed' })
-    expect(closed).toHaveTextContent('New registrations are currently closed. Existing accounts can still sign in.')
     expect(within(closed).getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login')
-    // Focus is not lost with the removed button, and nobody fills in the form again.
     expect(screen.getByRole('heading', { name: 'Registration is closed' })).toHaveFocus()
-    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
-    expect(api.requestsTo(REGISTER)).toHaveLength(1)
-
-    await user.click(within(closed).getByRole('link', { name: 'Go to sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
-  })
-
-  it('explains a backend that is still starting behind the proxy instead of a generic error', async () => {
-    backend(() => new Response('<!doctype html><title>Bad gateway</title>', { status: 502, headers: { 'Content-Type': 'text/html' } }))
-    renderApp('/register')
-
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('The server is starting up or temporarily unavailable.')
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
   })
 
   it('shows the waiting time of 429 and disables the form meanwhile', async () => {
     backend(() => problemResponse(429, 'TOO_MANY_ATTEMPTS', {}, { 'Retry-After': '3600' }))
     renderApp('/register')
 
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await start()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Too many registration attempts from this network. Try again in 60 minutes.',
     )
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send registration link' })).toBeDisabled()
   })
 
-  it('shows the pending request', async () => {
-    let respond: (response: Response) => void = () => undefined
-    backend(() => new Promise<Response>((resolve) => (respond = resolve)))
+  it('sends the email language of the interface', async () => {
+    const api = backend(() => jsonResponse({ email: 'ivan@example.com' }, 202))
     renderApp('/register')
+    const user = userEvent.setup()
+    await user.click(within(screen.getByRole('group', { name: 'Language' })).getByRole('button', { name: 'BG Български' }))
+    await user.type(screen.getByLabelText('Имейл'), 'ivan@example.com')
+    await user.click(screen.getByRole('button', { name: 'Изпратете линк за регистрация' }))
 
-    const user = await fillIn()
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Проверете имейла си' })).toBeInTheDocument()
+    expect(api.requestsTo(REGISTER)[0]?.body).toEqual({ email: 'ivan@example.com', language: 'bg' })
+  })
+})
 
-    const pending = await screen.findByRole('button', { name: 'Creating account…' })
-    expect(pending).toBeDisabled()
-    expect(screen.getByLabelText('Email')).toBeDisabled()
-    respond(problemResponse(500, 'INTERNAL_ERROR'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
+describe('Check your email', () => {
+  it('offers a new link after a cooldown and says the same whatever the answer', { timeout: 20_000 }, async () => {
+    // The cooldown is 3 s in this file (mocked above) instead of 60 s, so real timers can be used.
+    const api = backend(() => jsonResponse({ email: 'alice@example.com' }, 202))
+    renderApp('/register')
+    const user = await start()
+
+    const resend = await screen.findByRole('button', { name: 'Send a new link' })
+    expect(resend).toBeDisabled()
+    expect(screen.getByText(/You can request another link in \d+ s\./)).toBeInTheDocument()
+    await waitFor(() => expect(resend).toBeEnabled(), { timeout: 8000 })
+
+    await user.click(resend)
+
+    expect(await screen.findByText('A new link is on its way.')).toBeInTheDocument()
+    expect(api.requestsTo(RESEND)[0]?.body).toEqual({ email: 'alice@example.com', language: 'en' })
+    // The cooldown starts again.
+    expect(screen.getByRole('button', { name: 'Send a new link' })).toBeDisabled()
+  })
+
+  it('without an address offers to start again instead of a resend button', () => {
+    backend(() => jsonResponse({}, 202))
+    renderApp('/check-email')
+
+    expect(screen.getByText('If the address can receive one, a link is on its way.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send a new link' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Use a different address' })).toHaveAttribute('href', '/register')
   })
 })

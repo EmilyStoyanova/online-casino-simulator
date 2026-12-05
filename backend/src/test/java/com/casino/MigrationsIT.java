@@ -228,7 +228,7 @@ class MigrationsIT {
             assertThat(latest.info().applied()).filteredOn(info -> info.getVersion() != null)
                     .allMatch(info -> info.getState().isApplied() && !info.getState().isFailed())
                     .extracting(info -> info.getVersion().getVersion())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
             // Existing data is untouched, and the new tables are there.
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + COMPAT_SCHEMA + ".spring_session", Integer.class))
                     .isOne();
@@ -263,7 +263,10 @@ class MigrationsIT {
 
             flyway(null).migrate();
 
-            assertThat(jdbcTemplate.queryForMap("SELECT * FROM " + COMPAT_SCHEMA + ".users")).isEqualTo(before);
+            Map<String, Object> after = new java.util.HashMap<>(jdbcTemplate.queryForMap("SELECT * FROM " + COMPAT_SCHEMA + ".users"));
+            // V11 adds email_verified_at: NULL for an existing account (never verified automatically).
+            assertThat(after.remove("email_verified_at")).isNull();
+            assertThat(after).isEqualTo(before);
             assertThat(jdbcTemplate.queryForObject("SELECT principal_name FROM " + COMPAT_SCHEMA + ".spring_session", String.class))
                     .isEqualTo(alice.toString());
             assertThat(jdbcTemplate.queryForObject("SELECT attempt_count FROM " + COMPAT_SCHEMA + ".auth_throttle", Integer.class))

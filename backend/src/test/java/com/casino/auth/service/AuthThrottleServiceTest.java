@@ -26,7 +26,7 @@ class AuthThrottleServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-02T10:00:00Z");
     private static final ThrottleProperties PROPERTIES = new ThrottleProperties(
             new Limit(5, Duration.ofMinutes(15)), new Limit(50, Duration.ofMinutes(10)), new Limit(10, Duration.ofHours(1)),
-            null, true);
+            new Limit(5, Duration.ofHours(1)), new Limit(20, Duration.ofHours(1)), new Limit(30, Duration.ofHours(1)), null, true);
     private static final ThrottleKeys KEYS = new ThrottleKeys(PROPERTIES);
     private static final ThrottleKey ACCOUNT_IP = KEYS.loginAccountIp("alice@example.com", "203.0.113.7");
     private static final ThrottleKey IP = KEYS.loginIp("203.0.113.7");

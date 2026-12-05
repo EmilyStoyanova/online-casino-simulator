@@ -5,7 +5,7 @@
  * never send a spin again or change the settlement.
  */
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { newAccount } from './support/accounts'
+import { emailedLink, newAccount } from './support/accounts'
 import { queryDatabase } from './support/stack'
 
 interface SpinResult {
@@ -51,11 +51,23 @@ test('Bulgarian: register and sign in, play a round, read the wallet; switching 
   await expect(page.locator('html')).toHaveAttribute('lang', 'bg')
   await expect(page).toHaveTitle('Online Casino Simulator')
   await expect(page.getByRole('heading', { level: 1, name: 'Създайте своя профил' })).toBeVisible()
+  // Email verification: the start asks for the email only, the emailed link opens the completion page.
   await page.getByLabel('Имейл').fill(account.email)
+  await page.getByRole('button', { name: 'Изпратете линк за регистрация' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Проверете имейла си' })).toBeVisible()
+  await page.goto(await emailedLink(account.email, 'complete-registration'))
+  await expect(page.getByRole('heading', { level: 1, name: 'Завършете регистрацията си' })).toBeVisible()
   await page.getByLabel('Показвано име').fill(account.displayName)
   await page.getByLabel('Парола', { exact: true }).fill(account.password)
   await page.getByLabel('Потвърждавам, че съм навършил(а) 18 години.').check()
   await page.getByRole('button', { name: 'Регистрация' }).click()
+  const ready = page.getByRole('region', { name: 'Профилът ви е готов' })
+  await expect(ready).toBeVisible()
+  // No session yet: sign in with the address filled in.
+  await ready.getByRole('link', { name: 'Вход' }).click()
+  await expect(page.getByLabel('Имейл')).toHaveValue(account.email)
+  await page.getByLabel('Парола', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Вход', exact: true }).click()
   const accountNav = page.getByRole('navigation', { name: 'Профил' })
   await expect(accountNav.getByText(account.displayName)).toBeVisible()
 

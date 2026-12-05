@@ -4,11 +4,12 @@
 --   V7 = after it (V6 wallet tables, V7 wallets for existing players; the state since 2026-11-15),
 --   V8 = Week 4 ledger types (roulette stake and payout; no new table),
 --   V9 = Week 4 roulette rounds (tables roulette_rounds, roulette_bets),
---   V10 = Week 6 round history index (an index only; no new table).
+--   V10 = Week 6 round history index (an index only; no new table),
+--   V11 = email verification (users.email_verified_at; tables email_verification_tokens, email_outbox).
 -- Run: infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-migrations.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only; no row
 -- contents are read. MigrationCompatibilityIT runs these statements (without the psql line below) on
--- PostgreSQL 17 and 18 at V5, V7, V8, V9 and V10 (empty and with played rounds).
+-- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10 and V11 (empty and with played rounds).
 
 \conninfo
 
@@ -20,14 +21,15 @@ SELECT current_database() AS database, current_user AS role_name,
 
 -- 2. Every applied migration. Expected: success = t in every row; versions 1-5 before the
 --    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds,
---    1-10 with the round history index.
+--    1-10 with the round history index, 1-11 with email verification.
 SELECT installed_rank, version, description, type, success
 FROM flyway_schema_history
 ORDER BY installed_rank;
 
 -- 3. The state in one line. Expected: failed_migrations = 0 and schema_state
 --    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types',
---    'V9: Week 4 roulette rounds' or 'V10: Week 6 round history index'. Anything else: stop.
+--    'V9: Week 4 roulette rounds', 'V10: Week 6 round history index' or 'V11: email verification'.
+--    Anything else: stop.
 SELECT max(version::int) FILTER (WHERE success) AS schema_version,
        count(*) FILTER (WHERE NOT success) AS failed_migrations,
        CASE max(version::int) FILTER (WHERE success)
@@ -36,17 +38,19 @@ SELECT max(version::int) FILTER (WHERE success) AS schema_version,
            WHEN 8 THEN 'V8: Week 4 ledger types'
            WHEN 9 THEN 'V9: Week 4 roulette rounds'
            WHEN 10 THEN 'V10: Week 6 round history index'
+           WHEN 11 THEN 'V11: email verification'
            ELSE 'UNEXPECTED: stop and investigate'
        END AS schema_state
 FROM flyway_schema_history
 WHERE version IS NOT NULL;
 
 -- 4. The tables that this version must have. Expected: present = t in every row. The wallet tables
---    appear only from V6 on, the roulette tables from V9 on.
+--    appear only from V6 on, the roulette tables from V9 on, the email verification tables from V11 on.
 SELECT t.name, t.since_version, to_regclass(t.name) IS NOT NULL AS present
 FROM (VALUES ('flyway_schema_history', 1), ('spring_session', 2), ('spring_session_attributes', 2),
              ('users', 3), ('auth_throttle', 4), ('interests', 5), ('user_interests', 5),
-             ('wallets', 6), ('wallet_transactions', 6), ('roulette_rounds', 9), ('roulette_bets', 9)) AS t(name, since_version)
+             ('wallets', 6), ('wallet_transactions', 6), ('roulette_rounds', 9), ('roulette_bets', 9),
+             ('email_verification_tokens', 11), ('email_outbox', 11)) AS t(name, since_version)
 WHERE t.since_version <= (SELECT max(version::int) FROM flyway_schema_history WHERE success AND version IS NOT NULL)
 ORDER BY t.since_version, t.name;
 
@@ -57,7 +61,7 @@ WHERE table_schema = current_schema()
   AND table_type = 'BASE TABLE'
   AND table_name NOT IN ('flyway_schema_history', 'spring_session', 'spring_session_attributes', 'users',
                          'auth_throttle', 'interests', 'user_interests', 'wallets', 'wallet_transactions',
-                         'roulette_rounds', 'roulette_bets');
+                         'roulette_rounds', 'roulette_bets', 'email_verification_tokens', 'email_outbox');
 
 -- 6. Counts. Before the rollout: players is the number of wallets V7 will open (admins get none),
 --    and wallets/ledger_entries are NULL (the tables do not exist yet). After it: wallets = players

@@ -17,7 +17,10 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param loginAccountIp  failed logins per account and client IP (online guessing from one source)
  * @param loginIp         failed logins per client IP for any accounts (credential stuffing)
- * @param registerIp      registration attempts per client IP (mass registration, enumeration via {@code 409})
+ * @param registerIp      registration attempts per client IP (mass registration)
+ * @param emailRecipient  registration and resend requests per email address (emails one address receives)
+ * @param resendIp        resend requests per client IP
+ * @param verifyIp        uses of emailed links per client IP
  * @param secret          Base64-encoded HMAC key (at least 32 bytes) of the stored throttle keys, from
  *                        {@code APP_SECURITY_THROTTLE_SECRET}; validated by {@code ThrottleKeys}
  * @param ephemeralSecret tests only: without a {@code secret}, use a random key per application start
@@ -28,6 +31,9 @@ import org.springframework.validation.annotation.Validated;
 public record ThrottleProperties(@NotNull @Valid Limit loginAccountIp,
                                  @NotNull @Valid Limit loginIp,
                                  @NotNull @Valid Limit registerIp,
+                                 @NotNull @Valid Limit emailRecipient,
+                                 @NotNull @Valid Limit resendIp,
+                                 @NotNull @Valid Limit verifyIp,
                                  String secret,
                                  boolean ephemeralSecret) {
 
@@ -35,6 +41,7 @@ public record ThrottleProperties(@NotNull @Valid Limit loginAccountIp,
     @Override
     public String toString() {
         return "ThrottleProperties[loginAccountIp=" + loginAccountIp + ", loginIp=" + loginIp + ", registerIp=" + registerIp
+                + ", emailRecipient=" + emailRecipient + ", resendIp=" + resendIp + ", verifyIp=" + verifyIp
                 + ", secret=" + (secret == null || secret.isBlank() ? "<none>" : "<redacted>")
                 + ", ephemeralSecret=" + ephemeralSecret + "]";
     }

@@ -27,6 +27,11 @@ export const BACKEND_IPV6 = `http://[::1]:${BACKEND_PORT}`
 
 const CONTAINER = 'casino-e2e-pg'
 const DIR = join(tmpdir(), 'casino-e2e')
+/**
+ * Where the backend writes its emails (APP_EMAIL_PROVIDER=file): no email is ever sent by the tests. The
+ * files contain secret links; the teardown deletes this directory with the rest of the stack's state.
+ */
+export const MAIL_DIR = join(DIR, 'mail')
 const STATE = join(DIR, 'state.json')
 
 interface StackState {
@@ -107,6 +112,11 @@ export async function startBackend(overrides: Record<string, string> = {}): Prom
       APP_SECURITY_THROTTLE_SECRET: state.throttleSecret,
       SERVER_PORT: String(BACKEND_PORT),
       APP_CORS_ALLOWED_ORIGINS: FRONTEND_URL,
+      APP_PUBLIC_BASE_URL: FRONTEND_URL,
+      APP_EMAIL_PROVIDER: 'file',
+      APP_EMAIL_FILE_DIR: MAIL_DIR,
+      // Never reach Brevo, whatever the developer's environment contains.
+      BREVO_API_KEY: '',
       ...overrides,
     },
   })

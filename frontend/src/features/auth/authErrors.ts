@@ -14,13 +14,21 @@ export interface FormFailure {
   code?: string
 }
 
+const TOO_MANY = {
+  login: ['auth.error.tooManyLogin', 'auth.error.tooManyLoginWait'],
+  register: ['auth.error.tooManyRegister', 'auth.error.tooManyRegisterWait'],
+  link: ['auth.error.tooManyLink', 'auth.error.tooManyLinkWait'],
+} as const
+
 /** Turns a failed registration or login into messages. Decides on the Problem Details `code` only. */
-export function describeAuthFailure(error: unknown, action: 'login' | 'register'): FormFailure {
+export type AuthAction = 'login' | 'register' | 'link'
+
+export function describeAuthFailure(error: unknown, action: AuthAction): FormFailure {
   const failure = describe(error, action)
   return error instanceof ApiError && error.code !== undefined ? { ...failure, code: error.code } : failure
 }
 
-function describe(error: unknown, action: 'login' | 'register'): FormFailure {
+function describe(error: unknown, action: AuthAction): FormFailure {
   if (!(error instanceof ApiError)) {
     return { message: msg('error.unexpected'), fieldErrors: {} }
   }
@@ -32,16 +40,16 @@ function describe(error: unknown, action: 'login' | 'register'): FormFailure {
       return { message: msg('error.correctFields'), fieldErrors: serverFieldErrors(error) }
     case 'INVALID_CREDENTIALS':
       return { message: msg('auth.error.invalidCredentials'), fieldErrors: {} }
-    case 'EMAIL_ALREADY_REGISTERED':
-      return { message: msg('auth.error.emailTaken'), fieldErrors: { email: msg('auth.error.emailTakenField') } }
+    case 'EMAIL_NOT_VERIFIED':
+      return { message: msg('auth.error.emailNotVerified'), fieldErrors: {} }
+    case 'VERIFICATION_LINK_INVALID':
+      return { message: msg('auth.error.linkInvalid'), fieldErrors: {} }
+    case 'VERIFICATION_LINK_USED':
+      return { message: msg('auth.error.linkUsed'), fieldErrors: {} }
     case 'TOO_MANY_ATTEMPTS': {
       const seconds = error.retryAfterSeconds
-      const message =
-        seconds === undefined
-          ? msg(action === 'login' ? 'auth.error.tooManyLogin' : 'auth.error.tooManyRegister')
-          : msg(action === 'login' ? 'auth.error.tooManyLoginWait' : 'auth.error.tooManyRegisterWait', {
-              wait: formatWait(seconds),
-            })
+      const [plain, withWait] = TOO_MANY[action]
+      const message = seconds === undefined ? msg(plain) : msg(withWait, { wait: formatWait(seconds) })
       return { message, fieldErrors: {}, retryAfterSeconds: seconds }
     }
     case 'REGISTRATION_DISABLED':

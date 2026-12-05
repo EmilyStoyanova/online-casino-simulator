@@ -34,8 +34,8 @@ Root package `com.casino`. Each direct sub-package is a module:
 
 | Module | Responsibility | Week | Status |
 |---|---|---|---|
-| `common` | Shared kernel: web/OpenAPI config, clock, platform status, API error format | 1 | implemented |
-| `auth` | Registration, login/logout (session cookies), password hashing, roles PLAYER/ADMIN | 2 | implemented |
+| `common` | Shared kernel: web/OpenAPI config, clock, platform status, API error format; `common.email`: transactional email delivery (`EmailSender`: Brevo REST API with `RestClient`, or local files), provider-neutral | 1 | implemented; `common.email` local only (email verification, not committed yet) |
+| `auth` | Registration, login/logout (session cookies), password hashing, roles PLAYER/ADMIN; email verification: emailed link tokens (hash only), the transactional email outbox and its worker, the email texts ([ADR-0009](decisions/0009-email-verification.md)) | 2 | implemented; email verification local only, not committed yet |
 | `user` | Accounts, profile, educational interests (UI preferences from Week 6) | 2 | implemented |
 | `wallet` | Balances, immutable transaction ledger, idempotency ([below](#wallet-module-week-3)) | 3 | implemented, on `main`, deployed to staging |
 | `game` | Roulette engine (CSPRNG), bets, rounds, settlement via `wallet` ([below](#game-module-week-4)) | 4 | implemented (W4-04 to W4-08): rules, secure wheel, round persistence, atomic spin service and `POST /api/v1/games/roulette/spins`; on `main` since PR #10, **not deployed**. Round history `GET /api/v1/games/roulette/history` (W6-1, V10), on `main`, not deployed ([`docs/plans/week-04.md`](plans/week-04.md)) |
