@@ -64,6 +64,7 @@ each value directly from its source, never through a chat, a ticket, a commit or
 | `APP_SECURITY_THROTTLE_SECRET` | A **new** value, different from every local one (see below) | **yes** |
 | `APP_REGISTRATION_ENABLED` | `false` until the deployment is verified ([registrations](#registrations-on-a-public-url)) | no |
 | `APP_CORS_ALLOWED_ORIGINS` | Only once the Vercel project exists: its exact production origin, e.g. `https://online-casino-simulator.vercel.app` ([frontend](#frontend-on-vercel-same-origin-api-rewrite)) | no |
+| `APP_SECURITY_ORIGIN_SECRET` | The origin secret that the Vercel rewrite sends as `X-Origin-Secret` (same value as Vercel's `ORIGIN_SECRET`); comma-separated during a rotation ([client address](#client-address)) | **yes** |
 
 Do not set the following:
 - `PORT`: Render provides it (10000).
@@ -178,6 +179,14 @@ created.
 
 ## Client address
 
+**Since 2026-12-06 (B1 of [production-rollout.md](../production-rollout.md#41-client-address-behind-vercel-and-render-b1)):**
+requests that carry the Vercel rewrite's secret (`X-Origin-Secret`, `APP_SECURITY_ORIGIN_SECRET`)
+use the left-most `X-Forwarded-For` entry, which Vercel overwrites with the visitor's address, as the
+client address (`TrustedProxyClientAddressFilter`). Every other request, including requests sent to
+Render directly with forged headers, keeps the TCP peer as described below. Without the variable
+nothing changes. The rest of this section describes the behaviour without the secret; the access-log
+diagnostic stays available if the real path ever behaves differently.
+
 Login and registration throttling count attempts per client address (`request.getRemoteAddr()`).
 Behind Render, the profile `render` **ignores every forwarded header**:
 - `X-Forwarded-For`, `X-Forwarded-Proto`, `Forwarded`;
@@ -282,7 +291,7 @@ Tomcat runs at most 50 request threads, and the Neon pool has 5 connections.
 |---|---|
 | TLS | Render terminates HTTPS and redirects HTTP (301) before forwarding. `app.security.https-only` sends HSTS on every response, because requests arrive as plain HTTP and `request.isSecure()` is false. |
 | Reverse proxy | `forward-headers-strategy=none`: no forwarded header is trusted ([client address](#client-address)). `framework` is rejected at start-up; `native` needs an exact proxy list. |
-| Client IP for throttling | The TCP peer (Render's proxy), shared by all clients until the proxy chain has been verified ([client address](#client-address)). Forged headers do not change it (tested). |
+| Client IP for throttling | With `APP_SECURITY_ORIGIN_SECRET`: the visitor's address for requests through the Vercel rewrite (valid `X-Origin-Secret`), IPv6 per /64; otherwise the TCP peer (Render's proxy), shared by every client that bypasses Vercel. Forged headers never choose the address (`TrustedProxyThrottlingIT`, `RenderProxyIT`). |
 | Session cookie | `__Host-SESSION`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (tested in the container). Sessions in Neon survive restarts (tested). |
 | CSRF | Unchanged (`csrf.spa()`, ADR-0006). The `XSRF-TOKEN` cookie is always `Secure` with `app.security.https-only` (tested). |
 | CORS | No origin allowed by default on Render, and `localhost` is rejected (tested). `APP_CORS_ALLOWED_ORIGINS` = the exact Vercel production origin, needed for sign-in through the rewrite; preview origins and wildcards are never added (`VercelProxyIT`). |

@@ -66,12 +66,19 @@ provider being up.
 - Breaking API change (0.7.0) for the registration client; the frontend changed in the same change.
 - New migration V11 (`users.email_verified_at`, `email_verification_tokens`, `email_outbox`); the planned
   `user_preferences` migration moves to V12.
-- **Click tracking (blocker for a public deployment).** Brevo rewrites hyperlinks for click tracking and
-  documents no self-service option to turn it off for transactional emails (only anonymised tracking,
-  or disabling on request for some accounts). A tracking redirect receives the whole link, including the
-  fragment and its token. The emails therefore also show the link as plain text outside any hyperlink,
-  and `contactPixelTrackingConsent=false` is sent. Before a public deployment the delivered links must
-  be checked in a separately approved manual test, and the exposure of tokens to the tracking service
-  must be resolved (tracking disabled for the account, or an accepted residual risk).
+- **Click tracking and content retention (blocker for public registration; decision D1 open).** Brevo
+  rewrites hyperlinks for click tracking and documents no per-message switch (only account-level
+  changes on request). Confirmed with the real account on 2026-12-06: every HTML hyperlink points to
+  Brevo's redirector, which holds the whole link including the fragment and its token from the moment
+  the email is sent; the link printed as text is intact; no tracking pixel is added
+  (`contactPixelTrackingConsent=false`). Brevo also keeps the sent content, and it can be read back
+  through the API with the backend's own restricted key. Anyone who obtains a **registration** link
+  that way (a holder of the key, of the Brevo account, Brevo or an attacker inside it) can use it before
+  the address owner and create the account for that address with their own password; the owner then
+  sees "Link already used" and, without a password reset, needs an administrator. Verification links
+  also require the current password and cannot be misused this way. The risk, the controls and the
+  options are in [production-rollout.md §9](../../infrastructure/production-rollout.md#9-click-tracking-and-content-retention-risk);
+  it is **not accepted** until the owner decides explicitly, and public registration stays closed until
+  then.
 - Without a custom sending domain, Brevo replaces a free-mail sender address and deliverability is
-  limited; a custom domain with DKIM/DMARC is needed before public use.
+  limited; a custom domain with DKIM/DMARC would improve it (not required: owner decision, 2026-12-06).

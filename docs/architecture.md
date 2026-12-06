@@ -722,8 +722,11 @@ part of 8. Items 2–4 remain per environment, and items 5–6 wait for the veri
 5. `SERVER_FORWARD_HEADERS_STRATEGY=native` together with an explicit
    `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` that matches only the platform's proxies. Spring Boot's
    default would trust all private address ranges, and the backend refuses to start without the list.
-   Render does not document its proxy addresses: until they have been verified from its logs, the
-   profile `render` uses `none`, and all clients share the proxy's address for throttling.
+   Render does not document its proxy addresses, so the profile `render` uses `none`. Instead, requests
+   through the Vercel rewrite carry an origin secret (`X-Origin-Secret`, `APP_SECURITY_ORIGIN_SECRET`)
+   and only they use the left-most `X-Forwarded-For` entry, written by Vercel, as the client address;
+   all other requests keep the proxy's address (`TrustedProxyClientAddressFilter`,
+   [production-rollout.md §4.1](../infrastructure/production-rollout.md#41-client-address-behind-vercel-and-render-b1)).
 6. Verify behind the proxy: the client IP is the right-most untrusted `X-Forwarded-For` entry,
    `request.isSecure()` is `true`, and the cookies carry `Secure`; add a smoke test for the cookie
    attributes over HTTPS.

@@ -2,63 +2,81 @@ import { describe, expect, it } from 'vitest'
 import vercelJson from '../vercel.json?raw'
 
 /**
- * The Vercel deployment (`vercel.json`): the SPA and its API on one origin. `/api/*` is rewritten to the
- * backend on Render, everything else that is not a built file to `index.html` (React Router).
+ * The Vercel deployment (`vercel.json`): the SPA and its API on one origin. `/api/*` is proxied to the
+ * backend on Render, everything else that is not a built file is served `index.html` (React Router).
  *
- * The sources are plain regular expressions without named parameters, so they mean the same here as in
- * Vercel's path-to-regexp (which matches the whole path, case-insensitively, with an optional trailing
- * slash). Vercel serves built files before it applies rewrites, and the first matching rewrite wins.
+ * The configuration uses `routes`, because only routes can set a request header (the origin secret):
+ * Vercel evaluates them in order; a matching route with `continue` adds its response headers and goes
+ * on, a matching route with `dest` ends the routing; `{ "handle": "filesystem" }` serves built files, so
+ * the routes after it apply only to paths without a file. `src` is a regular expression, matched without
+ * regard to case. Vercel does not allow `routes` together with `rewrites` or `headers`.
  */
-interface Rule {
-  source: string
-  destination: string
+interface Transform {
+  type: string
+  op: string
+  target: { key: string }
+  args: string
+  env?: string[]
 }
-interface HeaderRule {
-  source: string
-  headers: { key: string; value: string }[]
+interface Route {
+  src?: string
+  dest?: string
+  headers?: Record<string, string>
+  continue?: boolean
+  handle?: string
+  transforms?: Transform[]
 }
 interface VercelConfig {
-  rewrites: Rule[]
-  headers: HeaderRule[]
+  routes: Route[]
   [key: string]: unknown
 }
 
 const config = JSON.parse(vercelJson) as VercelConfig
 const BACKEND = 'https://online-casino-simulator.onrender.com'
-/** Files of the production build (`dist`), served before any rewrite. */
+/** Files of the production build (`dist`). */
 const BUILT_FILES = new Set(['/index.html', '/assets/index-a1b2c3.js', '/assets/index-d4e5f6.css'])
 
-function matcher(source: string): RegExp {
-  return new RegExp(`^${source}/?$`, 'i')
+interface Served {
+  /** A built file, a destination, or `undefined` (404). */
+  target: string | undefined
+  /** Response headers, lower-case names. */
+  headers: Record<string, string>
+  /** The route that ended the routing, if any. */
+  route: Route | undefined
 }
 
-/** What Vercel serves for `path`: a built file, a rewrite destination, or `undefined` (404). */
-function route(path: string): string | undefined {
-  if (BUILT_FILES.has(path)) return path
-  for (const { source, destination } of config.rewrites) {
-    const match = matcher(source).exec(path)
-    if (match) {
-      return destination.replace(/\$(\d+)/g, (_, group: string) => match[Number(group)] ?? '')
-    }
-  }
-  return undefined
-}
-
-function headersFor(path: string): Record<string, string> {
+/** What Vercel serves for `path`. */
+function serve(path: string): Served {
   const headers: Record<string, string> = {}
-  for (const rule of config.headers) {
-    if (matcher(rule.source).test(path)) {
-      for (const { key, value } of rule.headers) headers[key.toLowerCase()] = value
+  for (const route of config.routes) {
+    if (route.handle === 'filesystem') {
+      if (BUILT_FILES.has(path)) return { target: path, headers, route: undefined }
+      continue
+    }
+    const match = new RegExp(route.src ?? '', 'i').exec(path)
+    if (!match) continue
+    for (const [key, value] of Object.entries(route.headers ?? {})) headers[key.toLowerCase()] = value
+    if (route.continue) continue
+    if (route.dest !== undefined) {
+      const target = route.dest.replace(/\$(\d+)/g, (_, group: string) => match[Number(group)] ?? '')
+      return { target, headers, route }
     }
   }
-  return headers
+  return { target: undefined, headers, route: undefined }
 }
 
-describe('vercel.json rewrites', () => {
+const route = (path: string) => serve(path).target
+const headersFor = (path: string) => serve(path).headers
+const routesWithDestination = () => config.routes.filter((r) => r.dest !== undefined)
+
+describe('vercel.json routing', () => {
   it.each([
     '/api/v1/auth/csrf',
     '/api/v1/auth/login',
     '/api/v1/auth/logout',
+    '/api/v1/auth/register',
+    '/api/v1/auth/registration/complete',
+    '/api/v1/auth/email-verification/confirm',
     '/api/v1/users/me',
     '/api/v1/system/status',
     '/api/v1/interests',
@@ -71,6 +89,9 @@ describe('vercel.json rewrites', () => {
       '/',
       '/login',
       '/register',
+      '/check-email',
+      '/complete-registration',
+      '/verify-email',
       '/profile',
       '/profile/',
       '/roulette',
@@ -93,16 +114,53 @@ describe('vercel.json rewrites', () => {
     expect(route('/assets/missing.js')).toBeUndefined()
   })
 
-  it('serves built files directly and checks the API rule before the SPA fallback', () => {
+  it('serves built files directly and checks the API route before the SPA fallback', () => {
     expect(route('/assets/index-a1b2c3.js')).toBe('/assets/index-a1b2c3.js')
-    expect(config.rewrites.map((rule) => rule.destination)).toEqual([`${BACKEND}/api/$1`, '/index.html'])
+    expect(routesWithDestination().map((r) => r.dest)).toEqual([`${BACKEND}/api/$1`, '/index.html'])
+    const filesystem = config.routes.findIndex((r) => r.handle === 'filesystem')
+    expect(config.routes.findIndex((r) => r.dest === '/index.html')).toBeGreaterThan(filesystem)
   })
 
   it('proxies to one fixed HTTPS backend and only under /api', () => {
-    const external = config.rewrites.filter((rule) => /^[a-z]+:/i.test(rule.destination))
+    const external = routesWithDestination().filter((r) => /^[a-z]+:/i.test(r.dest ?? ''))
     expect(external).toHaveLength(1)
-    expect(new URL(external[0]?.destination.replace('$1', 'x') ?? '').origin).toBe(BACKEND)
-    expect(external[0]?.destination.startsWith(`${BACKEND}/api/`)).toBe(true)
+    expect(new URL(external[0]?.dest?.replace('$1', 'x') ?? '').origin).toBe(BACKEND)
+    expect(external[0]?.dest?.startsWith(`${BACKEND}/api/`)).toBe(true)
+  })
+
+  it('uses routes only: Vercel rejects them together with rewrites or headers', () => {
+    expect(config).not.toHaveProperty('rewrites')
+    expect(config).not.toHaveProperty('headers')
+    expect(config).not.toHaveProperty('redirects')
+  })
+})
+
+describe('vercel.json origin secret', () => {
+  it('sets X-Origin-Secret on proxied API requests from the ORIGIN_SECRET environment variable', () => {
+    const served = serve('/api/v1/auth/login')
+    expect(served.route?.transforms).toEqual([
+      {
+        type: 'request.headers',
+        op: 'set', // replaces any value a visitor sends
+        target: { key: 'x-origin-secret' },
+        args: '$ORIGIN_SECRET',
+        env: ['ORIGIN_SECRET'],
+      },
+    ])
+  })
+
+  it('sends the secret nowhere else and never as a response header', () => {
+    const withTransforms = config.routes.filter((r) => r.transforms !== undefined)
+    expect(withTransforms).toHaveLength(1)
+    expect(withTransforms[0]?.dest?.startsWith(`${BACKEND}/api/`)).toBe(true)
+    for (const path of ['/', '/login', '/assets/index-a1b2c3.js', '/api/v1/auth/login']) {
+      expect(Object.keys(headersFor(path)).filter((key) => key.includes('secret')), path).toEqual([])
+    }
+  })
+
+  it('contains no secret value: only the name of the Vercel environment variable', () => {
+    const withoutReference = vercelJson.replaceAll('$ORIGIN_SECRET', '').replaceAll('"ORIGIN_SECRET"', '').replaceAll('x-origin-secret', '')
+    expect(withoutReference).not.toMatch(/VITE_|secret|password|token/i)
   })
 })
 
@@ -118,23 +176,25 @@ describe('vercel.json headers', () => {
   })
 
   it('protects the pages with a strict Content-Security-Policy', () => {
-    const csp = headersFor('/login')['content-security-policy'] ?? ''
-    const directives = Object.fromEntries(
-      csp.split(';').map((directive) => {
-        const [name = '', ...values] = directive.trim().split(/\s+/)
-        return [name, values.join(' ')]
-      }),
-    )
+    for (const path of ['/login', '/complete-registration', '/verify-email', '/assets/index-a1b2c3.js']) {
+      const csp = headersFor(path)['content-security-policy'] ?? ''
+      const directives = Object.fromEntries(
+        csp.split(';').map((directive) => {
+          const [name = '', ...values] = directive.trim().split(/\s+/)
+          return [name, values.join(' ')]
+        }),
+      )
 
-    expect(directives).toMatchObject({
-      'default-src': "'self'",
-      'script-src': "'self'",
-      'connect-src': "'self'",
-      'object-src': "'none'",
-      'base-uri': "'none'",
-      'frame-ancestors': "'none'",
-    })
-    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/)
+      expect(directives, path).toMatchObject({
+        'default-src': "'self'",
+        'script-src': "'self'",
+        'connect-src': "'self'",
+        'object-src': "'none'",
+        'base-uri': "'none'",
+        'frame-ancestors': "'none'",
+      })
+      expect(csp, path).not.toMatch(/unsafe-inline|unsafe-eval|\*/)
+    }
   })
 
   it('sends no referrer to other sites but keeps the Origin of same-origin POSTs', () => {
@@ -163,6 +223,5 @@ describe('vercel.json build', () => {
     // Variables belong in the dashboard; VITE_* ones end up in the public bundle.
     expect(config).not.toHaveProperty('env')
     expect(config).not.toHaveProperty('build')
-    expect(vercelJson).not.toMatch(/VITE_|secret|password|token/i)
   })
 })

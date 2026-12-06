@@ -33,6 +33,14 @@ into `main` updates the frontend. Week 3 does not change the frontend; its backe
 
 ### Rewrites
 
+**Since 2026-12-06 `vercel.json` uses `routes`** (the same paths, destinations and headers as the two
+tables below), because only routes can set a request header: the `/api/*` route sets
+`x-origin-secret` from the environment variable `ORIGIN_SECRET`, so that the backend can trust the
+visitor's address that Vercel forwards
+([production-rollout.md §4.1](../production-rollout.md#41-client-address-behind-vercel-and-render-b1)).
+`vercelConfig.test.ts` evaluates the routes in Vercel's order (header routes with `continue`, then
+built files, then the SPA fallback).
+
 Order matters: Vercel serves built files first, then applies the first matching rewrite.
 
 | # | Source | Destination | Why |
@@ -79,13 +87,17 @@ After the project exists:
 | Settings → Deployment Protection → **Vercel Authentication** | **Standard Protection** (the default): preview deployments need a Vercel login, production is public |
 | Settings → Domains | note the exact production domain, for example `https://online-casino-simulator.vercel.app` |
 
-**Environment variables: none.** In particular:
+**Environment variables: only `ORIGIN_SECRET`** (Production, *Sensitive*): the origin secret that the
+`/api/*` route sends to the backend; the same value as Render's `APP_SECURITY_ORIGIN_SECRET`. It is
+read by Vercel's router at runtime, never by the build, so it never reaches the JavaScript bundle.
+Creation and rotation: [production-rollout.md §4.1](../production-rollout.md#41-client-address-behind-vercel-and-render-b1).
+No other variable. In particular:
 - **Do not set `VITE_API_BASE_URL`.** Empty means same origin through the rewrite. A Render URL there
   would make every API call cross-site: the browser would no longer send the session cookie, and
   JavaScript could not read `XSRF-TOKEN`, so sign-in would fail.
 - `VITE_DEV_PROXY_TARGET` is for the local dev server only.
 - Every `VITE_*` value is compiled into the public JavaScript bundle. Never put secrets there. The
-  frontend needs no secrets at all: no database, Neon or Render values belong in Vercel.
+  frontend code needs no secrets at all: no database, Neon or Render values belong in Vercel.
 
 **Deployments.** Importing the repository deploys it immediately. After that, Vercel builds
 `main` as production and every pushed branch as a protected preview. To deploy only on purpose,

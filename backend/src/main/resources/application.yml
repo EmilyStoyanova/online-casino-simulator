@@ -116,6 +116,11 @@ app:
     session:
       # Maximum lifetime of a signed-in session, however active (AbsoluteSessionTimeoutFilter).
       absolute-timeout: ${APP_SESSION_ABSOLUTE_TIMEOUT:12h}
+    # Secret header values of the Vercel rewrite (X-Origin-Secret, comma-separated for rotation). Only
+    # requests that carry one use the left-most X-Forwarded-For entry (written by Vercel) as the client
+    # address; all others keep the TCP peer. Empty = off (local development). Never committed.
+    trusted-proxy:
+      secrets: ${APP_SECURITY_ORIGIN_SECRET:}
     # Fixed-window limits of login and registration throttling (week-02.md §7.7). The IP limit is
     # generous because of shared networks (NAT). Ended windows are deleted hourly.
     throttle:
