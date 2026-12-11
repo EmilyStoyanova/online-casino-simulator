@@ -17,16 +17,19 @@ test('a registration link creates the account once, never signs in, and a used l
   expect(queryDatabase("select count(*), bool_and(email_verified_at is not null) from users where email = :'email'", { email: account.email })[0])
     .toEqual(['1', 't'])
 
-  // The same link again: "already used", still no session, nothing changed.
+  // The same link again: "already used" as soon as the page opens, without the form; still no session,
+  // nothing changed, and no completion is even attempted.
+  const completions: number[] = []
+  page.on('response', (r) => {
+    if (r.request().method() === 'POST' && r.url().endsWith('/api/v1/auth/registration/complete')) completions.push(r.status())
+  })
   const link = await emailedLink(account.email, 'complete-registration')
   await page.goto(link)
-  await page.getByLabel('Display name').fill('Mallory')
-  await page.getByLabel('Password', { exact: true }).fill('another-password-4711')
-  await page.getByLabel(/at least 18 years old/).check()
-  await page.getByRole('button', { name: 'Create account' }).click()
   const used = page.getByRole('region', { name: 'Link already used' })
   await expect(used).toBeVisible()
   await expect(used.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByLabel('Display name')).toHaveCount(0)
+  expect(completions).toEqual([])
   expect((await context.cookies()).some((cookie) => cookie.name === 'SESSION')).toBe(false)
   expect(queryDatabase("select display_name from users where email = :'email'", { email: account.email })).toEqual([[account.displayName]])
 
@@ -52,6 +55,8 @@ test('opening a link changes nothing until the form is submitted', async ({ page
   await page.goto(link)
   await expect(page.getByRole('heading', { level: 1, name: 'Finish your registration' })).toBeVisible()
   await expect(page).toHaveURL(/\/complete-registration$/)
+  // The page checked the link read-only and shows the form; the link is still unused.
+  await expect(page.getByLabel('Display name')).toBeVisible()
 
   expect(queryDatabase("select count(*) from users where email = :'email'", { email: account.email })).toEqual([['0']])
   expect(queryDatabase("select count(*) from email_verification_tokens where email = :'email' and consumed_at is null",

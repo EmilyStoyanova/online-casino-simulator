@@ -1,5 +1,6 @@
 package com.casino.auth.controller;
 
+import com.casino.auth.dto.CheckEmailLinkRequest;
 import com.casino.auth.dto.CompleteRegistrationRequest;
 import com.casino.auth.dto.ConfirmEmailVerificationRequest;
 import com.casino.auth.dto.RegistrationCompleted;
@@ -57,6 +58,42 @@ class EmailVerificationController {
     RegistrationCompleted completeRegistration(@Valid @RequestBody CompleteRegistrationRequest request,
                                                @Parameter(hidden = true) HttpServletRequest httpRequest) {
         return new RegistrationCompleted(verificationService.completeRegistration(request, httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping(path = "/registration/check", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "checkRegistrationLink", summary = "Check a registration link without using it",
+            security = @SecurityRequirement(name = "csrfHeader"))
+    @ApiResponse(responseCode = "204", description = "The link can be used")
+    @ApiResponse(responseCode = "400", description = "Invalid request or link",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or registration is closed",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "409", description = "The link was already used",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "429", description = "Too many link uses",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    void checkRegistrationLink(@Valid @RequestBody CheckEmailLinkRequest request,
+                               @Parameter(hidden = true) HttpServletRequest httpRequest) {
+        verificationService.checkRegistrationLink(request.token(), httpRequest.getRemoteAddr());
+    }
+
+    @PostMapping(path = "/email-verification/check", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "checkEmailVerificationLink", summary = "Check an email verification link without using it",
+            security = @SecurityRequirement(name = "csrfHeader"))
+    @ApiResponse(responseCode = "204", description = "The link can be used")
+    @ApiResponse(responseCode = "400", description = "Invalid request or link",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "409", description = "The link was already used",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "429", description = "Too many link uses",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    void checkEmailVerificationLink(@Valid @RequestBody CheckEmailLinkRequest request,
+                                    @Parameter(hidden = true) HttpServletRequest httpRequest) {
+        verificationService.checkVerificationLink(request.token(), httpRequest.getRemoteAddr());
     }
 
     @PostMapping(path = "/email-verification/confirm", consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -128,6 +128,8 @@ class OpenApiContractIT {
                 "POST /api/v1/auth/registration/complete",
                 "POST /api/v1/auth/email-verification/confirm",
                 "POST /api/v1/auth/email-verification/resend",
+                "POST /api/v1/auth/registration/check",
+                "POST /api/v1/auth/email-verification/check",
                 "POST /api/v1/auth/login",
                 "POST /api/v1/auth/logout",
                 "GET /api/v1/interests",
@@ -354,6 +356,45 @@ class OpenApiContractIT {
             }
             assertConformsToContract(COMPLETE, "POST", jsonPost(COMPLETE,
                     EmailFlow.completeBody("B".repeat(43), "correct-horse-battery", "Contract", true), "192.0.2.11").with(csrf), 429);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
+    void linkChecksRespondAccordingToContract() throws Exception {
+        String password = "correct-horse-battery";
+        new TestAccounts(jdbcTemplate, passwordEncoder).unverified("checked@example.com", password);
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        EmailFlow flow = new EmailFlow(mockMvc, worker, mail);
+        try {
+            flow.register("newcomer@example.com", "192.0.2.14");
+            String registration = flow.deliverToken("newcomer@example.com");
+            flow.resend("checked@example.com", "192.0.2.14");
+            String verification = flow.deliverToken("checked@example.com");
+            String[][] links = {{EmailFlow.CHECK_REGISTRATION, registration}, {EmailFlow.CHECK_VERIFICATION, verification}};
+            for (String[] link : links) {
+                String body = "{\"token\":\"" + link[1] + "\"}";
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], body, "192.0.2.14").with(csrf), 204);
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], "{\"token\":\"x\"}", "192.0.2.14").with(csrf), 400);
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], "{\"token\":\"" + "D".repeat(43) + "\"}",
+                        "192.0.2.14").with(csrf), 400);
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], body, "192.0.2.14"), 403);
+            }
+            assertThat(flow.complete(registration, password, "Newcomer", "192.0.2.15").getStatus()).isEqualTo(201);
+            assertThat(flow.confirm(verification, password, "192.0.2.15").getStatus()).isEqualTo(204);
+            for (String[] link : links) {
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], "{\"token\":\"" + link[1] + "\"}", "192.0.2.14")
+                        .with(csrf), 409);
+            }
+            // Checks count towards the 30 link uses per IP and hour: 30 from a fresh address, then 429.
+            for (int i = 0; i < 30; i++) {
+                perform(jsonPost(EmailFlow.CHECK_VERIFICATION, "{\"token\":\"" + "E".repeat(43) + "\"}", "192.0.2.16").with(csrf));
+            }
+            for (String[] link : links) {
+                assertConformsToContract(link[0], "POST", jsonPost(link[0], "{\"token\":\"" + "E".repeat(43) + "\"}", "192.0.2.16")
+                        .with(csrf), 429);
+            }
         } finally {
             testDatabase.reset();
         }

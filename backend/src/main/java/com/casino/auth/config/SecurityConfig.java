@@ -64,7 +64,8 @@ public class SecurityConfig {
                         // Public operations of openapi.yaml (`security: []`).
                         .requestMatchers("/api/v1/system/status", "/api/v1/auth/csrf", "/api/v1/auth/register",
                                 "/api/v1/auth/registration/complete", "/api/v1/auth/email-verification/confirm",
-                                "/api/v1/auth/email-verification/resend",
+                                "/api/v1/auth/email-verification/resend", "/api/v1/auth/registration/check",
+                                "/api/v1/auth/email-verification/check",
                                 "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/interests").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // API documentation (development; disabled in production in Week 12).

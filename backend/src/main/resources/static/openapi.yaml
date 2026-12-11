@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.7.0
+  version: 0.8.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -367,6 +367,135 @@ paths:
                 code: REGISTRATION_DISABLED
                 detail: New registrations are currently closed.
                 instance: /api/v1/auth/registration/complete
+        '409':
+          $ref: '#/components/responses/VerificationLinkUsed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/registration/check:
+    post:
+      tags: [Authentication]
+      operationId: checkRegistrationLink
+      summary: Check a registration link without using it
+      description: |
+        Tells the completion page, before the user fills in the form, whether the registration link
+        can still be used. **Read-only**: the link is not used up, no account is created and no
+        session is started. The answer is a hint; `POST /api/v1/auth/registration/complete` checks
+        everything again, atomically.
+
+        `204` when the link can be used. A link that was already used, or whose address has an
+        account meanwhile, returns `409 VERIFICATION_LINK_USED`; an unknown, expired or malformed
+        token `400 VERIFICATION_LINK_INVALID` (a malformed one `400 VALIDATION_FAILED`). The token
+        comes from the URL fragment and is sent only in this request body.
+
+        Public, but requires a CSRF token. Counts towards the limit of 30 link confirmations per
+        client IP and hour (`429`). While registration is closed, `403 REGISTRATION_DISABLED`.
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailLinkCheckRequest'
+            example:
+              token: 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      responses:
+        '204':
+          description: The link can be used; show the completion form
+        '400':
+          description: |
+            An invalid property (`VALIDATION_FAILED`), an unreadable request (`MALFORMED_REQUEST`) or an
+            unknown or expired link (`VERIFICATION_LINK_INVALID`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                code: VERIFICATION_LINK_INVALID
+                detail: The link is invalid or has expired. Request a new one.
+                instance: /api/v1/auth/registration/check
+        '403':
+          description: |
+            The `X-XSRF-TOKEN` header is missing or does not match the `XSRF-TOKEN` cookie
+            (`CSRF_TOKEN_INVALID`), or registration is closed (`REGISTRATION_DISABLED`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Forbidden
+                status: 403
+                code: REGISTRATION_DISABLED
+                detail: New registrations are currently closed.
+                instance: /api/v1/auth/registration/check
+        '409':
+          $ref: '#/components/responses/VerificationLinkUsed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/email-verification/check:
+    post:
+      tags: [Authentication]
+      operationId: checkEmailVerificationLink
+      summary: Check an email verification link without using it
+      description: |
+        Tells the verification page, before it asks for the password, whether the link can still be
+        used. **Read-only**: the link is not used up, the account is not verified and no session is
+        started; the password is checked only by `POST /api/v1/auth/email-verification/confirm`,
+        which checks everything again, atomically.
+
+        `204` when the link can be used. An already used link or an already verified account returns
+        `409 VERIFICATION_LINK_USED`; an unknown, expired or malformed token, a disabled account or a
+        token of another purpose `400 VERIFICATION_LINK_INVALID` (a malformed one
+        `400 VALIDATION_FAILED`).
+
+        Public, but requires a CSRF token. Counts towards the limit of 30 link confirmations per
+        client IP and hour (`429`), not towards the login limits.
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailLinkCheckRequest'
+            example:
+              token: 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      responses:
+        '204':
+          description: The link can be used; ask for the current password
+        '400':
+          description: |
+            An invalid property (`VALIDATION_FAILED`), an unreadable request (`MALFORMED_REQUEST`) or a
+            link that cannot verify an account (`VERIFICATION_LINK_INVALID`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Bad Request
+                status: 400
+                code: VERIFICATION_LINK_INVALID
+                detail: The link is invalid or has expired. Request a new one.
+                instance: /api/v1/auth/email-verification/check
+        '403':
+          $ref: '#/components/responses/CsrfTokenInvalid'
         '409':
           $ref: '#/components/responses/VerificationLinkUsed'
         '429':
@@ -1748,6 +1877,21 @@ components:
           type: string
           format: email
           description: The verified address of the new account
+
+    EmailLinkCheckRequest:
+      type: object
+      description: The token of an emailed link to check without using it. Properties not listed here are ignored.
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: |
+            The token from the fragment of the emailed link (`#token=…`): 32 random bytes, Base64url
+            without padding. The server stores only its SHA-256 hash.
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          writeOnly: true
 
     ConfirmEmailVerificationRequest:
       type: object

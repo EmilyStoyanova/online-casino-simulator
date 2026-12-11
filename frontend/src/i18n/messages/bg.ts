@@ -153,6 +153,8 @@ export const bg: Dictionary = {
   'link.usedTitle': 'Линкът вече е използван',
   'link.startAgain': 'Започнете отначало',
   'link.newLink': 'Вземете нов линк',
+  'link.checking': 'Проверяваме линка ви…',
+  'link.checkFailedTitle': 'Линкът не можа да бъде проверен',
   'verify.title': 'Потвърдете имейл адреса си',
   'verify.description': 'Въведете текущата си парола, за да потвърдите, че този адрес е на вашия профил.',
   'verify.submit': 'Потвърдете адреса',

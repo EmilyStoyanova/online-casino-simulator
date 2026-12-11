@@ -35,3 +35,16 @@ export function AuthOutcome({
     </section>
   )
 }
+
+/**
+ * Shown instead of the form while an emailed link is checked when its page opens: the same quiet line
+ * as the page loading state, announced politely.
+ */
+export function LinkChecking({ label }: { label: string }) {
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm text-ink-muted">
+      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-gold/70" />
+      {label}
+    </p>
+  )
+}

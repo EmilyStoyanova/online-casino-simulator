@@ -177,15 +177,16 @@ class OpenApiContractTest {
 
     @Test
     void everyOperationIsImplementedAndNoneIsPlanned() {
-        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.7.0");
+        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.8.0");
         // GET /api/v1/auth/csrf (W2-04), POST /api/v1/auth/register (W2-07), login and logout (W2-08),
         // GET /api/v1/interests (W2-09), GET/PATCH /api/v1/users/me (W2-10), the wallet (W3-07, W3-08),
         // the roulette spin (designed in W4-02, implemented in W4-07), the round history (W6-1, 0.6.0), email
-        // verification (0.7.0: registration start, completion, confirmation, resend).
+        // verification (0.7.0: registration start, completion, confirmation, resend), the read-only link checks (0.8.0).
         assertThat(contract.implementedOperations()).contains("GET " + STATUS_PATH, "GET /api/v1/users/me",
                 "PATCH /api/v1/users/me", "GET " + WALLET_PATH, "GET " + WALLET_TRANSACTIONS_PATH, "POST " + SPIN_PATH,
                 "GET " + HISTORY_PATH, "POST /api/v1/auth/register", "POST /api/v1/auth/registration/complete",
-                "POST /api/v1/auth/email-verification/confirm", "POST /api/v1/auth/email-verification/resend");
+                "POST /api/v1/auth/email-verification/confirm", "POST /api/v1/auth/email-verification/resend",
+                "POST /api/v1/auth/registration/check", "POST /api/v1/auth/email-verification/check");
         assertThat(contract.plannedOperations()).isEmpty();
     }
 

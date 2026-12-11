@@ -111,6 +111,16 @@ class RegistrationDisabledIT {
     }
 
     @Test
+    void aRegistrationLinkCheckIsRejectedWithoutCountingAnAttempt() throws Exception {
+        MockHttpServletResponse response = perform(post("/api/v1/auth/registration/check").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + "A".repeat(43) + "\"}").with(csrf).with(remoteAddr("192.0.2.83")));
+
+        // The page shows "registration is closed" at once, as a completion would.
+        expectProblem(response, ProblemCode.REGISTRATION_DISABLED);
+        assertThat(count("auth_throttle")).isZero();
+    }
+
+    @Test
     void csrfProtectionStillComesFirst() throws Exception {
         expectProblem(perform(register(VALID_BODY).with(remoteAddr("192.0.2.82"))), ProblemCode.CSRF_TOKEN_INVALID);
         assertThat(count("users")).isZero();

@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { alice, PASSWORD } from '../test/fixtures'
 import { csrfEndpoint, deleteCookie, jsonResponse, noContent, problemResponse, signedIn, stubApi } from '../test/http'
 import { readCsrfToken } from './csrf'
-import { completeRegistration, confirmEmailVerification, login, logout, register, resendEmailVerification } from './authApi'
+import {
+  checkEmailVerificationLink,
+  checkRegistrationLink,
+  completeRegistration,
+  confirmEmailVerification,
+  login,
+  logout,
+  register,
+  resendEmailVerification,
+} from './authApi'
 
 describe('authApi', () => {
   it('starts a registration with the email only and changes no session or token', async () => {
@@ -27,8 +36,13 @@ describe('authApi', () => {
       'POST /api/v1/auth/registration/complete': () => jsonResponse({ email: 'alice@example.com' }, 201),
       'POST /api/v1/auth/email-verification/confirm': () => noContent(),
       'POST /api/v1/auth/email-verification/resend': () => noContent(),
+      'POST /api/v1/auth/registration/check': () => noContent(),
+      'POST /api/v1/auth/email-verification/check': () => noContent(),
     })
     const token = 'T'.repeat(43)
+
+    await expect(checkRegistrationLink({ token })).resolves.toBeUndefined()
+    await expect(checkEmailVerificationLink({ token })).resolves.toBeUndefined()
 
     await expect(completeRegistration({ token, password: PASSWORD, displayName: 'Alice', adultConfirmed: true })).resolves.toEqual({
       email: 'alice@example.com',
@@ -38,6 +52,8 @@ describe('authApi', () => {
 
     expect(api.requests.every((r) => !r.path.includes(token))).toBe(true)
     expect(api.requestsTo('POST /api/v1/auth/email-verification/confirm')[0]?.body).toEqual({ token, password: PASSWORD })
+    expect(api.requestsTo('POST /api/v1/auth/registration/check')[0]?.body).toEqual({ token })
+    expect(api.requestsTo('POST /api/v1/auth/email-verification/check')[0]?.body).toEqual({ token })
   })
 
   it('logs in and replaces the deleted token', async () => {

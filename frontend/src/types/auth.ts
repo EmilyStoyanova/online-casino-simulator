@@ -1,4 +1,4 @@
-/** Mirrors the authentication schemas of `openapi.yaml` (0.7.0). */
+/** Mirrors the authentication schemas of `openapi.yaml` (0.8.0). */
 
 /** Language of the emails the server sends for a request (`EmailLanguage`). */
 export type EmailLanguage = 'en' | 'bg'
@@ -25,6 +25,11 @@ export interface CompleteRegistrationRequest {
 /** `201` of the completion; the user signs in afterwards (`RegistrationCompleted`). */
 export interface RegistrationCompleted {
   email: string
+}
+
+/** The token of an emailed link, checked without using it (`EmailLinkCheckRequest`). */
+export interface EmailLinkCheckRequest {
+  token: string
 }
 
 /** Verification of an existing account's address with its current password. */

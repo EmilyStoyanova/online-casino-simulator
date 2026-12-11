@@ -195,6 +195,55 @@ public class EmailVerificationService {
     }
 
     /**
+     * Whether a registration link can be used now, so that the page can show its state before the user
+     * fills in the form. <b>Read-only</b>: nothing is locked, consumed or created, and no session is
+     * started. The answer is a hint; {@link #completeRegistration} checks everything again under the lock.
+     * Counts towards the same link-use limit per client IP as a completion.
+     *
+     * @throws RegistrationDisabledException    while registration is closed
+     * @throws TooManyAttemptsException         above the link-use limit of the client IP
+     * @throws VerificationLinkInvalidException unknown, expired or other-purpose token
+     * @throws VerificationLinkUsedException    the link was used, or the address has an account meanwhile
+     */
+    public void checkRegistrationLink(String token, String clientIp) {
+        requireOpen();
+        throttle.acquire(throttleKeys.verifyIp(clientIp));
+        StoredVerificationToken found = tokens.findByHash(VerificationTokens.hash(token))
+                .filter(stored -> TokenPurpose.REGISTRATION.name().equals(stored.purpose()))
+                .orElseThrow(VerificationLinkInvalidException::new);
+        checkUsable(found);
+        if (accounts.findAccount(found.email()).isPresent()) {
+            throw new VerificationLinkUsedException();
+        }
+    }
+
+    /**
+     * Whether an email verification link can be used now (the password is checked only by
+     * {@link #confirmEmail}). <b>Read-only</b>, like {@link #checkRegistrationLink}; counts towards the
+     * link-use limit per client IP, not towards the login limits.
+     *
+     * @throws TooManyAttemptsException         above the link-use limit of the client IP
+     * @throws VerificationLinkInvalidException unknown, expired or other-purpose token, or an account that
+     *                                          cannot be verified (disabled, administrator, other address)
+     * @throws VerificationLinkUsedException    the link was used, or the address is verified already
+     */
+    public void checkVerificationLink(String token, String clientIp) {
+        throttle.acquire(throttleKeys.verifyIp(clientIp));
+        StoredVerificationToken found = tokens.findByHash(VerificationTokens.hash(token))
+                .filter(stored -> TokenPurpose.VERIFICATION.name().equals(stored.purpose()))
+                .orElseThrow(VerificationLinkInvalidException::new);
+        checkUsable(found);
+        AccountSummary account = accounts.findAccount(found.email())
+                .filter(summary -> summary.id().equals(found.userId()))
+                .filter(AccountSummary::active)
+                .orElseThrow(VerificationLinkInvalidException::new);
+        if (!account.needsEmailVerification()) {
+            // A verified player has used a link already; an administrator is never verified by a link.
+            throw account.emailVerified() ? new VerificationLinkUsedException() : new VerificationLinkInvalidException();
+        }
+    }
+
+    /**
      * Queues a new link when the address needs one; the same result for every address.
      *
      * @throws TooManyAttemptsException above the client IP's or the address's limit

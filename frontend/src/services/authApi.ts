@@ -1,6 +1,7 @@
 import type {
   CompleteRegistrationRequest,
   ConfirmEmailVerificationRequest,
+  EmailLinkCheckRequest,
   LoginRequest,
   RegisterRequest,
   RegistrationAccepted,
@@ -13,6 +14,8 @@ import { apiPost, refreshCsrfToken, sessionChanged } from './apiClient'
 const REGISTER_PATH = '/api/v1/auth/register'
 const COMPLETE_PATH = '/api/v1/auth/registration/complete'
 const CONFIRM_PATH = '/api/v1/auth/email-verification/confirm'
+const CHECK_REGISTRATION_PATH = '/api/v1/auth/registration/check'
+const CHECK_VERIFICATION_PATH = '/api/v1/auth/email-verification/check'
 const RESEND_PATH = '/api/v1/auth/email-verification/resend'
 const LOGIN_PATH = '/api/v1/auth/login'
 const LOGOUT_PATH = '/api/v1/auth/logout'
@@ -32,6 +35,19 @@ export function register(request: RegisterRequest): Promise<RegistrationAccepted
 
 export function completeRegistration(request: CompleteRegistrationRequest): Promise<RegistrationCompleted> {
   return apiPost<RegistrationCompleted>(COMPLETE_PATH, request)
+}
+
+/**
+ * Whether a registration link can still be used (`204`), checked read-only when the page opens: the link
+ * is not used up and no account or session is created. The token goes only in the body.
+ */
+export function checkRegistrationLink(request: EmailLinkCheckRequest): Promise<void> {
+  return apiPost<void>(CHECK_REGISTRATION_PATH, request)
+}
+
+/** Whether an email verification link can still be used; read-only like {@link checkRegistrationLink}. */
+export function checkEmailVerificationLink(request: EmailLinkCheckRequest): Promise<void> {
+  return apiPost<void>(CHECK_VERIFICATION_PATH, request)
 }
 
 export function confirmEmailVerification(request: ConfirmEmailVerificationRequest): Promise<void> {

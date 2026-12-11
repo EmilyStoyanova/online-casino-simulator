@@ -37,6 +37,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -212,6 +213,50 @@ class EmailVerificationIT {
         expectProblem(flow.complete(verification, PASSWORD, "Mallory", "192.0.2.45"), ProblemCode.VERIFICATION_LINK_INVALID);
         expectProblem(flow.confirm(registration, PASSWORD, "192.0.2.45"), ProblemCode.VERIFICATION_LINK_INVALID);
         assertThat(count("users")).isOne();
+    }
+
+    @Test
+    void aVerificationLinkCanBeCheckedWithoutThePasswordAndWithoutUsingIt() throws Exception {
+        accounts.unverified("legacy@example.com", PASSWORD);
+        flow.resend("legacy@example.com", "192.0.2.51");
+        String token = flow.deliverToken("legacy@example.com");
+
+        for (int check = 1; check <= 2; check++) {
+            MockHttpServletResponse checked = flow.check(EmailFlow.CHECK_VERIFICATION, token, "192.0.2.51");
+            assertThat(checked.getStatus()).as(checked.getContentAsString()).isEqualTo(204);
+            assertThat(checked.getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("SESSION="));
+        }
+
+        // Read-only: not verified, the link not used up, no session; the confirmation still works.
+        assertThat(jdbcTemplate.queryForObject("SELECT email_verified_at FROM users", Instant.class)).isNull();
+        assertThat(jdbcTemplate.queryForObject("SELECT consumed_at IS NULL FROM email_verification_tokens", Boolean.class)).isTrue();
+        assertThat(count("spring_session")).isZero();
+        assertThat(flow.confirm(token, PASSWORD, "192.0.2.51").getStatus()).isEqualTo(204);
+
+        expectProblem(flow.check(EmailFlow.CHECK_VERIFICATION, token, "192.0.2.51"), ProblemCode.VERIFICATION_LINK_USED);
+    }
+
+    @Test
+    void aCheckReportsOtherPurposeDisabledAndUnknownLinksAsInvalidAndCountsNoFailedLogin() throws Exception {
+        accounts.unverified("legacy@example.com", PASSWORD);
+        flow.resend("legacy@example.com", "192.0.2.52");
+        String verification = flow.deliverToken("legacy@example.com");
+        flow.register("new@example.com", "192.0.2.52");
+        String registration = flow.deliverToken("new@example.com");
+
+        expectProblem(flow.check(EmailFlow.CHECK_VERIFICATION, registration, "192.0.2.52"), ProblemCode.VERIFICATION_LINK_INVALID);
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, verification, "192.0.2.52"), ProblemCode.VERIFICATION_LINK_INVALID);
+        expectProblem(flow.check(EmailFlow.CHECK_VERIFICATION, "C".repeat(43), "192.0.2.52"), ProblemCode.VERIFICATION_LINK_INVALID);
+        for (int check = 1; check <= 6; check++) {
+            assertThat(flow.check(EmailFlow.CHECK_VERIFICATION, verification, "192.0.2.52").getStatus()).isEqualTo(204);
+        }
+        jdbcTemplate.update("UPDATE users SET status = 'DISABLED' WHERE email = 'legacy@example.com'");
+        expectProblem(flow.check(EmailFlow.CHECK_VERIFICATION, verification, "192.0.2.52"), ProblemCode.VERIFICATION_LINK_INVALID);
+
+        // Checks never count as failed logins (5 per account and client): nothing is throttled for the account.
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth_throttle WHERE throttle_key LIKE 'LOGIN%'", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT consumed_at IS NULL FROM email_verification_tokens WHERE purpose = 'VERIFICATION'",
+                Boolean.class)).isTrue();
     }
 
     @Test

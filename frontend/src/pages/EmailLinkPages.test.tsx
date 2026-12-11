@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { alice, PASSWORD, upStatus } from '../test/fixtures'
@@ -10,6 +10,8 @@ const COMPLETE = 'POST /api/v1/auth/registration/complete'
 const CONFIRM = 'POST /api/v1/auth/email-verification/confirm'
 const RESEND = 'POST /api/v1/auth/email-verification/resend'
 const LOGIN = 'POST /api/v1/auth/login'
+const CHECK_REGISTRATION = 'POST /api/v1/auth/registration/check'
+const CHECK_VERIFICATION = 'POST /api/v1/auth/email-verification/check'
 
 type Handler = Parameters<typeof stubApi>[0][string]
 
@@ -18,13 +20,27 @@ function backend(routes: Record<string, Handler>) {
     'GET /api/v1/auth/csrf': csrfEndpoint(),
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     'GET /api/v1/users/me': noSession(),
+    // The pages check their link when they open: usable unless a test says otherwise.
+    [CHECK_REGISTRATION]: () => noContent(),
+    [CHECK_VERIFICATION]: () => noContent(),
     ...routes,
   })
+}
+
+/** A response the test releases itself, to see the page while a request is pending. */
+function deferred() {
+  let resolve: (response: Response) => void = () => {}
+  const promise = new Promise<Response>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve: (response: Response) => resolve(response) }
 }
 
 async function completeForm(values: { displayName?: string; password?: string; adult?: boolean } = {}) {
   const user = userEvent.setup()
   const { displayName = 'Alice', password = PASSWORD, adult = true } = values
+  // The form appears once the link check has answered.
+  await screen.findByRole('button', { name: 'Create account' })
   if (displayName) await user.type(screen.getByLabelText('Display name'), displayName)
   if (password) await user.type(screen.getByLabelText('Password'), password)
   if (adult) await user.click(screen.getByLabelText(/at least 18 years old/))
@@ -101,6 +117,62 @@ describe('Complete registration', () => {
     expect(screen.getByRole('region', { name: 'Link not valid' })).toHaveTextContent('This page needs the link from your email.')
     expect(screen.getByRole('link', { name: 'Start again' })).toHaveAttribute('href', '/register')
   })
+
+  it('checks the link read-only when the page opens and shows the form only once it can be used', async () => {
+    const pending = deferred()
+    const api = backend({ [CHECK_REGISTRATION]: () => pending.promise })
+    renderApp(`/complete-registration#token=${TOKEN}`)
+
+    expect(await screen.findByText('Checking your link…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.requestsTo(CHECK_REGISTRATION)).toHaveLength(1))
+    expect(api.requestsTo(CHECK_REGISTRATION)[0]).toEqual(
+      expect.objectContaining({ headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'csrf-1' }), body: { token: TOKEN } }),
+    )
+    // The token travels only in the body, never in a URL.
+    expect(api.requests.every((request) => !request.path.includes(TOKEN))).toBe(true)
+
+    pending.resolve(noContent())
+    expect(await screen.findByLabelText('Display name')).toBeInTheDocument()
+    expect(screen.queryByText('Checking your link…')).not.toBeInTheDocument()
+    expect(api.requestsTo(COMPLETE)).toHaveLength(0)
+  })
+
+  it.each([
+    ['VERIFICATION_LINK_USED', 409, 'Link already used', 'This link has already been used. Sign in to continue.', 'Sign in'],
+    ['VERIFICATION_LINK_INVALID', 400, 'Link not valid', 'This link is invalid or has expired. Request a new one.', 'Start again'],
+  ])('shows %s as soon as the page opens, without the form', async (code, status, title, text, action) => {
+    const api = backend({ [CHECK_REGISTRATION]: () => problemResponse(status, code) })
+    renderApp(`/complete-registration#token=${TOKEN}`)
+
+    const outcome = await screen.findByRole('region', { name: title })
+    expect(outcome).toHaveTextContent(text)
+    expect(within(outcome).getByRole('link', { name: action })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(api.requestsTo(COMPLETE)).toHaveLength(0)
+  })
+
+  it('shows that registration is closed as soon as the page opens', async () => {
+    backend({ [CHECK_REGISTRATION]: () => problemResponse(403, 'REGISTRATION_DISABLED') })
+    renderApp(`/complete-registration#token=${TOKEN}`)
+
+    expect(await screen.findByRole('region', { name: 'Registration is closed' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
+  })
+
+  it('offers to try again when the link cannot be checked, and shows the form once it can', async () => {
+    const api = backend({ [CHECK_REGISTRATION]: [() => problemResponse(429, 'TOO_MANY_ATTEMPTS'), () => noContent()] })
+    renderApp(`/complete-registration#token=${TOKEN}`)
+
+    const outcome = await screen.findByRole('region', { name: 'Link could not be checked' })
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
+    await userEvent.setup().click(within(outcome).getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByLabelText('Display name')).toBeInTheDocument()
+    expect(api.requestsTo(CHECK_REGISTRATION)).toHaveLength(2)
+    expect(api.requestsTo(COMPLETE)).toHaveLength(0)
+  })
 })
 
 describe('Verify email', () => {
@@ -110,7 +182,7 @@ describe('Verify email', () => {
     expect(api.requestsTo(CONFIRM)).toHaveLength(0)
     const user = userEvent.setup()
 
-    await user.type(screen.getByLabelText('Password'), PASSWORD)
+    await user.type(await screen.findByLabelText('Password'), PASSWORD)
     await user.click(screen.getByRole('button', { name: 'Confirm email address' }))
 
     const done = await screen.findByRole('region', { name: 'Email address confirmed' })
@@ -123,7 +195,7 @@ describe('Verify email', () => {
     renderApp(`/verify-email#token=${TOKEN}`)
     const user = userEvent.setup()
 
-    await user.type(screen.getByLabelText('Password'), 'wrong-password-123')
+    await user.type(await screen.findByLabelText('Password'), 'wrong-password-123')
     await user.click(screen.getByRole('button', { name: 'Confirm email address' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect.')
@@ -134,7 +206,7 @@ describe('Verify email', () => {
     const api = backend({ [CONFIRM]: () => problemResponse(400, 'VERIFICATION_LINK_INVALID'), [RESEND]: () => noContent() })
     renderApp(`/verify-email#token=${TOKEN}`)
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText('Password'), PASSWORD)
+    await user.type(await screen.findByLabelText('Password'), PASSWORD)
     await user.click(screen.getByRole('button', { name: 'Confirm email address' }))
 
     const outcome = await screen.findByRole('region', { name: 'Link not valid' })
@@ -143,6 +215,34 @@ describe('Verify email', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument()
     expect(api.requestsTo(RESEND)[0]?.body).toEqual({ email: 'alice@example.com', language: 'en' })
+  })
+
+  it('checks the link when the page opens and asks for the password only once it can be used', async () => {
+    const api = backend({})
+    renderApp(`/verify-email#token=${TOKEN}`)
+
+    expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+    expect(api.requestsTo(CHECK_VERIFICATION)[0]?.body).toEqual({ token: TOKEN })
+    expect(api.requestsTo(CONFIRM)).toHaveLength(0)
+  })
+
+  it('shows a used link as soon as the page opens, without asking for the password', async () => {
+    const api = backend({ [CHECK_VERIFICATION]: () => problemResponse(409, 'VERIFICATION_LINK_USED') })
+    renderApp(`/verify-email#token=${TOKEN}`)
+
+    const outcome = await screen.findByRole('region', { name: 'Link already used' })
+    expect(within(outcome).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(api.requestsTo(CONFIRM)).toHaveLength(0)
+  })
+
+  it('offers a new link as soon as the page opens for an invalid or expired one', async () => {
+    backend({ [CHECK_VERIFICATION]: () => problemResponse(400, 'VERIFICATION_LINK_INVALID') })
+    renderApp(`/verify-email#token=${TOKEN}`)
+
+    const outcome = await screen.findByRole('region', { name: 'Link not valid' })
+    expect(within(outcome).getByRole('button', { name: 'Get a new link' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
   })
 })
 

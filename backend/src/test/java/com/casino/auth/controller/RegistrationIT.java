@@ -24,6 +24,7 @@ import com.casino.Concurrency;
 import com.casino.EmailFlow;
 import com.casino.RealCsrfToken;
 import com.casino.RecordingEmailSender;
+import com.casino.TestAccounts;
 import com.casino.TestDatabase;
 import com.casino.TestcontainersConfiguration;
 import com.casino.auth.service.EmailOutboxWorker;
@@ -370,6 +371,76 @@ class RegistrationIT {
         expectProblem(malformed, ProblemCode.VALIDATION_FAILED);
         assertThat(errors(malformed)).containsExactly("token: must be a link token");
         assertThat(count("users")).isZero();
+    }
+
+    @Test
+    void aRegistrationLinkCanBeCheckedWithoutUsingItCreatingAnAccountOrSigningIn() throws Exception {
+        perform(register("{\"email\":\"alice@example.com\"}", "192.0.2.31"));
+        String token = flow.deliverToken("alice@example.com");
+
+        for (int check = 1; check <= 2; check++) {
+            MockHttpServletResponse checked = flow.check(EmailFlow.CHECK_REGISTRATION, token, "192.0.2.31");
+            assertThat(checked.getStatus()).as(content(checked)).isEqualTo(204);
+            assertThat(checked.getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("SESSION="));
+        }
+
+        // Read-only: no account, no session, the link is not used up and still completes the registration.
+        assertThat(count("users")).isZero();
+        assertThat(count("spring_session")).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM email_verification_tokens WHERE consumed_at IS NULL",
+                Integer.class)).isOne();
+        assertThat(perform(complete(EmailFlow.completeBody(token, PASSWORD, "Alice", true), "192.0.2.31")).getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    void aCheckReportsUsedSupersededUnknownExpiredAndMalformedLinksLikeACompletion() throws Exception {
+        perform(register("{\"email\":\"alice@example.com\"}", "192.0.2.32"));
+        String first = flow.deliverToken("alice@example.com");
+        perform(register("{\"email\":\"alice@example.com\"}", "192.0.2.32"));
+        String second = flow.deliverToken("alice@example.com");
+        perform(register("{\"email\":\"bob@example.com\"}", "192.0.2.32"));
+        String expired = flow.deliverToken("bob@example.com");
+        assertThat(perform(complete(EmailFlow.completeBody(first, PASSWORD, "Alice", true), "192.0.2.32")).getStatus()).isEqualTo(201);
+        jdbcTemplate.update("UPDATE email_verification_tokens SET created_at = now() - interval '2 days', "
+                + "expires_at = now() - interval '1 second' WHERE email = 'bob@example.com'");
+
+        // The used link and the other link of the same address: both used up by the completion.
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, first, "192.0.2.32"), ProblemCode.VERIFICATION_LINK_USED);
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, second, "192.0.2.32"), ProblemCode.VERIFICATION_LINK_USED);
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, "A".repeat(43), "192.0.2.32"), ProblemCode.VERIFICATION_LINK_INVALID);
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, expired, "192.0.2.32"), ProblemCode.VERIFICATION_LINK_INVALID);
+        MockHttpServletResponse malformed = flow.check(EmailFlow.CHECK_REGISTRATION, "short", "192.0.2.32");
+        expectProblem(malformed, ProblemCode.VALIDATION_FAILED);
+        assertThat(errors(malformed)).containsExactly("token: must be a link token");
+        // Nothing changed: one account, the expired link not consumed.
+        assertThat(jdbcTemplate.queryForList("SELECT display_name FROM users", String.class)).containsExactly("Alice");
+        assertThat(jdbcTemplate.queryForObject("SELECT consumed_at IS NULL FROM email_verification_tokens WHERE email = 'bob@example.com'",
+                Boolean.class)).isTrue();
+    }
+
+    @Test
+    void aLinkWhoseAddressGotAnAccountMeanwhileIsReportedAsUsedWithoutConsumingIt() throws Exception {
+        perform(register("{\"email\":\"alice@example.com\"}", "192.0.2.33"));
+        String token = flow.deliverToken("alice@example.com");
+        new TestAccounts(jdbcTemplate, passwordEncoder).active("alice@example.com", PASSWORD);
+
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, token, "192.0.2.33"), ProblemCode.VERIFICATION_LINK_USED);
+        // Only the completion consumes links; the check leaves the row as it is.
+        assertThat(jdbcTemplate.queryForObject("SELECT consumed_at IS NULL FROM email_verification_tokens", Boolean.class)).isTrue();
+    }
+
+    @Test
+    void checksCountTowardsTheLinkUseLimitOfTheClient() throws Exception {
+        String unknown = "B".repeat(43);
+        for (int check = 1; check <= 30; check++) {
+            expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, unknown, "192.0.2.34"), ProblemCode.VERIFICATION_LINK_INVALID);
+        }
+
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, unknown, "192.0.2.34"), ProblemCode.TOO_MANY_ATTEMPTS);
+        // The same limit as completions: the completion is blocked too, another client is not.
+        expectProblem(perform(complete(EmailFlow.completeBody(unknown, PASSWORD, "Alice", true), "192.0.2.34")),
+                ProblemCode.TOO_MANY_ATTEMPTS);
+        expectProblem(flow.check(EmailFlow.CHECK_REGISTRATION, unknown, "192.0.2.35"), ProblemCode.VERIFICATION_LINK_INVALID);
     }
 
     @Test

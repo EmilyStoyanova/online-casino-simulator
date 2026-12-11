@@ -7,17 +7,20 @@ import { TextField } from '../components/form/TextField'
 import { AuthCard } from '../components/layout/AuthCard'
 import { primaryButton, secondaryButton } from '../components/buttonStyles'
 import { textLink as linkClasses } from '../components/linkStyles'
-import { AuthOutcome } from '../features/auth/AuthOutcome'
+import { AuthOutcome, LinkChecking } from '../features/auth/AuthOutcome'
 import { RegistrationClosed } from '../features/auth/RegisterForm'
-import { useLinkToken } from '../features/auth/linkToken'
+import { useLinkCheck, useLinkToken } from '../features/auth/linkToken'
 import { useAuthForm } from '../features/auth/useAuthForm'
 import { PASSWORD_MAX_UTF8_BYTES, PASSWORD_MIN_CHARACTERS, validateCompletion } from '../features/auth/validation'
 import { useI18n } from '../i18n/useI18n'
-import { completeRegistration } from '../services/authApi'
+import { checkRegistrationLink, completeRegistration } from '../services/authApi'
+
+const checkLink = (token: string) => checkRegistrationLink({ token })
 
 /**
  * Completion of a registration from its emailed link (`/complete-registration#token=…`). The token is
- * taken from the fragment and removed from the address at once. Nothing happens until the user submits
+ * taken from the fragment and removed from the address at once, then checked read-only, so that a used,
+ * expired or unknown link is reported before the form is shown. Nothing is created until the user submits
  * the form (a link scanner that opens the page changes nothing). The account is created, but no session:
  * the user signs in afterwards.
  */
@@ -26,6 +29,11 @@ export function CompleteRegistrationPage() {
   const { t } = useI18n()
   const { formRef, fieldErrors, message, failureCode, submitting, locked, submit, clearFieldError } =
     useAuthForm('link')
+  const { linkCheck, retry } = useLinkCheck(token, checkLink)
+  // A failed submission decides first; before it, the check made when the page opened.
+  const linkFailure = linkCheck.status === 'failed' ? linkCheck.failure : undefined
+  const code = failureCode ?? linkFailure?.code
+  const reason = message ?? linkFailure?.message
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [adultConfirmed, setAdultConfirmed] = useState(false)
@@ -69,20 +77,33 @@ export function CompleteRegistrationPage() {
         {t('link.missing')}
       </AuthOutcome>
     )
-  } else if (failureCode === 'VERIFICATION_LINK_INVALID' && message) {
+  } else if (code === 'VERIFICATION_LINK_INVALID' && reason) {
     content = (
       <AuthOutcome tone="danger" title={t('link.invalidTitle')} action={startAgain}>
-        {t(message)}
+        {t(reason)}
       </AuthOutcome>
     )
-  } else if (failureCode === 'VERIFICATION_LINK_USED' && message) {
+  } else if (code === 'VERIFICATION_LINK_USED' && reason) {
     content = (
       <AuthOutcome tone="info" title={t('link.usedTitle')} action={signIn()}>
-        {t(message)}
+        {t(reason)}
       </AuthOutcome>
     )
-  } else if (failureCode === 'REGISTRATION_DISABLED' && message) {
-    content = <RegistrationClosed message={t(message)} />
+  } else if (code === 'REGISTRATION_DISABLED' && reason) {
+    content = <RegistrationClosed message={t(reason)} />
+  } else if (linkFailure) {
+    // The check itself failed (network, too many attempts): the link's state is unknown, so no form.
+    content = (
+      <AuthOutcome tone="danger" title={t('link.checkFailedTitle')} action={
+        <button type="button" onClick={retry} className={`${secondaryButton} w-full`}>
+          {t('common.tryAgain')}
+        </button>
+      }>
+        {t(linkFailure.message)}
+      </AuthOutcome>
+    )
+  } else if (linkCheck.status === 'checking') {
+    content = <LinkChecking label={t('link.checking')} />
   } else {
     content = (
       <form ref={formRef} onSubmit={handleSubmit} noValidate aria-busy={submitting} className="space-y-5">

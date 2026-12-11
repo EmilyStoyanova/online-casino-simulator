@@ -154,6 +154,8 @@ export const en = {
   'link.usedTitle': 'Link already used',
   'link.startAgain': 'Start again',
   'link.newLink': 'Get a new link',
+  'link.checking': 'Checking your link…',
+  'link.checkFailedTitle': 'Link could not be checked',
   'verify.title': 'Confirm your email address',
   'verify.description': 'Enter your current password to confirm that this address belongs to your account.',
   'verify.submit': 'Confirm email address',

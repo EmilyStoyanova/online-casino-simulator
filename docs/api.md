@@ -133,6 +133,8 @@ itself (`springdoc.swagger-ui.csrf.enabled`).
 | POST | `/api/v1/auth/registration/complete` | Authentication | `201` `RegistrationCompleted`, `400`, `403`, `409`, `429`, `500` `ProblemDetail` | Creates the verified player account from the emailed link with the password, display name and 18+ confirmation chosen now; no session (public, CSRF token required) |
 | POST | `/api/v1/auth/email-verification/confirm` | Authentication | `204`, `400`, `401`, `403`, `409`, `429`, `500` `ProblemDetail` | Verifies the address of an existing account with its current password; no session (public, CSRF token required) |
 | POST | `/api/v1/auth/email-verification/resend` | Authentication | `202`, `400`, `403`, `429`, `500` `ProblemDetail` | Requests a new link; the same answer for every address (public, CSRF token required) |
+| POST | `/api/v1/auth/registration/check` | Authentication | `204`, `400`, `403`, `409`, `429`, `500` `ProblemDetail` | Read-only check of a registration link when its page opens: nothing used, created or signed in (public, CSRF token required) |
+| POST | `/api/v1/auth/email-verification/check` | Authentication | `204`, `400`, `403`, `409`, `429`, `500` `ProblemDetail` | Read-only check of an email verification link when its page opens, without the password (public, CSRF token required) |
 | POST | `/api/v1/auth/login` | Authentication | `200` `UserProfile` (+ session cookie), `400`, `401`, `403`, `429`, `500` `ProblemDetail` | Signs in; the only operation that creates a session; `403 EMAIL_NOT_VERIFIED` for a player with an unverified address (public, CSRF token required) |
 | POST | `/api/v1/auth/logout` | Authentication | `204`, `403`, `500` `ProblemDetail` | Ends the session (public, CSRF token required) |
 | GET | `/api/v1/interests` | Interests | `200` `Interest[]`, `500` `ProblemDetail` | Active educational interests in display order (public) |
@@ -210,6 +212,13 @@ decisions: [ADR-0009](decisions/0009-email-verification.md).
   `409 VERIFICATION_LINK_USED` for a used link or an address that has an account meanwhile (the client
   shows "sign in"); `400 VERIFICATION_LINK_INVALID` for an unknown, expired or other-purpose token;
   `403 REGISTRATION_DISABLED` while registration is closed; at most 30 link uses per client IP and hour.
+- **Check when the page opens (since 0.8.0).** `POST /api/v1/auth/registration/check` with `{ "token": … }`
+  answers `204` (show the form), `409 VERIFICATION_LINK_USED`, `400 VERIFICATION_LINK_INVALID` or
+  `403 REGISTRATION_DISABLED`, so a used or expired link is reported before the user fills in anything.
+  It is read-only (no lock, nothing consumed, no account, no session) and counts towards the same 30
+  link uses per client IP and hour; the completion checks everything again, atomically.
+  `POST /api/v1/auth/email-verification/check` does the same for verification links, without the
+  password and without counting towards the login limits.
 
 The rules below for the account values apply to the completion:
 - Validation (`400 VALIDATION_FAILED`, every invalid property in one response): `email` trimmed,
@@ -679,6 +688,11 @@ Example validation error (`400`):
   codes `VERIFICATION_LINK_INVALID` (400), `EMAIL_NOT_VERIFIED` (403, also on login) and
   `VERIFICATION_LINK_USED` (409). `EMAIL_ALREADY_REGISTERED` is no longer returned. Decisions:
   [ADR-0009](decisions/0009-email-verification.md).
+- **0.8.0 (link checks, 2026-12-11):** `POST /api/v1/auth/registration/check`
+  (`checkRegistrationLink`) and `POST /api/v1/auth/email-verification/check`
+  (`checkEmailVerificationLink`) with the schema `EmailLinkCheckRequest`: read-only checks that let
+  the link pages show "already used", "not valid" or "registration closed" as soon as they open. No new
+  error code; every existing operation is unchanged.
 
 ## Planned (from the implementation plan)
 

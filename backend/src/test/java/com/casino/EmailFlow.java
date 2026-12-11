@@ -20,6 +20,8 @@ public final class EmailFlow {
     public static final String COMPLETE = "/api/v1/auth/registration/complete";
     public static final String CONFIRM = "/api/v1/auth/email-verification/confirm";
     public static final String RESEND = "/api/v1/auth/email-verification/resend";
+    public static final String CHECK_REGISTRATION = "/api/v1/auth/registration/check";
+    public static final String CHECK_VERIFICATION = "/api/v1/auth/email-verification/check";
 
     private final MockMvc mockMvc;
     private final EmailOutboxWorker worker;
@@ -41,6 +43,11 @@ public final class EmailFlow {
 
     public MockHttpServletResponse confirm(String token, String password, String clientIp) throws Exception {
         return post(CONFIRM, "{\"token\":\"" + token + "\",\"password\":\"" + password + "\"}", clientIp);
+    }
+
+    /** A read-only link check: {@code path} is {@link #CHECK_REGISTRATION} or {@link #CHECK_VERIFICATION}. */
+    public MockHttpServletResponse check(String path, String token, String clientIp) throws Exception {
+        return post(path, "{\"token\":\"" + token + "\"}", clientIp);
     }
 
     public MockHttpServletResponse resend(String email, String clientIp) throws Exception {

@@ -6,23 +6,31 @@ import { TextField } from '../components/form/TextField'
 import { AuthCard } from '../components/layout/AuthCard'
 import { primaryButton, secondaryButton } from '../components/buttonStyles'
 import { textLink as linkClasses } from '../components/linkStyles'
-import { AuthOutcome } from '../features/auth/AuthOutcome'
-import { useLinkToken } from '../features/auth/linkToken'
+import { AuthOutcome, LinkChecking } from '../features/auth/AuthOutcome'
+import { useLinkCheck, useLinkToken } from '../features/auth/linkToken'
 import { useAuthForm } from '../features/auth/useAuthForm'
 import { validateEmailField, validatePasswordPresent } from '../features/auth/validation'
 import { useI18n } from '../i18n/useI18n'
-import { confirmEmailVerification, resendEmailVerification } from '../services/authApi'
+import { checkEmailVerificationLink, confirmEmailVerification, resendEmailVerification } from '../services/authApi'
+
+const checkLink = (token: string) => checkEmailVerificationLink({ token })
 
 /**
  * Verification of an existing account's address (`/verify-email#token=…`) with its current password.
- * The token is taken from the fragment and removed from the address at once; nothing happens until the
- * user submits. No session is created: the user signs in afterwards.
+ * The token is taken from the fragment and removed from the address at once, then checked read-only, so
+ * that a used, expired or unknown link is reported before the password is asked for; nothing changes until
+ * the user submits. No session is created: the user signs in afterwards.
  */
 export function VerifyEmailPage() {
   const token = useLinkToken()
   const { t } = useI18n()
   const { formRef, fieldErrors, message, failureCode, submitting, locked, submit, clearFieldError } =
     useAuthForm('link')
+  const { linkCheck, retry } = useLinkCheck(token, checkLink)
+  // A failed submission decides first; before it, the check made when the page opened.
+  const linkFailure = linkCheck.status === 'failed' ? linkCheck.failure : undefined
+  const code = failureCode ?? linkFailure?.code
+  const reason = message ?? linkFailure?.message
   const [password, setPassword] = useState('')
   const [verified, setVerified] = useState(false)
   const fieldError = (field: string) => {
@@ -59,19 +67,32 @@ export function VerifyEmailPage() {
         <NewLinkForm />
       </AuthOutcome>
     )
-  } else if (failureCode === 'VERIFICATION_LINK_INVALID' && message) {
+  } else if (code === 'VERIFICATION_LINK_INVALID' && reason) {
     content = (
       <AuthOutcome tone="danger" title={t('link.invalidTitle')}>
-        <p className="mb-4">{t(message)}</p>
+        <p className="mb-4">{t(reason)}</p>
         <NewLinkForm />
       </AuthOutcome>
     )
-  } else if (failureCode === 'VERIFICATION_LINK_USED' && message) {
+  } else if (code === 'VERIFICATION_LINK_USED' && reason) {
     content = (
       <AuthOutcome tone="info" title={t('link.usedTitle')} action={signIn}>
-        {t(message)}
+        {t(reason)}
       </AuthOutcome>
     )
+  } else if (linkFailure) {
+    // The check itself failed (network, too many attempts): the link's state is unknown, so no form.
+    content = (
+      <AuthOutcome tone="danger" title={t('link.checkFailedTitle')} action={
+        <button type="button" onClick={retry} className={`${secondaryButton} w-full`}>
+          {t('common.tryAgain')}
+        </button>
+      }>
+        {t(linkFailure.message)}
+      </AuthOutcome>
+    )
+  } else if (linkCheck.status === 'checking') {
+    content = <LinkChecking label={t('link.checking')} />
   } else {
     content = (
       <form ref={formRef} onSubmit={handleSubmit} noValidate aria-busy={submitting} className="space-y-5">
