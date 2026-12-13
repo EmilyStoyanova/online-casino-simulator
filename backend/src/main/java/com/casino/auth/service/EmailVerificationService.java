@@ -123,7 +123,8 @@ public class EmailVerificationService {
                     return Outcome.USED;
                 }
                 created[0] = accounts.createAccount(new NewAccount(token.email(), passwordHash, request.displayName(),
-                        Boolean.TRUE.equals(request.adultConfirmed())));
+                        Boolean.TRUE.equals(request.adultConfirmed()),
+                        Boolean.TRUE.equals(request.termsAccepted()) && Boolean.TRUE.equals(request.privacyAcknowledged())));
                 tokens.consumeAll(token.email(), TokenPurpose.REGISTRATION.name(), now);
                 return Outcome.OK;
             });

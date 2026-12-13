@@ -36,7 +36,9 @@ function describeFailure(error: unknown): Message {
  */
 export function WalletProvider({ children }: { children: ReactNode }) {
   const { state: auth } = useAuth()
-  const playerId = auth.status === 'authenticated' && auth.user.role === 'PLAYER' ? auth.user.id : null
+  // No wallet requests until the player has accepted the current legal documents (the server answers 403).
+  const playerId =
+    auth.status === 'authenticated' && auth.user.role === 'PLAYER' && !auth.user.legalAcceptanceRequired ? auth.user.id : null
 
   const [snapshot, setSnapshot] = useState<Snapshot>(() => ({
     owner: playerId,

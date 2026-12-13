@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.casino.user.config.LegalProperties;
 import com.casino.user.dto.AccountSummary;
 import com.casino.user.dto.EmailVerificationResult;
 import com.casino.user.dto.NewAccount;
@@ -38,14 +39,25 @@ public class UserAccountService {
     /** Unique constraint of {@code users.email} (V3). */
     static final String EMAIL_UNIQUE_CONSTRAINT = "uq_users_email";
 
+    /** Display name of a deleted account (V13). */
+    static final String DELETED_DISPLAY_NAME = "Deleted player";
+
     private final UserAccountRepository repository;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final LegalProperties legal;
 
-    public UserAccountService(UserAccountRepository repository, ApplicationEventPublisher events, Clock clock) {
+    public UserAccountService(UserAccountRepository repository, ApplicationEventPublisher events, Clock clock,
+                              LegalProperties legal) {
         this.repository = repository;
         this.events = events;
         this.clock = clock;
+        this.legal = legal;
+    }
+
+    /** The undeliverable placeholder address of a deleted account: derived from its id only, unique. */
+    public static String deletedEmail(UUID userId) {
+        return "deleted-" + userId + "@deleted.invalid";
     }
 
     /** The stored form of an email address: trimmed and lower-cased (locale-independent). */
@@ -67,7 +79,7 @@ public class UserAccountService {
     public UserProfileResponse createAccount(NewAccount account) {
         UserAccount saved = save(account, Role.PLAYER, true);
         events.publishEvent(new UserRegistered(saved.getId()));
-        return UserProfiles.of(saved);
+        return UserProfiles.of(saved, legal);
     }
 
     /**
@@ -80,7 +92,7 @@ public class UserAccountService {
      */
     @Transactional
     public UserProfileResponse createAdministrator(NewAccount account) {
-        return UserProfiles.of(save(account, Role.ADMIN, false));
+        return UserProfiles.of(save(account, Role.ADMIN, false), legal);
     }
 
     private UserAccount save(NewAccount account, Role role, boolean emailVerified) {
@@ -98,6 +110,9 @@ public class UserAccountService {
             UserAccount created = new UserAccount(email, account.passwordHash(), account.displayName(), now, role);
             if (emailVerified) {
                 created.markEmailVerified(now);
+            }
+            if (account.legalAccepted()) {
+                created.acceptLegalDocuments(legal.termsVersion(), legal.privacyVersion(), now);
             }
             return repository.saveAndFlush(created);
         } catch (DataIntegrityViolationException ex) {
@@ -172,7 +187,60 @@ public class UserAccountService {
     @Transactional
     public UserProfileResponse recordLogin(UUID userId) {
         repository.updateLastLoginAt(userId, clock.instant().truncatedTo(ChronoUnit.MICROS));
-        return UserProfiles.of(repository.findById(userId).orElseThrow(() -> new IllegalStateException("The account no longer exists")));
+        return UserProfiles.of(repository.findById(userId).orElseThrow(() -> new IllegalStateException("The account no longer exists")), legal);
+    }
+
+    /**
+     * The credentials of the account with this id, for a password check of a signed-in user.
+     *
+     * @return empty if no account has this id
+     */
+    @Transactional(readOnly = true)
+    public Optional<UserCredentials> findCredentials(UUID userId) {
+        return repository.findById(userId).map(account -> new UserCredentials(account.getId(), account.getPasswordHash(),
+                UserProfiles.role(account), account.getStatus() == UserStatus.ACTIVE));
+    }
+
+    /** The current Terms of Use and Privacy Policy versions as one value, e.g. for a per-session cache. */
+    public String currentLegalVersions() {
+        return legal.termsVersion() + "|" + legal.privacyVersion();
+    }
+
+    /**
+     * Whether the user must accept the current Terms of Use or acknowledge the current Privacy Policy before
+     * using the protected features (players only; {@code false} for an unknown account, which other checks
+     * reject).
+     */
+    @Transactional(readOnly = true)
+    public boolean legalAcceptanceRequired(UUID userId) {
+        return repository.findById(userId).map(account -> UserProfiles.legalAcceptanceRequired(account, legal)).orElse(false);
+    }
+
+    /**
+     * Deletes a player's own account (V13). Joins the caller's transaction and locks the account row until it
+     * ends, so a concurrent deletion, login record or profile change cannot interleave: the second of two
+     * deletions finds the account deleted.
+     *
+     * @param expectedPasswordHash the hash the password was checked against, before this call
+     * @param unusablePasswordHash the hash of a random secret nobody knows, stored instead
+     * @return the former address (to remove the email data sent to it), or empty if the account does not
+     *         exist, is not an active player, or its password changed after the check
+     */
+    @Transactional
+    public Optional<String> deleteAccount(UUID userId, String expectedPasswordHash, String unusablePasswordHash) {
+        Optional<UserAccount> locked = repository.findByIdForUpdate(userId);
+        if (locked.isEmpty()) {
+            return Optional.empty();
+        }
+        UserAccount account = locked.get();
+        if (account.getStatus() != UserStatus.ACTIVE || account.getRole() != Role.PLAYER
+                || !account.getPasswordHash().equals(expectedPasswordHash)) {
+            return Optional.empty();
+        }
+        String formerEmail = account.getEmail();
+        account.delete(deletedEmail(userId), DELETED_DISPLAY_NAME, unusablePasswordHash);
+        repository.flush();
+        return Optional.of(formerEmail);
     }
 
     private static AccountSummary summary(UserAccount account) {

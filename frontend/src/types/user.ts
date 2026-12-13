@@ -10,6 +10,8 @@ export interface UserProfile {
   interests: string[]
   adultConfirmedAt: string
   createdAt: string
+  /** The player must accept the current Terms of Use and acknowledge the Privacy Policy before playing (V13). */
+  legalAcceptanceRequired: boolean
 }
 
 /**

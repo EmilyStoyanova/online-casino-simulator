@@ -140,6 +140,6 @@ class AdminBootstrapRunnerTest {
 
     private static UserProfileResponse profile() {
         Instant now = Instant.parse("2026-11-04T09:00:00Z");
-        return new UserProfileResponse(ID, EMAIL, "Administrator", UserRole.ADMIN, List.of(), now, now);
+        return new UserProfileResponse(ID, EMAIL, "Administrator", UserRole.ADMIN, List.of(), now, now, false);
     }
 }

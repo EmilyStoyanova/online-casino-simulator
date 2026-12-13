@@ -34,6 +34,7 @@ mappings (`spring.jpa.hibernate.ddl-auto=validate`).
 | V10 | Week 6 round history: index `ix_roulette_rounds_user_id_stake_transaction_id (user_id, stake_transaction_id DESC)` for `GET /api/v1/games/roulette/history`. An index only: no row, table, constraint or trigger changes. Details: [Round history index](#round-history-index-v10) |
 | V11 | Email verification: `users.email_verified_at` (nullable; **no existing row is changed**), `email_verification_tokens` (SHA-256 hashes of link tokens only) and `email_outbox` (transactional outbox with leases). Details: [Email verification](#email-verification-v11) |
 | V12 | Educational Academy: `learning_quizzes`, `learning_questions` (4 options per language, `correct_index` 0–3) and `learning_submissions` (append-only, unique per player and request, at most one rewarded submission per player and quiz); `ck_wallet_transactions_type`/`_direction` gain the credit type `LEARNING_REWARD`. Schema only: the quiz content comes from a private seed. Details: [Academy quizzes](#academy-quizzes-v12) |
+| V13 | Legal acceptance and account deletion: `users.terms_version`/`terms_accepted_at` and `privacy_version`/`privacy_acknowledged_at` (pairs set together, `ck_users_terms`, `ck_users_privacy`; NULL for existing rows) and status `DELETED` in `ck_users_status`. No existing row is changed. Details: [Legal acceptance and deletion](#legal-acceptance-and-deletion-v13) |
 
 Flyway records every applied migration in `flyway_schema_history`. `GET /api/v1/system/status`
 reports the latest version as `schemaVersion`.
@@ -42,12 +43,12 @@ reports the latest version as `schemaVersion`.
 
 | Database | Schema version |
 |---|---|
-| Testcontainers, and the local Docker database | Testcontainers: **V12** (Academy). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
+| Testcontainers, and the local Docker database | Testcontainers: **V13** (legal acceptance and deletion). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
 | `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9); V11 is in the working tree, not committed |
 | Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9, V10 and V11 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
-## Current schema (after V12)
+## Current schema (after V13)
 
 ```mermaid
 erDiagram
@@ -370,6 +371,20 @@ ledger type `LEARNING_REWARD`; it changes no existing row (MigrationCompatibilit
 - Content: `infrastructure/academy/private/learning-quizzes.sql` (git-ignored, re-runnable); procedure in
   [infrastructure/academy/README.md](../infrastructure/academy/README.md).
 
+### Legal acceptance and deletion (V13)
+
+Plan and erasure review: [legal-compliance.md](plans/legal-compliance.md).
+
+- **Acceptance:** the versions of the Terms of Use and the Privacy Policy a player accepted or acknowledged, and
+  when (server clock). Registration records the current versions (`app.legal.*`); existing players start
+  with NULL and must accept before the protected features. Administrators are exempt.
+- **Deletion:** the row stays (wallets, ledger, rounds and submissions reference it with `ON DELETE RESTRICT`
+  and are append-only). `email` becomes `deleted-<id>@deleted.invalid`, `display_name` `Deleted player`,
+  `password_hash` the hash of a random secret, `status` `DELETED`; `last_login_at`, `email_verified_at` and
+  the interests are removed; the account's email links, outbox rows (also those addressed to the former
+  address) and Spring Session rows are deleted in the same transaction. The remaining data is
+  pseudonymised, not anonymous.
+
 ### Read-only verification scripts
 
 In [`infrastructure/neon/`](../infrastructure/neon/), run with
@@ -381,9 +396,9 @@ rolled back; credentials from `.env.neon`, never printed). They count rows and n
 | Script | Valid at | Checks | Run against Neon |
 |---|---|---|---|
 | `preflight.sql` | an empty branch | location, no tables, privileges | 2026-11-07 (staging, before V1) |
-| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11, V12 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
+| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11, V12, V13 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
 | `verify-wallets.sql` | V6 and later | every player has one wallet with one starting entry; every balance equals its ledger | Week 3 rollout (V7) |
-| `verify-roulette.sql` | **V9 to V12** (V10 adds an index only, V11 and V12 no roulette table; tested at V12 by MigrationCompatibilityIT) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
+| `verify-roulette.sql` | **V9 to V13** (V10 adds an index only, V11–V13 no roulette table; tested at the latest version by MigrationCompatibilityIT) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
 
 The Week 4 rollout uses them in this order: preflight at V7 (`verify-migrations`, `verify-wallets`),
 then after the deploy `verify-migrations` (gate: V9), `verify-wallets` and `verify-roulette`
@@ -464,7 +479,7 @@ original plan are listed in
 
 | Table | Purpose | Week |
 |---|---|---|
-| `user_preferences` | UI preferences (sound, reduced motion, …); migration **V13** (V12 is the Academy) | 6 |
+| `user_preferences` | UI preferences (sound, reduced motion, …); migration **V14** (V12 is the Academy, V13 the legal acceptance) | 6 |
 | `play_limits` | User-defined limits, breaks, self-exclusion | 9 |
 | `user_sessions` | Play-session history and duration (not HTTP sessions) | 9 |
 | `audit_events` | Important system and administrative actions | 10 |

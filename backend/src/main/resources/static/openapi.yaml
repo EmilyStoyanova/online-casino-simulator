@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.9.0
+  version: 0.10.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -767,6 +767,7 @@ paths:
                 interests: [PROBABILITY, MATHEMATICS]
                 adultConfirmedAt: '2026-11-02T09:15:00Z'
                 createdAt: '2026-11-02T09:15:00Z'
+                legalAcceptanceRequired: false
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '500':
@@ -827,6 +828,125 @@ paths:
                 code: CONCURRENT_MODIFICATION
                 detail: The profile was changed by another request. Reload it and try again.
                 instance: /api/v1/users/me
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/me/legal-acceptance:
+    post:
+      tags: [Users]
+      operationId: acceptLegalDocuments
+      summary: Accept the current Terms of Use and acknowledge the current Privacy Policy
+      description: |
+        Records, with the server's current document versions and time, that the signed-in player
+        accepts the Terms of Use and has read the Privacy Policy: two separate, explicit
+        confirmations, both `true`. Until then (`legalAcceptanceRequired` in the profile) the
+        protected player operations (wallet, games, Academy) answer `403 LEGAL_ACCEPTANCE_REQUIRED`;
+        the profile, this operation, the account deletion, sign-out and the public operations stay
+        available. Repeating it with unchanged versions changes nothing. Administrators are exempt
+        (the operation changes nothing for them). Requires a session and a CSRF token.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LegalAcceptanceRequest'
+            example:
+              termsAccepted: true
+              privacyAcknowledged: true
+      responses:
+        '200':
+          description: Profile with the acceptance recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfTokenInvalid'
+        '409':
+          description: The profile was changed concurrently; reload it and try again
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/me/deletion:
+    post:
+      tags: [Users]
+      operationId: deleteCurrentUser
+      summary: Delete the signed-in player's account
+      description: |
+        Deletes the signed-in player's own account after an explicit confirmation and the current
+        password (checked with the login counters: a wrong password is `401 INVALID_CREDENTIALS`,
+        too many failures `429 TOO_MANY_ATTEMPTS`). In one transaction the email address, display
+        name and password are replaced, the interests and the last sign-in are removed, the status
+        becomes `DELETED` (no sign-in is possible again), the email links and queued or sent email
+        records of the account and its former address are deleted, and every session of the user on
+        every device ends. The wallet, its ledger, roulette rounds and Academy submissions are kept
+        unchanged and stay linked to the account id (pseudonymised, not anonymised). The current
+        session's cookies are deleted as at sign-out. Players only (`403 ACCESS_DENIED` for
+        administrators). Requires a session and a CSRF token. Available without an accepted Terms of
+        Use version.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountRequest'
+      responses:
+        '204':
+          description: Account deleted; every session of the user ended
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: No valid session, the account no longer exists, or the password is wrong
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Unauthorized
+                status: 401
+                code: INVALID_CREDENTIALS
+                detail: The email or password is incorrect.
+                instance: /api/v1/users/me/deletion
+        '403':
+          description: Missing or invalid CSRF token, or not a player
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: Too many failed password attempts
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -2019,7 +2139,7 @@ components:
     CompleteRegistrationRequest:
       type: object
       description: Completion of a registration from its emailed link. Properties not listed here are ignored.
-      required: [token, password, displayName, adultConfirmed]
+      required: [token, password, displayName, adultConfirmed, termsAccepted, privacyAcknowledged]
       properties:
         token:
           type: string
@@ -2049,6 +2169,14 @@ components:
         adultConfirmed:
           type: boolean
           description: Confirms that the user is at least 18 years old. Must be `true`.
+        termsAccepted:
+          type: boolean
+          description: Accepts the current Terms of Use (recorded with its version and time). Must be `true`.
+        privacyAcknowledged:
+          type: boolean
+          description: |
+            Confirms that the user has read the current Privacy Policy (recorded with its version and
+            time). An acknowledgement, not a consent. Must be `true`.
 
     RegistrationCompleted:
       type: object
@@ -2151,7 +2279,7 @@ components:
     UserProfile:
       type: object
       description: Profile of the signed-in user. Never contains the password or its hash.
-      required: [id, email, displayName, role, interests, adultConfirmedAt, createdAt]
+      required: [id, email, displayName, role, interests, adultConfirmedAt, createdAt, legalAcceptanceRequired]
       properties:
         id:
           type: string
@@ -2180,6 +2308,38 @@ components:
         createdAt:
           type: string
           format: date-time
+        legalAcceptanceRequired:
+          type: boolean
+          description: |
+            `true` while the player has not accepted the current Terms of Use or acknowledged the
+            current Privacy Policy (`POST /api/v1/users/me/legal-acceptance`); the protected player
+            operations answer `403 LEGAL_ACCEPTANCE_REQUIRED` until then. Always `false` for
+            administrators.
+
+    LegalAcceptanceRequest:
+      type: object
+      description: Two separate, explicit confirmations; both must be `true`.
+      required: [termsAccepted, privacyAcknowledged]
+      properties:
+        termsAccepted:
+          type: boolean
+          description: Accepts the current Terms of Use.
+        privacyAcknowledged:
+          type: boolean
+          description: Confirms that the current Privacy Policy was read (an acknowledgement, not a consent).
+
+    DeleteAccountRequest:
+      type: object
+      description: The current password and an explicit confirmation. Properties not listed here are ignored.
+      required: [password, confirmed]
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          description: The account's current password.
+        confirmed:
+          type: boolean
+          description: Confirms that the account is to be deleted. Must be `true`.
 
     UserRole:
       type: string
@@ -2692,7 +2852,7 @@ components:
             |---|---|
             | `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `VERIFICATION_LINK_INVALID` | 400 |
             | `AUTHENTICATION_REQUIRED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS` | 401 |
-            | `ACCESS_DENIED`, `CSRF_TOKEN_INVALID`, `REGISTRATION_DISABLED`, `EMAIL_NOT_VERIFIED` | 403 |
+            | `ACCESS_DENIED`, `CSRF_TOKEN_INVALID`, `REGISTRATION_DISABLED`, `EMAIL_NOT_VERIFIED`, `LEGAL_ACCEPTANCE_REQUIRED` | 403 |
             | `NOT_FOUND` | 404 |
             | `METHOD_NOT_ALLOWED` | 405 |
             | `NOT_ACCEPTABLE` | 406 |
@@ -2725,6 +2885,7 @@ components:
             - CSRF_TOKEN_INVALID
             - REGISTRATION_DISABLED
             - EMAIL_NOT_VERIFIED
+            - LEGAL_ACCEPTANCE_REQUIRED
             - NOT_FOUND
             - METHOD_NOT_ALLOWED
             - NOT_ACCEPTABLE

@@ -35,7 +35,18 @@ public record CompleteRegistrationRequest(
         @Schema(requiredMode = REQUIRED)
         @NotNull(message = "must be true")
         @AssertTrue(message = "must be true")
-        Boolean adultConfirmed) implements PasswordPolicySubject {
+        Boolean adultConfirmed,
+
+        // Separate, explicit confirmations (V13): the Terms of Use are accepted, the Privacy Policy is acknowledged.
+        @Schema(requiredMode = REQUIRED)
+        @NotNull(message = "must be true")
+        @AssertTrue(message = "must be true")
+        Boolean termsAccepted,
+
+        @Schema(requiredMode = REQUIRED)
+        @NotNull(message = "must be true")
+        @AssertTrue(message = "must be true")
+        Boolean privacyAcknowledged) implements PasswordPolicySubject {
 
     public CompleteRegistrationRequest {
         displayName = displayName == null ? null : displayName.strip();
@@ -59,6 +70,7 @@ public record CompleteRegistrationRequest(
     /** Never shows the token or the password. */
     @Override
     public String toString() {
-        return "CompleteRegistrationRequest[displayName=" + displayName + ", adultConfirmed=" + adultConfirmed + "]";
+        return "CompleteRegistrationRequest[displayName=" + displayName + ", adultConfirmed=" + adultConfirmed
+                + ", termsAccepted=" + termsAccepted + ", privacyAcknowledged=" + privacyAcknowledged + "]";
     }
 }

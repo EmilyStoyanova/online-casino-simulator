@@ -22,8 +22,9 @@ import org.springframework.web.util.HtmlUtils;
  * images or tracking pixels) and the texts of {@code email/messages_<language>.properties}. Every email
  * has a plain-text alternative with the same content.
  *
- * <p>Links are shown twice: as the button and as plain text that is not a hyperlink (an email
- * provider's click tracking rewrites hyperlinks only). All inserted values are HTML-escaped.
+ * <p>Links are shown only as plain text, never as a hyperlink: the email provider's click tracking (Brevo)
+ * rewrites hyperlinks to its own redirect address, and plain text reaches the recipient unchanged; email
+ * apps usually make such an address clickable themselves. All inserted values are HTML-escaped.
  * Loaded and checked at start-up, so a missing text fails the start instead of an email.
  */
 @Component
@@ -80,16 +81,10 @@ class VerificationEmails {
         String footer = text.getProperty("footer");
 
         String action = """
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;">
-                <tr><td style="border-radius:8px;background-color:#e5b85c;">\
-                <a href="%s" style="display:inline-block;padding:12px 24px;font-family:Arial,Helvetica,sans-serif;\
-                font-size:16px;line-height:24px;font-weight:bold;color:#12162e;text-decoration:none;border-radius:8px;">%s</a>\
-                </td></tr>
-                </table>
+                <p style="margin:0 0 6px 0;font-size:16px;line-height:24px;font-weight:bold;color:#e5b85c;">%s</p>
                 <p style="margin:0 0 6px 0;font-size:14px;line-height:21px;">%s</p>
                 <p style="margin:0 0 20px 0;font-family:Consolas,Menlo,monospace;font-size:13px;line-height:20px;\
-                word-break:break-all;color:#fff0ce;">%s</p>""".formatted(
-                HtmlUtils.htmlEscape(link), html(button), html(fallback), html(link));
+                word-break:break-all;color:#fff0ce;">%s</p>""".formatted(html(button), html(fallback), html(link));
         String htmlContent = layout
                 .replace("{{lang}}", language.name())
                 .replace("{{subject}}", html(subject))

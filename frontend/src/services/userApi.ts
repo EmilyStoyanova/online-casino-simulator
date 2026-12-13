@@ -1,5 +1,5 @@
 import type { UpdateProfileRequest, UserProfile } from '../types/user'
-import { apiGet, apiPatch, type RequestOptions } from './apiClient'
+import { apiGet, apiPatch, apiPost, type RequestOptions } from './apiClient'
 
 const CURRENT_USER_PATH = '/api/v1/users/me'
 
@@ -18,4 +18,20 @@ export function getCurrentUser(options: RequestOptions = {}): Promise<UserProfil
  */
 export function updateCurrentUser(request: UpdateProfileRequest, options: RequestOptions = {}): Promise<UserProfile> {
   return apiPatch<UserProfile>(CURRENT_USER_PATH, request, options)
+}
+
+/**
+ * Accepts the current Terms of Use and acknowledges the current Privacy Policy (two separate, explicit
+ * confirmations made in the form) and returns the profile with `legalAcceptanceRequired: false`.
+ */
+export function acceptLegalDocuments(options: RequestOptions = {}): Promise<UserProfile> {
+  return apiPost<UserProfile>(`${CURRENT_USER_PATH}/legal-acceptance`, { termsAccepted: true, privacyAcknowledged: true }, options)
+}
+
+/**
+ * Deletes the signed-in player's account with the current password (`204`). The server ends every session
+ * of the user; `401 INVALID_CREDENTIALS` for a wrong password.
+ */
+export function deleteCurrentUser(password: string, options: RequestOptions = {}): Promise<void> {
+  return apiPost<void>(`${CURRENT_USER_PATH}/deletion`, { password, confirmed: true }, options)
 }

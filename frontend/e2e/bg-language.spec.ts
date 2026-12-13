@@ -60,6 +60,8 @@ test('Bulgarian: register and sign in, play a round, read the wallet; switching 
   await page.getByLabel('Показвано име').fill(account.displayName)
   await page.getByLabel('Парола', { exact: true }).fill(account.password)
   await page.getByLabel('Потвърждавам, че съм навършил(а) 18 години.').check()
+  await page.getByLabel('Приемам Общите условия.').check()
+  await page.getByLabel('Прочетох Политиката за поверителност.').check()
   await page.getByRole('button', { name: 'Регистрация' }).click()
   const ready = page.getByRole('region', { name: 'Профилът ви е готов' })
   await expect(ready).toBeVisible()

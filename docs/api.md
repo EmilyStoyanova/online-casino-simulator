@@ -707,6 +707,22 @@ The contract is the source of truth; plan and rules: [plans/week-07-08-learning.
 Videos are not part of the API, and no reward depends on them. `WalletTransactionType` gains
 `LEARNING_REWARD` (additive).
 
+## Legal acceptance and account deletion (0.10.0)
+
+Plan, open items and the erasure review: [plans/legal-compliance.md](plans/legal-compliance.md).
+
+| Method | Endpoint | Who | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/users/me/legal-acceptance` | signed in, CSRF | `{termsAccepted, privacyAcknowledged}`, both `true`: records the current versions (`app.legal.*`) |
+| POST | `/api/v1/users/me/deletion` | player, CSRF | `{password, confirmed}`: replaces the address, name and password, status `DELETED`, deletes interests, email links and email records, ends every session; `204` |
+
+- `CompleteRegistrationRequest` requires `termsAccepted` and `privacyAcknowledged` (both `true`, separate
+  controls) besides `adultConfirmed`; the account records the current versions and the time.
+- `UserProfile.legalAcceptanceRequired`: a player without the current versions gets `403
+  LEGAL_ACCEPTANCE_REQUIRED` from every other `/api/**` operation except the own profile, sign-in/out,
+  the email links, the interest catalogue and the system status. Administrators are exempt.
+- A wrong password at deletion is `401 INVALID_CREDENTIALS` and counts for the login throttling.
+
 ## Planned (from the implementation plan)
 
 Each endpoint is added to the contract first, in the week it is implemented.

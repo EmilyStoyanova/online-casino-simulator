@@ -157,7 +157,7 @@ class AdminAuthorizationIT {
                 .getStatus()).isEqualTo(202);
         String token = flow.deliverToken("mallory@example.com");
         MockHttpServletResponse completed = flow.post(EmailFlow.COMPLETE, """
-                {"token":"%s","password":"%s","displayName":"Mallory","adultConfirmed":true,
+                {"token":"%s","password":"%s","displayName":"Mallory","adultConfirmed":true,"termsAccepted":true,"privacyAcknowledged":true,
                  "role":"ADMIN","roles":["ADMIN"],"authorities":["ROLE_ADMIN"]}""".formatted(token, PLAYER_PASSWORD), "192.0.2.71");
         assertThat(completed.getStatus()).isEqualTo(201);
         MockHttpServletResponse registered = perform(login("mallory@example.com", PLAYER_PASSWORD, "192.0.2.71"));

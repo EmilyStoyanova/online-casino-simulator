@@ -102,6 +102,12 @@ public class EmailVerificationTokenRepository {
         return jdbc.sql("DELETE FROM email_verification_tokens WHERE id = :id").param("id", id).update();
     }
 
+    /** Deletes every link of a deleted account: its verification links and the registration links of its address. */
+    public int deleteForAccount(UUID userId, String email) {
+        return jdbc.sql("DELETE FROM email_verification_tokens WHERE user_id = :userId OR email = :email")
+                .param("userId", userId).param("email", email).update();
+    }
+
     /** Deletes the links that expired before {@code cutoff}; returns how many. */
     public int deleteExpiredBefore(Instant cutoff) {
         return jdbc.sql("DELETE FROM email_verification_tokens WHERE expires_at < :cutoff").param("cutoff", utc(cutoff)).update();

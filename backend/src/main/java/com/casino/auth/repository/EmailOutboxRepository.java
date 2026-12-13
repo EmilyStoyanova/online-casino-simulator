@@ -143,6 +143,16 @@ public class EmailOutboxRepository {
                 .update();
     }
 
+    /**
+     * Deletes every email of a deleted account, pending or finished: the rows of the account and those
+     * addressed to its former address. A worker that holds a lease on one of them finds its row gone and
+     * records nothing (the email may still be sent if it was already handed to the provider).
+     */
+    public int deleteForAccount(UUID userId, String email) {
+        return jdbc.sql("DELETE FROM email_outbox WHERE user_id = :userId OR email = :email")
+                .param("userId", userId).param("email", email).update();
+    }
+
     private int finish(UUID id, UUID leaseToken, Instant now, String state, String failureCode, String messageId) {
         return jdbc.sql("""
                         UPDATE email_outbox

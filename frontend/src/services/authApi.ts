@@ -10,6 +10,7 @@ import type {
 } from '../types/auth'
 import type { UserProfile } from '../types/user'
 import { apiPost, refreshCsrfToken, sessionChanged } from './apiClient'
+import { deleteCurrentUser } from './userApi'
 
 const REGISTER_PATH = '/api/v1/auth/register'
 const COMPLETE_PATH = '/api/v1/auth/registration/complete'
@@ -63,6 +64,16 @@ export async function login(request: LoginRequest): Promise<UserProfile> {
   sessionChanged()
   await renewCsrfToken()
   return profile
+}
+
+/**
+ * Deletes the signed-in player's account (`POST /api/v1/users/me/deletion`); the server ends every session of
+ * the user, so the session changes like at logout.
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  await deleteCurrentUser(password)
+  sessionChanged()
+  await renewCsrfToken()
 }
 
 /** Ends the session, if there is one (`204` also without a session). */

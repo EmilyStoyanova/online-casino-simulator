@@ -19,7 +19,7 @@ const saved = (page: Page) => page.getByText('Your profile has been saved.')
 async function openProfile(page: Page): Promise<void> {
   await header(page).getByRole('link', { name: 'My profile' }).click()
   await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
-  await expect(page.getByRole('checkbox')).toHaveCount(8)
+  await expect(page.getByRole('group', { name: 'Interests' }).getByRole('checkbox')).toHaveCount(8)
 }
 
 /** A short fingerprint of the session cookie, to compare sessions without exposing them. */
@@ -95,7 +95,7 @@ test.describe('Scenario 3 — interests persist', () => {
     await expect(saved(page)).toBeVisible()
 
     await page.reload()
-    await expect(page.getByRole('checkbox')).toHaveCount(8)
+    await expect(page.getByRole('group', { name: 'Interests' }).getByRole('checkbox')).toHaveCount(8)
     for (const name of ['Probability & odds', 'Statistics & data', 'History of games']) {
       await expect(interest(page, name)).toBeChecked()
     }
@@ -115,7 +115,7 @@ test.describe('Scenario 4 — two tabs', () => {
     await openProfile(page)
     const tabB = await context.newPage()
     await tabB.goto('/profile')
-    await expect(tabB.getByRole('checkbox')).toHaveCount(8)
+    await expect(tabB.getByRole('group', { name: 'Interests' }).getByRole('checkbox')).toHaveCount(8)
     const updatesA = recordProfileUpdates(page)
     const updatesB = recordProfileUpdates(tabB)
 
@@ -151,7 +151,7 @@ test.describe('Scenario 4 — two tabs', () => {
     await openProfile(page)
     const tabB = await context.newPage()
     await tabB.goto('/profile')
-    await expect(tabB.getByRole('checkbox')).toHaveCount(8)
+    await expect(tabB.getByRole('group', { name: 'Interests' }).getByRole('checkbox')).toHaveCount(8)
     const updatesA = recordProfileUpdates(page)
     const updatesB = recordProfileUpdates(tabB)
 
@@ -263,7 +263,7 @@ test.describe('Scenario 6 — 375 px and keyboard', () => {
     await page.keyboard.type(account.password)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
-    await expect(page.getByRole('checkbox')).toHaveCount(8)
+    await expect(page.getByRole('group', { name: 'Interests' }).getByRole('checkbox')).toHaveCount(8)
 
     // Every input has a label or an accessible name.
     const unlabelled = await page.evaluate(() =>
@@ -379,6 +379,8 @@ test.describe('Scenario 9 — registration validation', () => {
     // The denylist is checked only by the server.
     await page.getByLabel('Display name').fill(account.displayName)
     await page.getByLabel(/at least 18 years old/).check()
+    await page.getByLabel(/I accept the Terms of Use/).check()
+    await page.getByLabel(/I have read the Privacy Policy/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page.getByRole('alert')).toHaveText('Please correct the highlighted fields.')
     await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(/Must not be a commonly used password\./)

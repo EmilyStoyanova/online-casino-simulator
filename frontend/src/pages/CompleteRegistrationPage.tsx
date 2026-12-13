@@ -11,6 +11,7 @@ import { AuthOutcome, LinkChecking } from '../features/auth/AuthOutcome'
 import { RegistrationClosed } from '../features/auth/RegisterForm'
 import { useLinkCheck, useLinkToken } from '../features/auth/linkToken'
 import { useAuthForm } from '../features/auth/useAuthForm'
+import { LegalLink } from '../features/legal/LegalLink'
 import { PASSWORD_MAX_UTF8_BYTES, PASSWORD_MIN_CHARACTERS, validateCompletion } from '../features/auth/validation'
 import { useI18n } from '../i18n/useI18n'
 import { checkRegistrationLink, completeRegistration } from '../services/authApi'
@@ -26,7 +27,7 @@ const checkLink = (token: string) => checkRegistrationLink({ token })
  */
 export function CompleteRegistrationPage() {
   const token = useLinkToken()
-  const { t } = useI18n()
+  const { t, rich } = useI18n()
   const { formRef, fieldErrors, message, failureCode, submitting, locked, submit, clearFieldError } =
     useAuthForm('link')
   const { linkCheck, retry } = useLinkCheck(token, checkLink)
@@ -37,6 +38,8 @@ export function CompleteRegistrationPage() {
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [adultConfirmed, setAdultConfirmed] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
   const [completedEmail, setCompletedEmail] = useState<string | null>(null)
   const fieldError = (field: string) => {
     const error = fieldErrors[field]
@@ -46,7 +49,7 @@ export function CompleteRegistrationPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!token) return
-    const values = { displayName, password, adultConfirmed }
+    const values = { displayName, password, adultConfirmed, termsAccepted, privacyAcknowledged }
     void submit(validateCompletion(values), async () => {
       const completed = await completeRegistration({ token, ...values, displayName: displayName.trim() })
       setCompletedEmail(completed.email)
@@ -144,6 +147,29 @@ export function CompleteRegistrationPage() {
             clearFieldError('adultConfirmed')
           }}
           error={fieldError('adultConfirmed')}
+          disabled={submitting}
+        />
+        {/* Separate, unchecked controls; the documents open in a new tab, so the form keeps its values. */}
+        <CheckboxField
+          id="complete-terms"
+          label={rich('legal.terms', { terms: <LegalLink to="/terms">{t('legal.termsLink')}</LegalLink> })}
+          checked={termsAccepted}
+          onChange={(event) => {
+            setTermsAccepted(event.target.checked)
+            clearFieldError('termsAccepted')
+          }}
+          error={fieldError('termsAccepted')}
+          disabled={submitting}
+        />
+        <CheckboxField
+          id="complete-privacy"
+          label={rich('legal.privacy', { privacy: <LegalLink to="/privacy">{t('legal.privacyLink')}</LegalLink> })}
+          checked={privacyAcknowledged}
+          onChange={(event) => {
+            setPrivacyAcknowledged(event.target.checked)
+            clearFieldError('privacyAcknowledged')
+          }}
+          error={fieldError('privacyAcknowledged')}
           disabled={submitting}
         />
         <button type="submit" disabled={submitting || locked} className={`${primaryButton} w-full`}>

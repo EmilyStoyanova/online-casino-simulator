@@ -5,11 +5,18 @@ marked **A** needs the owner's explicit approval at the time it runs. Pattern an
 [production-rollout.md](production-rollout.md) (§6 migrations, §7 order, §11 rollback) and
 [roulette-rollout.md §4](roulette-rollout.md#4-restore-point-staging-before-week-04) (restore point).
 
+> **Update 2026-12-13.** A deploy of the current `main` (once the legal compliance change is committed) also
+> applies **V13** (legal acceptance and account deletion, [legal-compliance.md](../docs/plans/legal-compliance.md)):
+> every existing player must accept the Terms of Use and acknowledge the Privacy Policy before playing.
+> Expect two migrations in §3 (`12 - create learning`, `13 - add legal acceptance and account deletion`,
+> "now at version v13") and `V13: legal acceptance and account deletion` in §4. Do **not** set
+> `VITE_ACADEMY_VIDEOS` in Vercel: the videos stay off, and the video smoke test in §7 is skipped.
+
 ## 0. Before the rollout
 
 - [ ] The Academy commit is on `main` and CI is green; the deploy commit SHA is noted.
 - [ ] Every item of [Public deployment blockers](../docs/plans/week-07-08-learning.md#public-deployment-blockers-unresolved)
-      is closed (privacy policy completion, Terms of Use, age and "made for kids", Brevo D1, YouTube review).
+      and of [legal-compliance.md](../docs/plans/legal-compliance.md#public-deployment-blockers) is closed.
 - [ ] The private seed `infrastructure/academy/private/learning-quizzes.sql` exists locally and is backed up
       outside the repository.
 - [ ] The 9 videos still exist and allow embedding (oEmbed check, as on 2026-12-12).
@@ -73,13 +80,16 @@ the new frontend never calls a missing API.
 ## 7. Production smoke tests
 
 Signed out:
-- [ ] `/privacy` opens in English and Bulgarian; the footer link works on every page.
+- [ ] `/terms` and `/privacy` open in English and Bulgarian; the footer links work on every page.
+
+As an existing test player (V13):
+- [ ] After sign-in only the acceptance page shows; after both confirmations the wallet loads.
 
 As an existing test player (approval A for the steps that write):
 - [ ] `/academy` lists Sports, Automotive and Geography, each with 10 questions and "3 attempts left today".
 - [ ] DevTools → the quiz response contains no answer key (no `correctIndex` field).
-- [ ] Video page: DevTools → Network shows **no** request to YouTube before "Load video"; after it, the
-      player loads from `youtube-nocookie.com` and plays (no error 153); the notice links work.
+- [ ] Only if the videos are enabled: video page, DevTools → Network shows **no** request to YouTube before
+      "Load video"; after it, the player loads from `youtube-nocookie.com` and plays (no error 153).
 - [ ] As the administrator, `GET /api/v1/learning/quizzes` answers `403`.
 - [ ] **(A, writes; point of no return for an application rollback, §9)** Pass one quiz: result
       "Quiz passed", +100 coins in the header and a "Learning reward" entry in the wallet history; a second

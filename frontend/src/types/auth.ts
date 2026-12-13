@@ -20,6 +20,8 @@ export interface CompleteRegistrationRequest {
   password: string
   displayName: string
   adultConfirmed: boolean
+  termsAccepted: boolean
+  privacyAcknowledged: boolean
 }
 
 /** `201` of the completion; the user signs in afterwards (`RegistrationCompleted`). */

@@ -161,6 +161,11 @@ app:
       api-key: ${BREVO_API_KEY:}
       sender-email: ${BREVO_SENDER_EMAIL:}
       sender-name: ${BREVO_SENDER_NAME:}
+  # Versions of the legal documents (user.config.LegalProperties, V13). Change them together with the
+  # documents in frontend/src/features/legal: players must then accept again before playing.
+  legal:
+    terms-version: '2026-12-13'
+    privacy-version: '2026-12-13'
   # Email verification (auth): links open the frontend at APP_PUBLIC_BASE_URL; a link lives 24 h.
   email-verification:
     public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:5173}

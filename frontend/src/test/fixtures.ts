@@ -13,6 +13,7 @@ export const alice: UserProfile = {
   interests: [],
   adultConfirmedAt: '2026-11-02T09:15:00Z',
   createdAt: '2026-11-02T09:15:00Z',
+  legalAcceptanceRequired: false,
 }
 
 /** The `UserProfile` of an administrator (created by the bootstrap; no wallet). */
@@ -24,6 +25,7 @@ export const admin: UserProfile = {
   interests: [],
   adultConfirmedAt: '2026-11-01T08:00:00Z',
   createdAt: '2026-11-01T08:00:00Z',
+  legalAcceptanceRequired: false,
 }
 
 export const upStatus: SystemStatus = {

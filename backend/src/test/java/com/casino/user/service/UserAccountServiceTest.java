@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.casino.user.config.LegalProperties;
 import com.casino.user.dto.NewAccount;
 import com.casino.user.dto.UserCredentials;
 import com.casino.user.dto.UserProfileResponse;
@@ -42,7 +43,8 @@ class UserAccountServiceTest {
 
     private final UserAccountRepository repository = mock(UserAccountRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final UserAccountService service = new UserAccountService(repository, events, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final UserAccountService service = new UserAccountService(repository, events, Clock.fixed(NOW, ZoneOffset.UTC),
+            new LegalProperties("2026-12-13", "2026-12-13"));
 
     @Test
     void normalisesEmailsByTrimmingAndLowerCasing() {
@@ -67,7 +69,7 @@ class UserAccountServiceTest {
         assertThat(account.getValue().getAdultConfirmedAt()).isEqualTo(Instant.parse("2026-11-03T09:15:00.123456Z"));
 
         assertThat(profile).isEqualTo(new UserProfileResponse(ID, "alice@example.com", "Alice", UserRole.PLAYER, List.of(),
-                Instant.parse("2026-11-03T09:15:00.123456Z"), NOW));
+                Instant.parse("2026-11-03T09:15:00.123456Z"), NOW, true));
         verify(events).publishEvent(new UserRegistered(ID));
     }
 

@@ -23,7 +23,8 @@ public record UserProfileResponse(
         @Schema(requiredMode = REQUIRED) UserRole role,
         @Schema(requiredMode = REQUIRED) List<String> interests,
         @Schema(requiredMode = REQUIRED) Instant adultConfirmedAt,
-        @Schema(requiredMode = REQUIRED) Instant createdAt) {
+        @Schema(requiredMode = REQUIRED) Instant createdAt,
+        @Schema(requiredMode = REQUIRED) boolean legalAcceptanceRequired) {
 
     public UserProfileResponse {
         interests = List.copyOf(interests);

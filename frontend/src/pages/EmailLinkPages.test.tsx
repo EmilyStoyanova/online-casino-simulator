@@ -36,14 +36,18 @@ function deferred() {
   return { promise, resolve: (response: Response) => resolve(response) }
 }
 
-async function completeForm(values: { displayName?: string; password?: string; adult?: boolean } = {}) {
+async function completeForm(values: { displayName?: string; password?: string; adult?: boolean; legal?: boolean } = {}) {
   const user = userEvent.setup()
-  const { displayName = 'Alice', password = PASSWORD, adult = true } = values
+  const { displayName = 'Alice', password = PASSWORD, adult = true, legal = true } = values
   // The form appears once the link check has answered.
   await screen.findByRole('button', { name: 'Create account' })
   if (displayName) await user.type(screen.getByLabelText('Display name'), displayName)
   if (password) await user.type(screen.getByLabelText('Password'), password)
   if (adult) await user.click(screen.getByLabelText(/at least 18 years old/))
+  if (legal) {
+    await user.click(screen.getByLabelText(/I accept the Terms of Use/))
+    await user.click(screen.getByLabelText(/I have read the Privacy Policy/))
+  }
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   return user
 }
@@ -64,7 +68,7 @@ describe('Complete registration', () => {
     expect(api.requestsTo(COMPLETE)).toEqual([
       expect.objectContaining({
         headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'csrf-1' }),
-        body: { token: TOKEN, password: PASSWORD, displayName: 'Alice', adultConfirmed: true },
+        body: { token: TOKEN, password: PASSWORD, displayName: 'Alice', adultConfirmed: true, termsAccepted: true, privacyAcknowledged: true },
       }),
     ])
     expect(screen.getByRole('navigation', { name: 'Account' })).toHaveTextContent('Sign in')
@@ -82,15 +86,26 @@ describe('Complete registration', () => {
     })
     renderApp(`/complete-registration#token=${TOKEN}`)
 
-    await completeForm({ displayName: 'Al', adult: false })
+    // The two legal controls are separate, start unchecked and link to the documents in a new tab.
+    await screen.findByRole('button', { name: 'Create account' })
+    expect(screen.getByLabelText(/I accept the Terms of Use/)).not.toBeChecked()
+    expect(screen.getByLabelText(/I have read the Privacy Policy/)).not.toBeChecked()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('target', '_blank')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy')
+
+    await completeForm({ displayName: 'Al', adult: false, legal: false })
     expect(await screen.findByText('Use 3 to 30 characters.')).toBeInTheDocument()
     expect(screen.getByText('Confirm that you are at least 18 years old.')).toBeInTheDocument()
+    expect(screen.getByText('Accept the Terms of Use to continue.')).toBeInTheDocument()
+    expect(screen.getByText('Confirm that you have read the Privacy Policy.')).toBeInTheDocument()
     expect(api.requestsTo(COMPLETE)).toHaveLength(0)
 
     const user = userEvent.setup()
     await user.clear(screen.getByLabelText('Display name'))
     await user.type(screen.getByLabelText('Display name'), 'Alice')
     await user.click(screen.getByLabelText(/at least 18 years old/))
+    await user.click(screen.getByLabelText(/I accept the Terms of Use/))
+    await user.click(screen.getByLabelText(/I have read the Privacy Policy/))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText('Must not equal the email.', { exact: false })).toBeInTheDocument()
   })

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.UUID;
 
 import com.casino.common.exception.FieldViolation;
 import com.casino.common.exception.ProblemCode;
+import com.casino.user.config.LegalProperties;
 import com.casino.user.dto.UpdateProfileRequest;
 import com.casino.user.dto.UserProfileResponse;
 import com.casino.user.dto.UserRole;
@@ -50,7 +52,8 @@ class UserProfileServiceTest {
 
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final InterestRepository interests = mock(InterestRepository.class);
-    private final UserProfileService service = new UserProfileService(accounts, interests);
+    private final UserProfileService service = new UserProfileService(accounts, interests, new LegalProperties("2026-12-13", "2026-12-13"),
+            Clock.systemUTC());
 
     private UserAccount account;
 
@@ -79,7 +82,7 @@ class UserProfileServiceTest {
 
         // Interests in catalogue order, never the hash.
         assertThat(profile).isEqualTo(new UserProfileResponse(ID, "alice@example.com", "Alice", UserRole.PLAYER,
-                List.of("PROBABILITY", "STATISTICS"), CREATED, CREATED));
+                List.of("PROBABILITY", "STATISTICS"), CREATED, CREATED, true));
     }
 
     @Test

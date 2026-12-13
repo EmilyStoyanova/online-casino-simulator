@@ -3,6 +3,7 @@ package com.casino.user.controller;
 import java.security.Principal;
 import java.util.UUID;
 
+import com.casino.user.dto.LegalAcceptanceRequest;
 import com.casino.user.dto.UpdateProfileRequest;
 import com.casino.user.dto.UserProfileResponse;
 import com.casino.user.service.UserProfileService;
@@ -17,6 +18,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,6 +70,24 @@ class UserProfileController {
     UserProfileResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request,
                                           @Parameter(hidden = true) Principal principal) {
         return userProfileService.updateProfile(userId(principal), request);
+    }
+
+    @PostMapping(path = "/legal-acceptance", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "acceptLegalDocuments",
+            summary = "Accept the current Terms of Use and acknowledge the current Privacy Policy",
+            security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponse(responseCode = "200", description = "Profile with the acceptance recorded")
+    @ApiResponse(responseCode = "400", description = "Invalid request",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "401", description = "No valid session",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "409", description = "The profile was changed concurrently",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    UserProfileResponse acceptLegalDocuments(@Valid @RequestBody LegalAcceptanceRequest request,
+                                             @Parameter(hidden = true) Principal principal) {
+        return userProfileService.acceptLegalDocuments(userId(principal));
     }
 
     /** The principal's name is the user id ({@code SessionSignInService}). */

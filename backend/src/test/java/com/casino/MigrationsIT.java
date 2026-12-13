@@ -228,7 +228,7 @@ class MigrationsIT {
             assertThat(latest.info().applied()).filteredOn(info -> info.getVersion() != null)
                     .allMatch(info -> info.getState().isApplied() && !info.getState().isFailed())
                     .extracting(info -> info.getVersion().getVersion())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
             // Existing data is untouched, and the new tables are there.
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + COMPAT_SCHEMA + ".spring_session", Integer.class))
                     .isOne();
@@ -266,6 +266,10 @@ class MigrationsIT {
             Map<String, Object> after = new java.util.HashMap<>(jdbcTemplate.queryForMap("SELECT * FROM " + COMPAT_SCHEMA + ".users"));
             // V11 adds email_verified_at: NULL for an existing account (never verified automatically).
             assertThat(after.remove("email_verified_at")).isNull();
+            // V13 adds the legal acceptance: NULL for an existing account, which must accept before playing.
+            for (String column : new String[] {"terms_version", "terms_accepted_at", "privacy_version", "privacy_acknowledged_at"}) {
+                assertThat(after.remove(column)).as(column).isNull();
+            }
             assertThat(after).isEqualTo(before);
             assertThat(jdbcTemplate.queryForObject("SELECT principal_name FROM " + COMPAT_SCHEMA + ".spring_session", String.class))
                     .isEqualTo(alice.toString());

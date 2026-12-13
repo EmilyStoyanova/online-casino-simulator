@@ -28,11 +28,12 @@ class VerificationEmailsTest {
         for (EmailMessage message : new EmailMessage[] {en, bg}) {
             assertThat(message.to()).isEqualTo("alice@example.com");
             assertThat(message.textContent()).contains(LINK, "24");
-            assertThat(message.htmlContent()).contains("href=\"" + LINK + "\"", "#e5b85c", "#12162e", "lang=\"" + (message == en ? "en" : "bg") + "\"");
-            // The link is also shown as plain text, outside any hyperlink (click tracking rewrites hyperlinks only).
+            assertThat(message.htmlContent()).contains("#e5b85c", "#12162e", "lang=\"" + (message == en ? "en" : "bg") + "\"");
+            // The link is plain text only, never a hyperlink: Brevo's click tracking rewrites hyperlinks only.
             assertThat(message.htmlContent()).containsPattern("<p [^>]*>" + java.util.regex.Pattern.quote(LINK) + "</p>");
             // No images, tracking pixels or external resources.
             assertThat(message.htmlContent()).doesNotContain("<img", "src=", "<script", "{{");
+            assertThat(message.htmlContent()).doesNotContain("<a ", "href=");
         }
         assertThat(bg.htmlContent()).contains("Завършете създаването на профила си");
     }

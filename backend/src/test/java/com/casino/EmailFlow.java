@@ -83,7 +83,7 @@ public final class EmailFlow {
 
     public static String completeBody(String token, String password, String displayName, boolean adultConfirmed) {
         return """
-                {"token":"%s","password":"%s","displayName":"%s","adultConfirmed":%s}"""
+                {"token":"%s","password":"%s","displayName":"%s","adultConfirmed":%s,"termsAccepted":true,"privacyAcknowledged":true}"""
                 .formatted(token, password, displayName, adultConfirmed);
     }
 }

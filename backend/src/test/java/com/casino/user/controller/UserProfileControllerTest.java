@@ -56,7 +56,7 @@ class UserProfileControllerTest {
     private static final UUID ID = UUID.fromString("0b8f0c2e-5f3a-4c55-9d8e-2f6c1a7e9b10");
     private static final Instant CREATED = Instant.parse("2026-11-02T09:15:00Z");
     private static final UserProfileResponse PROFILE = new UserProfileResponse(ID, "alice@example.com", "Alice",
-            UserRole.PLAYER, List.of("PROBABILITY", "MATHEMATICS"), CREATED, CREATED);
+            UserRole.PLAYER, List.of("PROBABILITY", "MATHEMATICS"), CREATED, CREATED, false);
     private static final OpenApiContract CONTRACT = OpenApiContract.load();
 
     @Autowired

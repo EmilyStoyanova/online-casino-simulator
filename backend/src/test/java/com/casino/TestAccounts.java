@@ -17,6 +17,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  */
 public final class TestAccounts {
 
+    /** The default {@code app.legal.*} versions (application.yml), accepted by every account created here. */
+    public static final String LEGAL_VERSION = "2026-12-13";
+
     private static final Map<String, String> HASHES = new ConcurrentHashMap<>();
 
     private final JdbcTemplate jdbcTemplate;
@@ -71,11 +74,19 @@ public final class TestAccounts {
         jdbcTemplate.update("DELETE FROM auth_throttle");
     }
 
+    /** Removes the recorded acceptance, as for an account created before V13. */
+    public void withoutLegalAcceptance(UUID user) {
+        jdbcTemplate.update("""
+                UPDATE users SET terms_version = NULL, terms_accepted_at = NULL, privacy_version = NULL,
+                                 privacy_acknowledged_at = NULL WHERE id = ?""", user);
+    }
+
     private UUID create(String email, String password, String status, boolean verified) {
         String hash = HASHES.computeIfAbsent(password, passwordEncoder::encode);
         return jdbcTemplate.queryForObject("""
-                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, status, email_verified_at)
-                VALUES (?, ?, ?, now(), ?, CASE WHEN ? THEN now() END) RETURNING id""", UUID.class, email, hash,
-                email.substring(0, email.indexOf('@')), status, verified);
+                INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, status, email_verified_at,
+                                   terms_version, terms_accepted_at, privacy_version, privacy_acknowledged_at)
+                VALUES (?, ?, ?, now(), ?, CASE WHEN ? THEN now() END, ?, now(), ?, now()) RETURNING id""", UUID.class, email, hash,
+                email.substring(0, email.indexOf('@')), status, verified, LEGAL_VERSION, LEGAL_VERSION);
     }
 }

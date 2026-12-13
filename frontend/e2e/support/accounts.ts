@@ -83,6 +83,7 @@ export async function createAccount(label: string): Promise<Account> {
   const link = await emailedLink(account.email, 'complete-registration')
   const completed = await exchange(from, 'POST', '/api/v1/auth/registration/complete', headers, {
     token: link.split('#token=')[1], password: account.password, displayName: account.displayName, adultConfirmed: true,
+    termsAccepted: true, privacyAcknowledged: true,
   })
   expect(completed.status, 'fixture registration completion').toBe(201)
   return account
@@ -100,6 +101,8 @@ export async function registerInBrowser(page: Page, account: Account): Promise<v
   await page.getByLabel('Display name').fill(account.displayName)
   await page.getByLabel('Password', { exact: true }).fill(account.password)
   await page.getByLabel(/at least 18 years old/).check()
+  await page.getByLabel(/I accept the Terms of Use/).check()
+  await page.getByLabel(/I have read the Privacy Policy/).check()
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible()
   await page.getByRole('region', { name: 'Your account is ready' }).getByRole('link', { name: 'Sign in' }).click()

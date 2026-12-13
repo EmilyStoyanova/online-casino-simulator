@@ -86,6 +86,8 @@ public class SecurityConfig {
                         // Academy quizzes earn wallet coins, so they are a player feature too: an administrator
                         // gets 403 ACCESS_DENIED, also for unknown learning paths.
                         .requestMatchers("/api/v1/learning", "/api/v1/learning/**").hasRole("PLAYER")
+                        // Self-service deletion is for players; the bootstrap administrator cannot delete itself.
+                        .requestMatchers("/api/v1/users/me/deletion").hasRole("PLAYER")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 // XSRF-TOKEN cookie (readable by JavaScript) + X-XSRF-TOKEN header on every unsafe method.

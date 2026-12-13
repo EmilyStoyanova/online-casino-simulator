@@ -22,6 +22,10 @@ export interface CompletionValues {
   displayName: string
   password: string
   adultConfirmed: boolean
+  /** Accepts the Terms of Use: a separate, unchecked control. */
+  termsAccepted: boolean
+  /** Confirms that the Privacy Policy was read: a separate, unchecked control (an acknowledgement, not a consent). */
+  privacyAcknowledged: boolean
 }
 
 export interface LoginValues {
@@ -78,6 +82,8 @@ export function validateRegistrationStart(email: string): FieldErrors {
 export function validateCompletion(values: CompletionValues): FieldErrors {
   const errors = validateRegistration({ ...values, email: 'placeholder@invalid.invalid' })
   delete errors.email
+  if (!values.termsAccepted) errors.termsAccepted = msg('validation.terms')
+  if (!values.privacyAcknowledged) errors.privacyAcknowledged = msg('validation.privacy')
   return errors
 }
 

@@ -7,11 +7,13 @@ import { PlayerOnly } from './features/auth/PlayerOnly'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { useAuth } from './features/auth/useAuth'
 import { WalletProvider } from './features/wallet/WalletProvider'
+import { LegalGate } from './features/legal/LegalGate'
 import { LocaleProvider } from './i18n/LocaleProvider'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { TermsPage } from './pages/TermsPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
 import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage'
@@ -58,26 +60,29 @@ export function App() {
           <PreloadPlayerPages />
           <AppLayout>
             <Suspense fallback={<PageLoading />}>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/check-email" element={<CheckEmailPage />} />
-                <Route path="/complete-registration" element={<CompleteRegistrationPage />} />
-                <Route path="/verify-email" element={<VerifyEmailPage />} />
-                <Route path="/privacy" element={<PrivacyPage />} />
-                <Route element={<RequireAuth />}>
-                  <Route path="/profile" element={<ProfilePage />} />
-                  <Route element={<PlayerOnly />}>
-                    <Route path="/roulette" element={<RoulettePage />} />
-                    <Route path="/wallet" element={<WalletPage />} />
-                    <Route path="/academy" element={<AcademyPage />} />
-                    <Route path="/academy/videos/:youtubeId" element={<AcademyVideoPage />} />
-                    <Route path="/academy/quizzes/:quizId" element={<QuizPage />} />
+              <LegalGate>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/check-email" element={<CheckEmailPage />} />
+                  <Route path="/complete-registration" element={<CompleteRegistrationPage />} />
+                  <Route path="/verify-email" element={<VerifyEmailPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route element={<RequireAuth />}>
+                    <Route path="/profile" element={<ProfilePage />} />
+                    <Route element={<PlayerOnly />}>
+                      <Route path="/roulette" element={<RoulettePage />} />
+                      <Route path="/wallet" element={<WalletPage />} />
+                      <Route path="/academy" element={<AcademyPage />} />
+                      <Route path="/academy/videos/:youtubeId" element={<AcademyVideoPage />} />
+                      <Route path="/academy/quizzes/:quizId" element={<QuizPage />} />
+                    </Route>
                   </Route>
-                </Route>
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </LegalGate>
             </Suspense>
           </AppLayout>
         </WalletProvider>

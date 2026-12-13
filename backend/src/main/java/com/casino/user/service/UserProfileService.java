@@ -1,5 +1,7 @@
 package com.casino.user.service;
 
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,10 +9,12 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.casino.user.config.LegalProperties;
 import com.casino.user.dto.UpdateProfileRequest;
 import com.casino.user.dto.UserProfileResponse;
 import com.casino.user.entity.Interest;
 import com.casino.user.entity.UserAccount;
+import com.casino.user.entity.UserStatus;
 import com.casino.user.exception.AccountNotFoundException;
 import com.casino.user.exception.ConcurrentModificationException;
 import com.casino.user.exception.UnknownInterestException;
@@ -32,10 +36,14 @@ public class UserProfileService {
 
     private final UserAccountRepository accounts;
     private final InterestRepository interests;
+    private final LegalProperties legal;
+    private final Clock clock;
 
-    public UserProfileService(UserAccountRepository accounts, InterestRepository interests) {
+    public UserProfileService(UserAccountRepository accounts, InterestRepository interests, LegalProperties legal, Clock clock) {
         this.accounts = accounts;
         this.interests = interests;
+        this.legal = legal;
+        this.clock = clock;
     }
 
     /**
@@ -44,7 +52,7 @@ public class UserProfileService {
      */
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile(UUID userId) {
-        return UserProfiles.of(load(userId));
+        return UserProfiles.of(load(userId), legal);
     }
 
     /**
@@ -73,11 +81,35 @@ public class UserProfileService {
         } catch (OptimisticLockingFailureException ex) {
             throw new ConcurrentModificationException();
         }
-        return UserProfiles.of(account);
+        return UserProfiles.of(account, legal);
     }
 
+    /**
+     * Records that the player accepted the current Terms of Use and acknowledged the current Privacy Policy
+     * (server clock). Repeating it with unchanged versions changes nothing.
+     *
+     * @throws ConcurrentModificationException if another change of the profile overlapped
+     * @throws AccountNotFoundException        if the account no longer exists
+     */
+    @Transactional
+    public UserProfileResponse acceptLegalDocuments(UUID userId) {
+        UserAccount account = load(userId);
+        if (UserProfiles.legalAcceptanceRequired(account, legal)) {
+            account.acceptLegalDocuments(legal.termsVersion(), legal.privacyVersion(),
+                    clock.instant().truncatedTo(ChronoUnit.MICROS));
+            try {
+                accounts.flush();
+            } catch (OptimisticLockingFailureException ex) {
+                throw new ConcurrentModificationException();
+            }
+        }
+        return UserProfiles.of(account, legal);
+    }
+
+    /** The account of the session; a deleted account counts as gone (its sessions were deleted with it). */
     private UserAccount load(UUID userId) {
-        return accounts.findById(userId).orElseThrow(AccountNotFoundException::new);
+        return accounts.findById(userId).filter(account -> account.getStatus() != UserStatus.DELETED)
+                .orElseThrow(AccountNotFoundException::new);
     }
 
     /** The interests with these codes, in request order; reports every unknown or inactive code by position. */

@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
+import { useLocation } from 'react-router'
 import { compactGhostButton } from '../components/buttonStyles'
+import { FormAlert } from '../components/form/FormAlert'
 import { GameCard } from '../components/GameCard'
 import { CardsArt } from '../components/illustrations/CardsArt'
 import { LearnArt } from '../components/illustrations/LearnArt'
@@ -150,12 +152,17 @@ function PlayerLobby({ user }: { user: UserProfile }) {
  */
 export function HomePage() {
   const { state } = useAuth()
+  const { t } = useI18n()
+  const location = useLocation()
   const initialCheck = useInitialSessionCheck()
   if (initialCheck) return <PageLoading />
   const player = state.status === 'authenticated' && state.user.role === 'PLAYER' ? state.user : null
+  // Set by `AuthProvider.deleteAccount` when it ends on this page.
+  const accountDeleted = state.status === 'anonymous' && (location.state as { accountDeleted?: boolean } | null)?.accountDeleted === true
 
   return (
     <div className={player ? 'flex flex-col gap-12' : 'flex min-h-dvh flex-col items-center gap-10 text-center'}>
+      {accountDeleted && <FormAlert tone="success">{t('account.delete.done')}</FormAlert>}
       {player ? <PlayerLobby user={player} /> : <Welcome administrator={state.status === 'authenticated'} />}
       <div className={player ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-4xl'}>
         <AccountAndStatus player={player !== null} />

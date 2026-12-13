@@ -9,6 +9,7 @@ import { PageHeader } from '../components/layout/PageHeader'
 import { PageLoading } from '../components/PageLoading'
 import { Pill } from '../components/Pill'
 import { useQuizzes } from '../features/academy/useQuizzes'
+import { academyVideosEnabled } from '../features/academy/videoConfig'
 import { ACADEMY_TOPICS, ACADEMY_VIDEOS, LANGUAGE_LABELS, TOPIC_LABELS } from '../features/academy/videos'
 import { apiErrorMessage } from '../i18n/serverMessages'
 import { useI18n } from '../i18n/useI18n'
@@ -23,7 +24,7 @@ export function AcademyPage() {
     <div className="space-y-10">
       <PageHeader title={t('academy.title')}>{t('academy.intro')}</PageHeader>
       <QuizList />
-      <VideoLibrary />
+      {academyVideosEnabled() && <VideoLibrary />}
     </div>
   )
 }

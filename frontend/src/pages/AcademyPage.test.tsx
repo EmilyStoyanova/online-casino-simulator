@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { alice, startingWallet, upStatus } from '../test/fixtures'
 import { csrfEndpoint, jsonResponse, problemResponse, stubApi } from '../test/http'
 import { renderApp } from '../test/renderApp'
@@ -80,7 +80,28 @@ function backend(extra: Parameters<typeof stubApi>[0] = {}) {
 }
 
 describe('Educational Academy', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('keeps the YouTube videos switched off unless the build enables them; the quizzes stay', async () => {
+    backend()
+    renderApp('/academy')
+
+    expect(await screen.findByRole('heading', { name: 'World geography', level: 3 })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Video library' })).not.toBeInTheDocument()
+  })
+
+  it('answers every video address with "not found" while the videos are off', async () => {
+    backend()
+    renderApp('/academy/videos/ZQvfHyfgBtA')
+
+    expect(await screen.findByRole('heading', { name: 'Video not found' })).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
   it('lists the quizzes and an optional video library that promises no coins', async () => {
+    vi.stubEnv('VITE_ACADEMY_VIDEOS', 'true')
     backend()
     renderApp('/academy')
 
@@ -93,6 +114,7 @@ describe('Educational Academy', () => {
   })
 
   it('loads nothing from YouTube until the viewer asks, then uses the privacy-enhanced embed', async () => {
+    vi.stubEnv('VITE_ACADEMY_VIDEOS', 'true')
     backend()
     renderApp('/academy/videos/ZQvfHyfgBtA')
 

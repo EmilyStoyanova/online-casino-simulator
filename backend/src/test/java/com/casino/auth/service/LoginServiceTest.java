@@ -60,7 +60,7 @@ class LoginServiceTest {
         Authentication authenticated = UsernamePasswordAuthenticationToken.authenticated(ID.toString(), null, List.of());
         when(authenticationManager.authenticate(any())).thenReturn(authenticated);
         UserProfileResponse profile = new UserProfileResponse(ID, "alice@example.com", "Alice", UserRole.PLAYER, List.of(),
-                Instant.now(), Instant.now());
+                Instant.now(), Instant.now(), false);
         when(accounts.recordLogin(ID)).thenReturn(profile);
 
         assertThat(service.login(new LoginRequest("  Alice@Example.COM ", PASSWORD), IP)).isSameAs(profile);
@@ -147,7 +147,7 @@ class LoginServiceTest {
         when(accounts.findAccount(ID)).thenReturn(Optional.of(
                 new AccountSummary(ID, "admin@example.com", "Admin", UserRole.ADMIN, true, false)));
         UserProfileResponse profile = new UserProfileResponse(ID, "admin@example.com", "Admin", UserRole.ADMIN, List.of(),
-                Instant.now(), Instant.now());
+                Instant.now(), Instant.now(), false);
         when(accounts.recordLogin(ID)).thenReturn(profile);
 
         assertThat(service.login(new LoginRequest("admin@example.com", PASSWORD), IP)).isSameAs(profile);

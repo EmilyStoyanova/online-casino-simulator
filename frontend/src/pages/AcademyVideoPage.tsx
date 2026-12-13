@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router'
 import { textLink } from '../components/linkStyles'
 import { PageHeader } from '../components/layout/PageHeader'
 import { YouTubeEmbed } from '../features/academy/YouTubeEmbed'
+import { academyVideosEnabled } from '../features/academy/videoConfig'
 import { findVideo, LANGUAGE_LABELS, TOPIC_LABELS } from '../features/academy/videos'
 import { useI18n } from '../i18n/useI18n'
 
@@ -12,7 +13,8 @@ import { useI18n } from '../i18n/useI18n'
 export function AcademyVideoPage() {
   const { t, locale } = useI18n()
   const { youtubeId } = useParams()
-  const video = findVideo(youtubeId)
+  // Switched off (the default of a production build): every video address is unknown.
+  const video = academyVideosEnabled() ? findVideo(youtubeId) : undefined
 
   if (video === undefined) {
     return (

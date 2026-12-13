@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("12");
+                    .isEqualTo("13");
         }
     }
 
@@ -370,7 +370,7 @@ class MigrationCompatibilityIT {
             assertThat(v11.get(5)).isEqualTo(v9.get(5));
 
             // V12 adds the Academy tables (empty: the quizzes come from a private seed); expected, not unexpected.
-            flyway(schema, null).migrate();
+            flyway(schema, "12").migrate();
             List<String> v12 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v12.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
@@ -380,6 +380,17 @@ class MigrationCompatibilityIT {
                     .contains("learning_quizzes,12,t", "learning_questions,12,t", "learning_submissions,12,t");
             assertThat(v12.get(4)).isEqualTo("0");
             assertThat(v12.get(5)).isEqualTo(v9.get(5));
+
+            // V13 adds columns and a status to users only: the same tables, the same counts.
+            flyway(schema, null).migrate();
+            List<String> v13 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v13.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
+                    .filteredOn(row -> row.contains(",SQL,")).hasSize(13);
+            assertThat(v13.get(2)).isEqualTo("13,0,V13: legal acceptance and account deletion");
+            assertThat(v13.get(3)).isEqualTo(v12.get(3));
+            assertThat(v13.get(4)).isEqualTo("0");
+            assertThat(v13.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -873,10 +884,14 @@ class MigrationCompatibilityIT {
 
             flyway(schema, null).migrate();
 
-            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("12");
-            // No account is verified automatically; every other value of every row is unchanged.
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("13");
+            // No account is verified automatically and none has accepted the legal documents (V13: every existing
+            // player must accept); every other value of every row is unchanged.
             assertThat(queryString(connection, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")).isEqualTo("0");
-            execute(connection, "ALTER TABLE users DROP COLUMN email_verified_at");
+            assertThat(queryString(connection, "SELECT count(*) FROM users WHERE terms_version IS NOT NULL "
+                    + "OR privacy_version IS NOT NULL")).isEqualTo("0");
+            execute(connection, "ALTER TABLE users DROP COLUMN email_verified_at, DROP COLUMN terms_version, DROP COLUMN terms_accepted_at, "
+                    + "DROP COLUMN privacy_version, DROP COLUMN privacy_acknowledged_at");
             assertThat(rows(connection, "users")).isEqualTo(usersBefore);
             assertThat(rows(connection, "spring_session") + rows(connection, "wallets") + rows(connection, "wallet_transactions")
                     + rows(connection, "roulette_rounds") + rows(connection, "roulette_bets") + rows(connection, "auth_throttle"))

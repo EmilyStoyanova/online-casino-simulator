@@ -115,6 +115,7 @@ test.describe('Administrator bootstrap', () => {
         const registered = await browserRequest(player, '/api/v1/auth/registration/complete', {
           method: 'POST',
           body: { token, password: mallory.password, displayName: mallory.displayName, adultConfirmed: true,
+            termsAccepted: true, privacyAcknowledged: true,
             role: 'ADMIN', roles: ['ADMIN'], authorities: ['ROLE_ADMIN'] },
         })
         expect(registered).toMatchObject({ status: 201 })

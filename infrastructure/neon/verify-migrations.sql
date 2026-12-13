@@ -7,10 +7,11 @@
 --   V10 = Week 6 round history index (an index only; no new table),
 --   V11 = email verification (users.email_verified_at; tables email_verification_tokens, email_outbox),
 --   V12 = Academy quizzes (tables learning_quizzes, learning_questions, learning_submissions; LEARNING_REWARD).
+--   V13 = legal acceptance and account deletion (users columns and status DELETED; no new table).
 -- Run: infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-migrations.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only; no row
 -- contents are read. MigrationCompatibilityIT runs these statements (without the psql line below) on
--- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11 and V12 (empty and with played rounds).
+-- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11, V12 and V13 (empty and with played rounds).
 
 \conninfo
 
@@ -22,7 +23,8 @@ SELECT current_database() AS database, current_user AS role_name,
 
 -- 2. Every applied migration. Expected: success = t in every row; versions 1-5 before the
 --    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds,
---    1-10 with the round history index, 1-11 with email verification, 1-12 with the Academy quizzes.
+--    1-10 with the round history index, 1-11 with email verification, 1-12 with the Academy quizzes,
+--    1-13 with the legal acceptance.
 SELECT installed_rank, version, description, type, success
 FROM flyway_schema_history
 ORDER BY installed_rank;
@@ -30,7 +32,7 @@ ORDER BY installed_rank;
 -- 3. The state in one line. Expected: failed_migrations = 0 and schema_state
 --    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types',
 --    'V9: Week 4 roulette rounds', 'V10: Week 6 round history index', 'V11: email verification' or
---    'V12: Academy quizzes'.
+--    'V12: Academy quizzes' or 'V13: legal acceptance and account deletion'.
 --    Anything else: stop.
 SELECT max(version::int) FILTER (WHERE success) AS schema_version,
        count(*) FILTER (WHERE NOT success) AS failed_migrations,
@@ -42,6 +44,7 @@ SELECT max(version::int) FILTER (WHERE success) AS schema_version,
            WHEN 10 THEN 'V10: Week 6 round history index'
            WHEN 11 THEN 'V11: email verification'
            WHEN 12 THEN 'V12: Academy quizzes'
+           WHEN 13 THEN 'V13: legal acceptance and account deletion'
            ELSE 'UNEXPECTED: stop and investigate'
        END AS schema_state
 FROM flyway_schema_history

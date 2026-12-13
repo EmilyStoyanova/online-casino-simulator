@@ -37,7 +37,8 @@ import org.hibernate.generator.EventType;
  * link ({@link #markEmailVerified}) or, for accounts created before email verification, by a query of
  * the repository that, like {@code last_login_at}, does not increment {@code version}.
  *
- * <p>Only the display name and the interests can change through this class. Every change, also one
+ * <p>Only the display name, the interests, the accepted legal document versions (V13) and the deletion
+ * ({@link #delete}) change through this class. Every change, also one
  * of the interests only, increments {@code version} (optimistic locking), so overlapping updates of
  * a profile fail instead of overwriting each other. An update writes only the changed columns
  * ({@link DynamicUpdate}): {@code last_login_at} is set by a query that does not increment
@@ -77,6 +78,18 @@ public class UserAccount {
     private Instant lastLoginAt;
 
     private Instant emailVerifiedAt;
+
+    /** Accepted Terms of Use version and time (V13); {@code null} until accepted. */
+    @Column(length = 20)
+    private String termsVersion;
+
+    private Instant termsAcceptedAt;
+
+    /** Acknowledged Privacy Policy version and time (V13); {@code null} until acknowledged. */
+    @Column(length = 20)
+    private String privacyVersion;
+
+    private Instant privacyAcknowledgedAt;
 
     @Generated(event = EventType.INSERT)
     @Column(nullable = false, insertable = false, updatable = false)
@@ -205,5 +218,51 @@ public class UserAccount {
         Set<Interest> wanted = Set.copyOf(selection);
         interests.retainAll(wanted);
         interests.addAll(wanted);
+    }
+
+    public String getTermsVersion() {
+        return termsVersion;
+    }
+
+    public Instant getTermsAcceptedAt() {
+        return termsAcceptedAt;
+    }
+
+    public String getPrivacyVersion() {
+        return privacyVersion;
+    }
+
+    public Instant getPrivacyAcknowledgedAt() {
+        return privacyAcknowledgedAt;
+    }
+
+    /**
+     * Records that the user accepted the Terms of Use and acknowledged the Privacy Policy in these versions
+     * (V13). Both are recorded together; the database requires a version and a time for each.
+     */
+    public void acceptLegalDocuments(String termsVersion, String privacyVersion, Instant at) {
+        this.termsVersion = Objects.requireNonNull(termsVersion, "termsVersion");
+        this.privacyVersion = Objects.requireNonNull(privacyVersion, "privacyVersion");
+        this.termsAcceptedAt = Objects.requireNonNull(at, "at");
+        this.privacyAcknowledgedAt = at;
+    }
+
+    /**
+     * Deletes the account at its owner's request (V13): the address, display name and password are replaced,
+     * the interests and the last login are removed, and the status becomes {@link UserStatus#DELETED}, which
+     * can never sign in. The row stays, because the wallet, ledger, rounds and quiz submissions reference it.
+     *
+     * @param placeholderEmail     a unique, undeliverable address derived from the id only
+     * @param placeholderName      a fixed display name
+     * @param unusablePasswordHash the hash of a random secret nobody knows
+     */
+    public void delete(String placeholderEmail, String placeholderName, String unusablePasswordHash) {
+        this.email = Objects.requireNonNull(placeholderEmail, "placeholderEmail");
+        this.displayName = Objects.requireNonNull(placeholderName, "placeholderName");
+        this.passwordHash = Objects.requireNonNull(unusablePasswordHash, "unusablePasswordHash");
+        this.status = UserStatus.DELETED;
+        this.lastLoginAt = null;
+        this.emailVerifiedAt = null;
+        this.interests.clear();
     }
 }

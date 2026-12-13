@@ -136,6 +136,8 @@ class OpenApiContractIT {
                 "GET /api/v1/interests",
                 "GET /api/v1/users/me",
                 "PATCH /api/v1/users/me",
+                "POST /api/v1/users/me/legal-acceptance",
+                "POST /api/v1/users/me/deletion",
                 "GET /api/v1/wallet",
                 "GET /api/v1/wallet/transactions",
                 "POST /api/v1/games/roulette/spins",
@@ -176,6 +178,39 @@ class OpenApiContractIT {
 
             assertThat(perform(post(LOGOUT).cookie(session).with(csrf)).getStatus()).isEqualTo(204);
             assertConformsToContract(PROFILE, get(PROFILE).cookie(session), 401);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
+    void legalAcceptanceAndAccountDeletionRespondAccordingToContract() throws Exception {
+        String accept = "/api/v1/users/me/legal-acceptance";
+        String deletion = "/api/v1/users/me/deletion";
+        String yes = "{\"termsAccepted\":true,\"privacyAcknowledged\":true}";
+        String delete = "{\"password\":\"correct-horse-battery\",\"confirmed\":true}";
+        TestAccounts accounts = new TestAccounts(jdbcTemplate, passwordEncoder);
+        accounts.withoutLegalAcceptance(accounts.activePlayerWithWallet("legal@example.com", "correct-horse-battery", walletService));
+        accounts.activeAdministrator("legal-admin@example.com", "correct-horse-battery");
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        try {
+            Cookie player = signIn("legal@example.com", csrf);
+            // Before the acceptance: the protected operations answer the documented 403.
+            assertConformsToContract(WALLET, get(WALLET).cookie(player), 403);
+            assertConformsToContract(accept, "POST", jsonPost(accept, yes, "192.0.2.51").with(csrf), 401);
+            assertConformsToContract(accept, "POST", jsonPost(accept, yes, "192.0.2.51").cookie(player), 403);
+            assertConformsToContract(accept, "POST", jsonPost(accept, "{\"termsAccepted\":true}", "192.0.2.51").cookie(player).with(csrf), 400);
+            assertConformsToContract(accept, "POST", jsonPost(accept, yes, "192.0.2.51").cookie(player).with(csrf), 200);
+
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52").with(csrf), 401);
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52").cookie(player), 403);
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, "{\"password\":\"x\",\"confirmed\":false}", "192.0.2.52")
+                    .cookie(player).with(csrf), 400);
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, "{\"password\":\"wrong-password-123\",\"confirmed\":true}",
+                    "192.0.2.52").cookie(player).with(csrf), 401);
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52")
+                    .cookie(signIn("legal-admin@example.com", csrf)).with(csrf), 403);
+            assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52").cookie(player).with(csrf), 204);
         } finally {
             testDatabase.reset();
         }

@@ -41,6 +41,10 @@ API, no playback data; "Watch on YouTube" fallback link. All 9 videos were check
 endpoint (they exist, allow embedding and come from the credited channels: TED-Ed, Animagraffs, Engineering
 Explained, CrashCourse) on 2026-12-12.
 
+**Switch (2026-12-13):** the videos are shown only when the frontend build sets `VITE_ACADEMY_VIDEOS=true`;
+production keeps them off until the concerns below are resolved ([legal-compliance.md](legal-compliance.md)).
+The quizzes, rewards and their rules are unchanged.
+
 ### YouTube compliance review (2026-12-13)
 
 Our own reading of the current

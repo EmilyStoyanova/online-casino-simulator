@@ -451,7 +451,7 @@ class RegistrationIT {
         }
         List<Case> cases = List.of(
                 new Case("{}", "adultConfirmed: must be true", "displayName: must not be blank", "password: must not be null",
-                        "token: must not be null"),
+                        "privacyAcknowledged: must be true", "termsAccepted: must be true", "token: must not be null"),
                 new Case(EmailFlow.completeBody(token, PASSWORD, "Al", true), "displayName: must be 3 to 30 characters long"),
                 new Case(EmailFlow.completeBody(token, PASSWORD, "Ali\\u0007ce", true), "displayName: must not contain control characters"),
                 new Case(EmailFlow.completeBody(token, PASSWORD, "Alice", false), "adultConfirmed: must be true"),
@@ -480,7 +480,7 @@ class RegistrationIT {
         String token = flow.deliverToken("mallory@example.com");
 
         MockHttpServletResponse response = perform(complete("""
-                {"token":"%s","password":"%s","displayName":"Mallory","adultConfirmed":true,
+                {"token":"%s","password":"%s","displayName":"Mallory","adultConfirmed":true,"termsAccepted":true,"privacyAcknowledged":true,
                  "email":"victim@example.com","role":"ADMIN","status":"DISABLED"}""".formatted(token, PASSWORD), "192.0.2.25"));
 
         assertThat(response.getStatus()).as(content(response)).isEqualTo(201);

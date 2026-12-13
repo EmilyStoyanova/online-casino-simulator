@@ -73,7 +73,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <footer className="border-t border-line/70 bg-surface/40">
         <div className="mx-auto max-w-6xl space-y-2 px-4 py-5 text-xs leading-relaxed text-ink-muted">
           <p>{t('layout.footer')}</p>
-          <p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link to="/terms" className={textLink}>
+              {t('layout.terms')}
+            </Link>
             <Link to="/privacy" className={textLink}>
               {t('layout.privacy')}
             </Link>

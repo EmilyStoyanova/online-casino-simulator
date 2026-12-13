@@ -177,7 +177,7 @@ class OpenApiContractTest {
 
     @Test
     void everyOperationIsImplementedAndNoneIsPlanned() {
-        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.9.0");
+        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.10.0");
         // GET /api/v1/auth/csrf (W2-04), POST /api/v1/auth/register (W2-07), login and logout (W2-08),
         // GET /api/v1/interests (W2-09), GET/PATCH /api/v1/users/me (W2-10), the wallet (W3-07, W3-08),
         // the roulette spin (designed in W4-02, implemented in W4-07), the round history (W6-1, 0.6.0), email
@@ -189,7 +189,9 @@ class OpenApiContractTest {
                 "POST /api/v1/auth/registration/check", "POST /api/v1/auth/email-verification/check",
                 // Academy quizzes (0.9.0).
                 "GET /api/v1/learning/quizzes", "GET /api/v1/learning/quizzes/{quizId}",
-                "POST /api/v1/learning/quizzes/{quizId}/submissions");
+                "POST /api/v1/learning/quizzes/{quizId}/submissions",
+                // Legal acceptance and account deletion (0.10.0).
+                "POST /api/v1/users/me/legal-acceptance", "POST /api/v1/users/me/deletion");
         assertThat(contract.plannedOperations()).isEmpty();
     }
 

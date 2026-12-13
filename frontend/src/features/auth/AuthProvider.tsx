@@ -2,7 +2,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState, typ
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError, onSessionExpired } from '../../services/apiClient'
 import * as authApi from '../../services/authApi'
-import { getCurrentUser, updateCurrentUser } from '../../services/userApi'
+import { acceptLegalDocuments as acceptLegal, getCurrentUser, updateCurrentUser } from '../../services/userApi'
 import type { LoginRequest } from '../../types/auth'
 import type { UpdateProfileRequest, UserProfile } from '../../types/user'
 import { AuthContext, type AuthContextValue, type AuthState } from './authContext'
@@ -138,9 +138,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [applyProfile, endSessionOnUnauthorized])
 
+  const acceptLegalDocuments = useCallback(async () => {
+    try {
+      const user = await acceptLegal()
+      applyProfile(user)
+      return user
+    } catch (error) {
+      endSessionOnUnauthorized(error)
+      throw error
+    }
+  }, [applyProfile, endSessionOnUnauthorized])
+
+  // A wrong password is `401 INVALID_CREDENTIALS` and keeps the session: only success signs out.
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await authApi.deleteAccount(password)
+      generation.current += 1
+      startTransition(() => {
+        setState({ status: 'anonymous', reason: 'signed-out' })
+        navigate('/', { state: { accountDeleted: true } })
+      })
+    },
+    [navigate],
+  )
+
   const value = useMemo<AuthContextValue>(
-    () => ({ state, login, logout, checkSession, updateProfile, reloadProfile }),
-    [state, login, logout, checkSession, updateProfile, reloadProfile],
+    () => ({ state, login, logout, checkSession, updateProfile, reloadProfile, acceptLegalDocuments, deleteAccount }),
+    [state, login, logout, checkSession, updateProfile, reloadProfile, acceptLegalDocuments, deleteAccount],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }

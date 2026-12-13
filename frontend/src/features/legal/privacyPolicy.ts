@@ -1,33 +1,31 @@
 import type { Locale } from '../../i18n/locales'
+import { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL, type LegalDocument } from './legalDocument'
 
-export const GOOGLE_PRIVACY_POLICY_URL = 'https://policies.google.com/privacy'
-export const YOUTUBE_TERMS_URL = 'https://www.youtube.com/t/terms'
+export { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL } from './legalDocument'
 
-export interface PrivacySection {
-  readonly heading: string
-  readonly paragraphs?: readonly string[]
-  readonly items?: readonly string[]
-  readonly links?: readonly { readonly label: string; readonly href: string }[]
-}
-
-export interface PrivacyPolicy {
-  readonly updated: string
-  readonly intro: string
-  readonly sections: readonly PrivacySection[]
-}
+/** Must equal `app.legal.privacy-version` of the backend (application.yml). */
+export const PRIVACY_VERSION = '2026-12-13'
 
 /**
- * The privacy policy text, one document per language (the `Record` makes both required). It describes only
- * what the application does today (checked against the code, 2026-12-13). The operator's identity and
- * contact, the legal grounds and the retention of account, wallet, game and quiz data are not decided yet:
- * the text says so instead of inventing them (docs/plans/week-07-08-learning.md, "Open before a public
- * deployment").
+ * The Privacy Policy, one document per language (the `Record` makes both required). A DRAFT for the
+ * operator's review: it states only what the application does today (checked against the code,
+ * 2026-12-13) and lists in `pending` what the operator still has to decide or provide. Nothing in it is
+ * invented: no operator details, legal grounds, retention periods or transfer arrangements.
  */
-export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
+export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
   en: {
-    updated: 'Last updated: 13 December 2026',
+    version: PRIVACY_VERSION,
+    updated: 'Version 2026-12-13 (draft)',
     intro:
-      'Online Casino Simulator is an educational simulator that uses virtual coins with no monetary value. This page describes which data the application processes, why, and which service providers are involved. It describes the application as it works today and will be updated when it changes.',
+      'Online Casino Simulator is an educational and entertainment casino simulator for adults aged 18 and over. It uses virtual coins with no monetary value: there are no real-money deposits, withdrawals or redeemable prizes, and it does not provide real-money gambling. This page describes which data the application processes, why, and which service providers are involved.',
+    pending: [
+      "The operator's identity and contact details",
+      'The legal grounds for each processing purpose',
+      'How long account, wallet, game and quiz data, backups and provider records are kept',
+      'How to exercise the rights that are not available in the profile (for example access and portability)',
+      'Transfers of data outside the EU by the service providers and their safeguards',
+      'How long Brevo keeps the sent emails and whether they are deleted after sending (decision D1)',
+    ],
     sections: [
       {
         heading: 'Who is responsible',
@@ -42,10 +40,11 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
           'Your password, stored only as a one-way hash, never in readable form.',
           'Your role, account status, and the times of registration, last sign-in and email confirmation.',
           'The interests you choose in your profile (optional).',
+          'Which version of the Terms of Use you accepted and of this Privacy Policy you acknowledged, and when.',
         ],
         paragraphs: [
           'Registration and confirmation links are sent by email through Brevo. The links are stored only as hashes and are deleted automatically 7 days after they expire. The technical record of an email, including the address, is deleted 1 day after sending, or 7 days after a failed attempt.',
-          'Brevo receives your address and the content of the email and keeps a copy of sent emails under its own terms. In the formatted version of the email, Brevo routes the links through its own redirect address (click tracking); the link printed as text is direct. No tracking pixel is added.',
+          'The emails contain no images or tracking pixels and show their links as plain text, not as hyperlinks that a provider could redirect. Brevo receives your address and the content of the email and keeps a copy of sent emails under its own terms.',
         ],
       },
       {
@@ -72,10 +71,17 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
         ],
       },
       {
+        heading: 'Deleting your account',
+        paragraphs: [
+          'You can delete your account in your profile with your current password. Your email address, display name and password are then replaced, your interests and last sign-in are removed, your email links and email records are deleted, every session on every device ends, and the account can never sign in again.',
+          'Your wallet history, roulette rounds and quiz submissions stay, because the wallet must remain consistent. They are then linked only to an internal account number, without your name or address. That is pseudonymised data, not anonymous data. Copies may also remain for a time in database backups, in the service providers’ logs and in the emails stored by Brevo.',
+        ],
+      },
+      {
         heading: 'Embedded YouTube videos',
         paragraphs: [
-          'The video library of the Academy shows videos from YouTube. Watching them is optional and never earns coins; the quizzes work without them.',
-          'Nothing is loaded from YouTube until you select "Load video". The YouTube player is then loaded from youtube-nocookie.com (privacy-enhanced mode). YouTube (Google) receives data such as your IP address, information about your browser and the address of this website, and may store cookies or similar data on your device. This is governed by the Google Privacy Policy; playing videos is subject to the YouTube Terms of Service. The "Watch on YouTube" link opens youtube.com directly.',
+          'The video library of the Academy can show videos from YouTube; it may be switched off. Watching is optional, separate from accepting the Terms of Use, and never earns coins; the quizzes work without it.',
+          'Nothing is loaded from YouTube until you select "Load video". The YouTube player is then loaded from youtube-nocookie.com (privacy-enhanced mode). YouTube (Google) receives data such as your IP address, information about your browser and the address of this website, and may store cookies or similar data on your device. This is governed by the Google Privacy Policy; playing videos is subject to the YouTube Terms of Service.',
         ],
         links: [
           { label: 'Google Privacy Policy', href: GOOGLE_PRIVACY_POLICY_URL },
@@ -96,15 +102,24 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
       {
         heading: 'Your choices and rights',
         paragraphs: [
-          'You can use every feature without loading a video. Depending on the applicable law, you may have rights such as access to, correction or deletion of your data. How to exercise them, how long account, wallet, game and quiz data are kept, and the legal grounds for the processing will be described on this page before public registration opens.',
+          'You can correct your display name and interests and delete your account in your profile, and use every feature without loading a video. Depending on the applicable law, you may have further rights, such as access to your data. How to exercise them will be described on this page together with the contact details.',
         ],
       },
     ],
   },
   bg: {
-    updated: 'Последна актуализация: 13 декември 2026 г.',
+    version: PRIVACY_VERSION,
+    updated: 'Версия 2026-12-13 (проект)',
     intro:
-      'Online Casino Simulator е образователен симулатор с виртуални монети без парична стойност. Тази страница описва какви данни обработва приложението, защо и кои доставчици на услуги участват. Тя описва приложението такова, каквото е днес, и ще бъде обновявана при промени.',
+      'Online Casino Simulator е образователен и развлекателен симулатор на казино за пълнолетни лица на 18 и повече години. Използва виртуални монети без парична стойност: няма депозити, тегления или награди с реални пари и приложението не предлага хазарт с реални пари. Тази страница описва какви данни обработва приложението, защо и кои доставчици на услуги участват.',
+    pending: [
+      'Самоличността и данните за контакт на оператора',
+      'Правните основания за всяка цел на обработване',
+      'Колко дълго се пазят данните за профила, портфейла, игрите и тестовете, резервните копия и записите при доставчиците',
+      'Как се упражняват правата, които не са достъпни в профила (например достъп и преносимост)',
+      'Предаването на данни извън ЕС от доставчиците и гаранциите за него',
+      'Колко дълго Brevo пази изпратените имейли и дали те се изтриват след изпращане (решение D1)',
+    ],
     sections: [
       {
         heading: 'Кой отговаря',
@@ -119,10 +134,11 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
           'Паролата ви, съхранявана само като еднопосочен хеш, никога в четим вид.',
           'Ролята, състоянието на профила и времената на регистрация, последно влизане и потвърждаване на имейла.',
           'Интересите, които изберете в профила си (по желание).',
+          'Коя версия на Общите условия сте приели и на тази Политика за поверителност сте прочели, и кога.',
         ],
         paragraphs: [
           'Връзките за регистрация и потвърждение се изпращат по имейл чрез Brevo. Връзките се съхраняват само като хешове и се изтриват автоматично 7 дни след изтичането им. Техническият запис за имейл, включително адресът, се изтрива 1 ден след изпращането или 7 дни след неуспешен опит.',
-          'Brevo получава адреса ви и съдържанието на имейла и пази копие на изпратените имейли според собствените си условия. Във форматирания вариант на имейла Brevo пренасочва връзките през собствен адрес (проследяване на кликвания); връзката, изписана като текст, е директна. Не се добавя пиксел за проследяване.',
+          'Имейлите не съдържат изображения или пиксели за проследяване и показват връзките си като обикновен текст, а не като хипервръзки, които доставчикът може да пренасочва. Brevo получава адреса ви и съдържанието на имейла и пази копие на изпратените имейли според собствените си условия.',
         ],
       },
       {
@@ -149,10 +165,17 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
         ],
       },
       {
+        heading: 'Изтриване на профила',
+        paragraphs: [
+          'Можете да изтриете профила си от страницата на профила с текущата си парола. Тогава имейл адресът, показваното име и паролата се заменят, интересите и последното влизане се премахват, връзките и записите за имейли се изтриват, всички сесии на всички устройства приключват и с профила вече не може да се влезе.',
+          'Историята на портфейла, игрите на рулетка и подадените тестове остават, защото портфейлът трябва да остане непротиворечив. Те вече са свързани само с вътрешен номер на профила, без име или адрес. Това са псевдонимизирани, а не анонимни данни. Копия може да останат известно време и в резервните копия на базата данни, в записите на доставчиците и в имейлите, съхранявани от Brevo.',
+        ],
+      },
+      {
         heading: 'Вградени видеа от YouTube',
         paragraphs: [
-          'Видеотеката на Академията показва видеа от YouTube. Гледането им е по желание и никога не носи монети; тестовете работят и без тях.',
-          'Нищо не се зарежда от YouTube, докато не изберете „Зареждане на видеото“. Тогава плейърът на YouTube се зарежда от youtube-nocookie.com (режим с подобрена поверителност). YouTube (Google) получава данни като IP адреса ви, информация за браузъра и адреса на този сайт и може да съхранява бисквитки или подобни данни на устройството ви. Това се урежда от Политиката за поверителност на Google; гледането на видеа е предмет на Общите условия на YouTube. Връзката „Гледайте в YouTube“ отваря директно youtube.com.',
+          'Видеотеката на Академията може да показва видеа от YouTube; тя може да е изключена. Гледането е по желание, отделно от приемането на Общите условия и никога не носи монети; тестовете работят и без него.',
+          'Нищо не се зарежда от YouTube, докато не изберете „Зареждане на видеото“. Тогава плейърът на YouTube се зарежда от youtube-nocookie.com (режим с подобрена поверителност). YouTube (Google) получава данни като IP адреса ви, информация за браузъра и адреса на този сайт и може да съхранява бисквитки или подобни данни на устройството ви. Това се урежда от Политиката за поверителност на Google; гледането на видеа е предмет на Общите условия на YouTube.',
         ],
         links: [
           { label: 'Политика за поверителност на Google', href: GOOGLE_PRIVACY_POLICY_URL },
@@ -173,7 +196,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, PrivacyPolicy>> = {
       {
         heading: 'Вашият избор и права',
         paragraphs: [
-          'Можете да ползвате всички функции, без да зареждате видео. В зависимост от приложимото право може да имате права като достъп до данните ви, коригирането или изтриването им. Как да ги упражните, колко дълго се пазят данните за профила, портфейла, игрите и тестовете и правните основания за обработването ще бъдат описани на тази страница, преди да се отвори публичната регистрация.',
+          'Можете да коригирате показваното си име и интересите си и да изтриете профила си от страницата на профила, както и да ползвате всички функции, без да зареждате видео. В зависимост от приложимото право може да имате и други права, например достъп до данните ви. Как да ги упражните ще бъде описано на тази страница заедно с данните за контакт.',
         ],
       },
     ],

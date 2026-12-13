@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { primaryButton } from '../../components/buttonStyles'
 import { textLink } from '../../components/linkStyles'
 import { useI18n } from '../../i18n/useI18n'
-import { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL } from '../privacy/privacyPolicy'
+import { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL } from '../legal/privacyPolicy'
 
 /**
  * YouTube's official embedded player in a plain iframe (no IFrame Player API, no playback events: nothing

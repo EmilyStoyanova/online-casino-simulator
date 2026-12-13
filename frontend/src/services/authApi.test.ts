@@ -44,7 +44,7 @@ describe('authApi', () => {
     await expect(checkRegistrationLink({ token })).resolves.toBeUndefined()
     await expect(checkEmailVerificationLink({ token })).resolves.toBeUndefined()
 
-    await expect(completeRegistration({ token, password: PASSWORD, displayName: 'Alice', adultConfirmed: true })).resolves.toEqual({
+    await expect(completeRegistration({ token, password: PASSWORD, displayName: 'Alice', adultConfirmed: true, termsAccepted: true, privacyAcknowledged: true })).resolves.toEqual({
       email: 'alice@example.com',
     })
     await expect(confirmEmailVerification({ token, password: PASSWORD })).resolves.toBeUndefined()
