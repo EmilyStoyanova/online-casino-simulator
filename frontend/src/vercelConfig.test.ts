@@ -192,6 +192,8 @@ describe('vercel.json headers', () => {
         'object-src': "'none'",
         'base-uri': "'none'",
         'frame-ancestors': "'none'",
+        // Only YouTube's privacy-enhanced embed may be framed (Academy video library).
+        'frame-src': 'https://www.youtube-nocookie.com',
       })
       expect(csp, path).not.toMatch(/unsafe-inline|unsafe-eval|\*/)
     }

@@ -22,5 +22,8 @@ public enum WalletEntryType {
     ROULETTE_STAKE,
 
     /** Total payout of one roulette round, only when something was won (credit). */
-    ROULETTE_PAYOUT
+    ROULETTE_PAYOUT,
+
+    /** Coins for a passed Academy quiz (credit). */
+    LEARNING_REWARD
 }

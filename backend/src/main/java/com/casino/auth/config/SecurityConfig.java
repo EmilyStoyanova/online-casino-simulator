@@ -83,6 +83,9 @@ public class SecurityConfig {
                         // Games are played with the wallet, so they are a player feature too (W4-07): an
                         // administrator gets 403 ACCESS_DENIED, also for unknown game paths.
                         .requestMatchers("/api/v1/games", "/api/v1/games/**").hasRole("PLAYER")
+                        // Academy quizzes earn wallet coins, so they are a player feature too: an administrator
+                        // gets 403 ACCESS_DENIED, also for unknown learning paths.
+                        .requestMatchers("/api/v1/learning", "/api/v1/learning/**").hasRole("PLAYER")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 // XSRF-TOKEN cookie (readable by JavaScript) + X-XSRF-TOKEN header on every unsafe method.

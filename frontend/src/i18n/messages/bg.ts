@@ -16,11 +16,16 @@ export const bg: Dictionary = {
   'layout.accountNav': 'Профил',
   'layout.footer':
     'Това е симулатор и образователна платформа. Използва виртуални монети без парична стойност — без депозити, тегления, покупки или награди с реални пари. Платформата не е лечение на проблеми с хазарта; ако хазартът ви вреди, моля, потърсете професионална помощ.',
+  'layout.privacy': 'Политика за поверителност',
+  'privacy.title': 'Политика за поверителност',
+  'privacy.googleLink': 'Политиката за поверителност на Google',
+  'privacy.youtubeTerms': 'Общите условия на YouTube',
   'language.label': 'Език',
   'nav.main': 'Основна навигация',
   'nav.lobby': 'Лоби',
   'nav.roulette': 'Рулетка',
   'nav.wallet': 'Портфейл',
+  'nav.academy': 'Академия',
 
   // Shared words
   'common.coins': { one: '{count} монета', other: '{count} монети' },
@@ -84,8 +89,9 @@ export const bg: Dictionary = {
   'home.roulette.edge': 'Предимство на казиното 1/37 · около {percent} %',
   'home.blackjack.title': 'Блекджек',
   'home.blackjack.badge': 'Планирано след MVP',
-  'home.learn.title': 'Обучение',
-  'home.learn.badge': 'Очаквайте скоро',
+  'home.learn.title': 'Академия',
+  'home.learn.badge': 'Видеа и тестове',
+  'home.learn.summary': 'Видеа по желание и кратки тестове. Монети се печелят само с издържани тестове.',
 
   // Account panel, header menu, session status
   'account.heading': 'Вашият профил',
@@ -320,6 +326,7 @@ export const bg: Dictionary = {
   'txType.STARTING_BALANCE': 'Начален баланс',
   'txType.ROULETTE_STAKE': 'Залог в рулетка',
   'txType.ROULETTE_PAYOUT': 'Изплащане от рулетка',
+  'txType.LEARNING_REWARD': 'Награда за обучение',
   'txType.other': 'Друг запис',
 
   // Roulette page
@@ -485,4 +492,50 @@ export const bg: Dictionary = {
     'Не можахме да потвърдим, че това завъртане е изпратено. Проверете историята на портфейла за рунда, преди да играете отново.',
   'spin.error.accessDenied': 'Рулетката е само за профили на играчи.',
   'spin.error.notAccepted': 'Сървърът не прие това завъртане. Презаредете страницата и опитайте отново.',
+
+  // Образователна академия: видеата са по желание; монети се печелят само с издържани тестове
+  'academy.title': 'Образователна академия',
+  'academy.intro':
+    'Проверете знанията си в кратки тестове и разгледайте темите с видеа по желание. Виртуалните монети нямат парична стойност.',
+  'academy.back': 'Обратно към Академията',
+  'academy.retry': 'Опитайте отново',
+  'academy.quizzes.title': 'Тестове',
+  'academy.quizzes.intro': 'Първото издържане на тест носи виртуални монети. Не е нужно да гледате видео.',
+  'academy.quizzes.empty': 'Все още няма публикувани тестове.',
+  'academy.quizzes.rules': '{count} въпроса · за успех {percent} %',
+  'academy.quizzes.reward': 'При първо издържане:',
+  'academy.quizzes.rewarded': 'Издържан · наградата е получена',
+  'academy.quizzes.left': { one: 'Остава {count} опит днес', other: 'Остават {count} опита днес' },
+  'academy.quizzes.open': 'Към теста',
+  'academy.videos.title': 'Видеотека',
+  'academy.videos.intro':
+    'Ресурси от YouTube по желание за разглеждане на темите. Гледането на видеа никога не е задължително и не носи монети.',
+  'academy.topic.SPORTS': 'Спорт',
+  'academy.topic.AUTOMOTIVE': 'Автомобили',
+  'academy.topic.GEOGRAPHY': 'География',
+  'academy.language.en': 'английски',
+  'academy.language.bg': 'български',
+  'academy.video.playerTitle': 'Видеоплейър на YouTube: {title}',
+  'academy.video.consent':
+    'Видеото се възпроизвежда от YouTube (режим с подобрена поверителност). Нищо не се зарежда от YouTube, докато не изберете да го заредите. Тогава YouTube (Google) получава данни като IP адреса ви и може да съхранява бисквитки на устройството ви.',
+  'academy.video.consentMore': 'Подробности: нашата {privacy}, {google} и {terms}.',
+  'academy.video.load': 'Зареждане на видеото',
+  'academy.video.watchOnYouTube': 'Не се възпроизвежда? Гледайте в YouTube',
+  'academy.video.notFound': 'Видеото не е намерено',
+  'academy.quiz.notFound': 'Тестът не е намерен',
+  'academy.quiz.failed': 'Тестът не можа да се зареди. Опитайте отново.',
+  'academy.quiz.limitReached': 'Използвахте днешните опити за този тест. Можете да опитате отново утре.',
+  'academy.quiz.answerAll': 'Отговорете на всички въпроси, преди да изпратите.',
+  'academy.quiz.practice': 'наградата вече е получена; този опит е за упражнение',
+  'academy.quiz.rewardInfo': 'първото издържане носи {coins}',
+  'academy.quiz.questionNumber': 'Въпрос {number} от {total}',
+  'academy.quiz.submit': 'Изпращане на отговорите',
+  'academy.result.passed': 'Тестът е издържан',
+  'academy.result.notPassed': 'Този път не е издържан',
+  'academy.result.score': '{correct} от {total} верни отговора.',
+  'academy.result.again': 'Нов опит',
+  'academy.result.granted': 'Получихте {coins}. Наградата е в историята на портфейла.',
+  'academy.result.alreadyRewarded': 'Опит за упражнение: наградата за този тест вече е получена.',
+  'academy.result.dailyLimit': 'Днешният лимит за награди е достигнат. Издържете теста в друг ден, за да получите наградата.',
+  'academy.result.tryAgainLater': 'Прегледайте темата и опитайте отново, когато сте готови.',
 }

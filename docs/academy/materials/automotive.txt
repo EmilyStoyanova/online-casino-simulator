@@ -1,0 +1,17 @@
+Automotive: How a Car Works
+Original material written for the Online Casino Simulator project. Licence: project's own content.
+
+1. The four-stroke engine
+Most petrol and diesel car engines work in four strokes. During intake, the piston moves down and draws in air (and, in many petrol engines, fuel). During compression, the piston moves up and squeezes the mixture. During the power stroke, combustion pushes the piston down. During exhaust, the piston moves up again and pushes the burnt gases out. In a petrol engine a spark plug ignites the mixture; in a diesel engine there is no spark plug for ignition: air is compressed so strongly that it becomes hot enough to ignite the injected fuel.
+
+2. Instruments and lubrication
+The speedometer shows the speed of the car, while the tachometer shows the engine speed in revolutions per minute (rpm). Engine oil lubricates the moving parts of the engine, reducing friction and wear, and also helps to carry heat away.
+
+3. Forced induction and emissions
+A turbocharger uses the energy of the exhaust gases to spin a turbine, which drives a compressor that pushes more air into the engine. A supercharger does a similar job but is driven mechanically by the engine, usually by a belt. A catalytic converter in the exhaust system turns harmful gases such as carbon monoxide, unburnt hydrocarbons and nitrogen oxides into less harmful substances.
+
+4. Transmission and drive
+In a car with a manual gearbox, pressing the clutch pedal disconnects the engine from the gearbox, so the driver can change gear smoothly. In a four-wheel-drive (4x4) vehicle, the engine's power can be sent to all four wheels, which improves traction on slippery or rough ground.
+
+5. Safety and tyres
+An anti-lock braking system (ABS) prevents the wheels from locking during hard braking, so the driver can keep steering. A tyre marked "205/55 R16" is 205 millimetres wide, its sidewall height is 55 % of that width, "R" means radial construction, and 16 is the diameter of the wheel rim in inches.

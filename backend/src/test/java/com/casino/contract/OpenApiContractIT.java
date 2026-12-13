@@ -24,6 +24,7 @@ import com.casino.TestAccounts;
 import com.casino.TestDatabase;
 import com.casino.TestcontainersConfiguration;
 import com.casino.common.exception.ProblemCode;
+import com.casino.learning.LearningTestData;
 import com.casino.wallet.service.WalletService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.core.util.Json31;
@@ -115,7 +116,7 @@ class OpenApiContractIT {
                     .doesNotContain("TEST_CREDIT", "TEST_DEBIT");
         }
         assertThat(OpenApiContract.fromJson(generated).spec().getComponents().getSchemas().get("WalletTransactionType").getEnum())
-                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT");
+                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD");
     }
 
     @Test
@@ -139,6 +140,9 @@ class OpenApiContractIT {
                 "GET /api/v1/wallet/transactions",
                 "POST /api/v1/games/roulette/spins",
                 "GET /api/v1/games/roulette/history",
+                "GET /api/v1/learning/quizzes",
+                "GET /api/v1/learning/quizzes/{quizId}",
+                "POST /api/v1/learning/quizzes/{quizId}/submissions",
                 "GET /actuator/health",
                 "GET /actuator/health/liveness",
                 "GET /actuator/health/readiness",
@@ -233,6 +237,67 @@ class OpenApiContractIT {
         } finally {
             testDatabase.reset();
         }
+    }
+
+    @Test
+    void learningRespondsAccordingToContract() throws Exception {
+        TestAccounts accounts = new TestAccounts(jdbcTemplate, passwordEncoder);
+        accounts.activePlayerWithWallet("learner@example.com", "correct-horse-battery", walletService);
+        accounts.activeAdministrator("learning-admin@example.com", "correct-horse-battery");
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        String list = "/api/v1/learning/quizzes";
+        String one = "/api/v1/learning/quizzes/{quizId}";
+        String submissions = "/api/v1/learning/quizzes/{quizId}/submissions";
+        try {
+            UUID quizId = LearningTestData.insertQuiz(jdbcTemplate, "contract-quiz", 10);
+            Cookie player = signIn("learner@example.com", csrf);
+            Cookie admin = signIn("learning-admin@example.com", csrf);
+
+            assertConformsToContract(list, get(list).cookie(player), 200);
+            assertConformsToContract(list, get(list), 401);
+            assertConformsToContract(list, get(list).cookie(admin), 403);
+
+            String quiz = list + "/" + quizId;
+            MockHttpServletResponse shown = assertConformsToContract(one, get(quiz).cookie(player), 200);
+            assertThat(shown.getContentAsString(StandardCharsets.UTF_8)).doesNotContain("correct");
+            assertConformsToContract(one, get(list + "/not-a-uuid").cookie(player), 400);
+            assertConformsToContract(one, get(list + "/" + UUID.randomUUID()).cookie(player), 404);
+            assertConformsToContract(one, get(quiz), 401);
+            assertConformsToContract(one, get(quiz).cookie(admin), 403);
+
+            String body = LearningTestData.answersJson(LearningTestData.answers(jdbcTemplate, quizId, 10));
+            String key = UUID.randomUUID().toString();
+            MockHttpServletResponse graded = assertConformsToContract(submissions, "POST", answer(quizId, body, key).cookie(player).with(csrf), 200);
+            assertThat(graded.getContentAsString(StandardCharsets.UTF_8)).contains("\"rewardStatus\":\"GRANTED\"");
+            assertConformsToContract(submissions, "POST", answer(quizId, body, key).cookie(player).with(csrf), 200);
+            String other = LearningTestData.answersJson(LearningTestData.answers(jdbcTemplate, quizId, 2));
+            assertConformsToContract(submissions, "POST", answer(quizId, other, key).cookie(player).with(csrf), 409);
+            assertConformsToContract(submissions, "POST", answer(quizId, "{\"answers\":[]}", UUID.randomUUID().toString())
+                    .cookie(player).with(csrf), 400);
+            assertConformsToContract(submissions, "POST", answer(quizId, body, "not-a-key").cookie(player).with(csrf), 400);
+            assertConformsToContract(submissions, "POST", answer(UUID.randomUUID(), body, UUID.randomUUID().toString())
+                    .cookie(player).with(csrf), 404);
+            assertConformsToContract(submissions, "POST", answer(quizId, body, UUID.randomUUID().toString()).with(csrf), 401);
+            assertConformsToContract(submissions, "POST", answer(quizId, body, UUID.randomUUID().toString()).cookie(player), 403);
+            assertConformsToContract(submissions, "POST", answer(quizId, body, UUID.randomUUID().toString())
+                    .cookie(admin).with(csrf), 403);
+            // Two more submissions use today's three; the fourth is 429 with Retry-After.
+            for (int i = 0; i < 2; i++) {
+                assertConformsToContract(submissions, "POST", answer(quizId, body, UUID.randomUUID().toString())
+                        .cookie(player).with(csrf), 200);
+            }
+            MockHttpServletResponse limited = assertConformsToContract(submissions, "POST",
+                    answer(quizId, body, UUID.randomUUID().toString()).cookie(player).with(csrf), 429);
+            assertThat(limited.getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
+            // 503 (lock timeout) and 500: covered by the wallet tests; BALANCE_LIMIT_EXCEEDED by WalletService.
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    private static MockHttpServletRequestBuilder answer(UUID quizId, String body, String idempotencyKey) {
+        return post("/api/v1/learning/quizzes/" + quizId + "/submissions").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Idempotency-Key", idempotencyKey);
     }
 
     private static MockHttpServletRequestBuilder spin(String body, String idempotencyKey) {

@@ -29,7 +29,7 @@ the original version 1.0 is [`docs/OnlineCasinoSimulator_ImplementationPlan.pdf`
 | 2 — Virtual currency & game logic | 3 | Virtual wallet and immutable ledger | ✅ Done: merged into `main` (PR #9) and deployed to staging; Neon `staging` migrated V5 → V7 and verified ([rollout record](infrastructure/wallet-rollout.md#rollout-record-2026-11-15)) |
 | | 4 | Roulette engine | ✅ Merged into `main` (PR #10, [Week 4 plan](docs/plans/week-04.md)). **Not deployed**: the Render backend still runs the Week 3 build and Neon `staging` stays at V7 until a separately approved [rollout](infrastructure/roulette-rollout.md) |
 | 3 — Casino UI | 5–6 | Roulette UI, wheel animation | 🚧 Week 5, the Bulgarian language and the visual redesign are merged into `main` (PR #11, #12, #13), with the Three.js wheel that replaced Phaser; verified locally; manual screen-reader test deferred by the owner (not performed). **Not deployed.** Week 6 in progress ([Week 5 plan](docs/plans/week-05.md), [Week 6 status](docs/plans/week-06.md)) |
-| 4 — Learning & rewards | 7–8 | Learning library, quizzes, rewards | Planned |
+| 4 — Learning & rewards | 7–8 | Learning library, quizzes, rewards | 🚧 Academy MVP implemented (three quizzes, optional YouTube videos, coin rewards, privacy page; Flyway V12, API 0.9.0); not deployed ([plan](docs/plans/week-07-08-learning.md), [rollout checklist](infrastructure/academy-rollout.md)) |
 | 5 — Statistics & responsible play | 9–10 | Dashboard, limits, admin panel | Planned |
 | 6 — QA & release | 11–12 | Testing, deployment, beta release | Planned |
 

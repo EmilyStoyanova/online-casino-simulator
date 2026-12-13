@@ -1,5 +1,6 @@
 package com.casino.wallet.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -85,6 +86,20 @@ public class WalletService {
     }
 
     /**
+     * Total amount of the user's ledger entries of one type created at or after {@code since}, by the entries'
+     * own timestamps (e.g. today's learning rewards for a daily limit). Joins the caller's transaction; a
+     * caller that holds the wallet lock ({@link #lockWallet}) gets a sum no concurrent operation can change.
+     *
+     * @throws WalletNotFoundException if the user has no wallet
+     */
+    @Transactional(readOnly = true)
+    public long sumOfEntriesSince(UUID userId, WalletTransactionType type, Instant since) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(since, "since");
+        return entries.sumOfAmountsSince(find(userId).getId(), storedType(type), since);
+    }
+
+    /**
      * The user's wallet for {@code GET /api/v1/wallet}: the last committed balance and its change time,
      * read without a lock. A read never creates or changes a wallet.
      *
@@ -145,6 +160,7 @@ public class WalletService {
             case STARTING_BALANCE -> WalletEntryType.STARTING_BALANCE;
             case ROULETTE_STAKE -> WalletEntryType.ROULETTE_STAKE;
             case ROULETTE_PAYOUT -> WalletEntryType.ROULETTE_PAYOUT;
+            case LEARNING_REWARD -> WalletEntryType.LEARNING_REWARD;
         };
     }
 
@@ -154,6 +170,7 @@ public class WalletService {
             case STARTING_BALANCE -> TransactionType.STARTING_BALANCE;
             case ROULETTE_STAKE -> TransactionType.ROULETTE_STAKE;
             case ROULETTE_PAYOUT -> TransactionType.ROULETTE_PAYOUT;
+            case LEARNING_REWARD -> TransactionType.LEARNING_REWARD;
         };
     }
 

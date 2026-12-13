@@ -17,11 +17,16 @@ export const en = {
   'layout.accountNav': 'Account',
   'layout.footer':
     'This is a simulator and educational platform. It uses virtual coins with no monetary value — no real-money deposits, withdrawals, purchases or prizes. It is not a treatment for gambling problems; if gambling is causing you harm, please contact a professional support service.',
+  'layout.privacy': 'Privacy Policy',
+  'privacy.title': 'Privacy Policy',
+  'privacy.googleLink': 'Google Privacy Policy',
+  'privacy.youtubeTerms': 'YouTube Terms of Service',
   'language.label': 'Language',
   'nav.main': 'Main',
   'nav.lobby': 'Lobby',
   'nav.roulette': 'Roulette',
   'nav.wallet': 'Wallet',
+  'nav.academy': 'Academy',
 
   // Shared words
   'common.coins': { one: '{count} coin', other: '{count} coins' },
@@ -85,8 +90,9 @@ export const en = {
   'home.roulette.edge': 'House edge 1/37 · about {percent} %',
   'home.blackjack.title': 'Blackjack',
   'home.blackjack.badge': 'Planned after MVP',
-  'home.learn.title': 'Learn',
-  'home.learn.badge': 'Coming soon',
+  'home.learn.title': 'Academy',
+  'home.learn.badge': 'Videos and quizzes',
+  'home.learn.summary': 'Optional videos and short quizzes. Coins come only from passed quizzes.',
 
   // Account panel, header menu, session status
   'account.heading': 'Your account',
@@ -321,6 +327,7 @@ export const en = {
   'txType.STARTING_BALANCE': 'Starting balance',
   'txType.ROULETTE_STAKE': 'Roulette stake',
   'txType.ROULETTE_PAYOUT': 'Roulette payout',
+  'txType.LEARNING_REWARD': 'Learning reward',
   'txType.other': 'Other entry',
 
   // Roulette page
@@ -483,4 +490,50 @@ export const en = {
     'This spin could not be confirmed as sent. Check your wallet history for the round before you play again.',
   'spin.error.accessDenied': 'Roulette is for player accounts.',
   'spin.error.notAccepted': 'The server did not accept this spin. Reload the page and try again.',
+
+  // Educational Academy: videos are optional; coins come only from passed quizzes
+  'academy.title': 'Educational Academy',
+  'academy.intro':
+    'Test what you know in short quizzes and explore topics with optional videos. Virtual coins have no monetary value.',
+  'academy.back': 'Back to the Academy',
+  'academy.retry': 'Try again',
+  'academy.quizzes.title': 'Quizzes',
+  'academy.quizzes.intro': 'Passing a quiz for the first time earns virtual coins. No video is required.',
+  'academy.quizzes.empty': 'No quizzes are published yet.',
+  'academy.quizzes.rules': '{count} questions · pass mark {percent} %',
+  'academy.quizzes.reward': 'First pass:',
+  'academy.quizzes.rewarded': 'Passed · reward received',
+  'academy.quizzes.left': { one: '{count} attempt left today', other: '{count} attempts left today' },
+  'academy.quizzes.open': 'Open quiz',
+  'academy.videos.title': 'Video library',
+  'academy.videos.intro':
+    'Optional resources from YouTube for exploring the topics. Watching videos is never required and never earns coins.',
+  'academy.topic.SPORTS': 'Sports',
+  'academy.topic.AUTOMOTIVE': 'Automotive',
+  'academy.topic.GEOGRAPHY': 'Geography',
+  'academy.language.en': 'English',
+  'academy.language.bg': 'Bulgarian',
+  'academy.video.playerTitle': 'YouTube video player: {title}',
+  'academy.video.consent':
+    'This video is played by YouTube (privacy-enhanced mode). Nothing is loaded from YouTube until you choose to load it. Then YouTube (Google) receives data such as your IP address and may store cookies on your device.',
+  'academy.video.consentMore': 'Details: our {privacy}, the {google} and the {terms}.',
+  'academy.video.load': 'Load video',
+  'academy.video.watchOnYouTube': 'Not playing? Watch on YouTube',
+  'academy.video.notFound': 'Video not found',
+  'academy.quiz.notFound': 'Quiz not found',
+  'academy.quiz.failed': 'The quiz could not be loaded. Please try again.',
+  'academy.quiz.limitReached': "You have used today's attempts for this quiz. You can try again tomorrow.",
+  'academy.quiz.answerAll': 'Answer every question before you submit.',
+  'academy.quiz.practice': 'reward already received; this attempt is practice',
+  'academy.quiz.rewardInfo': 'your first pass earns {coins}',
+  'academy.quiz.questionNumber': 'Question {number} of {total}',
+  'academy.quiz.submit': 'Submit answers',
+  'academy.result.passed': 'Quiz passed',
+  'academy.result.notPassed': 'Not passed this time',
+  'academy.result.score': '{correct} of {total} answers correct.',
+  'academy.result.again': 'New attempt',
+  'academy.result.granted': 'You earned {coins}. The reward is in your wallet history.',
+  'academy.result.alreadyRewarded': 'Practice attempt: the reward for this quiz was already received.',
+  'academy.result.dailyLimit': "Today's reward limit is reached. Pass this quiz on another day to receive its reward.",
+  'academy.result.tryAgainLater': 'Review the topic and try again when you are ready.',
 } as const

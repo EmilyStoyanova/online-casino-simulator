@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("11");
+                    .isEqualTo("12");
         }
     }
 
@@ -359,7 +359,7 @@ class MigrationCompatibilityIT {
             assertThat(v10.get(5)).isEqualTo(v9.get(5));
 
             // V11 adds the email verification tables; they are expected, not unexpected.
-            flyway(schema, null).migrate();
+            flyway(schema, "11").migrate();
             List<String> v11 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v11.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
@@ -368,6 +368,18 @@ class MigrationCompatibilityIT {
             assertThat(v11.get(3)).doesNotContain(",f").contains("email_verification_tokens,11,t", "email_outbox,11,t");
             assertThat(v11.get(4)).isEqualTo("0");
             assertThat(v11.get(5)).isEqualTo(v9.get(5));
+
+            // V12 adds the Academy tables (empty: the quizzes come from a private seed); expected, not unexpected.
+            flyway(schema, null).migrate();
+            List<String> v12 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v12.get(1).split("\\|")).allSatisfy(row -> assertThat(row).endsWith(",t"))
+                    .filteredOn(row -> row.contains(",SQL,")).hasSize(12);
+            assertThat(v12.get(2)).isEqualTo("12,0,V12: Academy quizzes");
+            assertThat(v12.get(3)).doesNotContain(",f")
+                    .contains("learning_quizzes,12,t", "learning_questions,12,t", "learning_submissions,12,t");
+            assertThat(v12.get(4)).isEqualTo("0");
+            assertThat(v12.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -861,7 +873,7 @@ class MigrationCompatibilityIT {
 
             flyway(schema, null).migrate();
 
-            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("11");
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("12");
             // No account is verified automatically; every other value of every row is unchanged.
             assertThat(queryString(connection, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")).isEqualTo("0");
             execute(connection, "ALTER TABLE users DROP COLUMN email_verified_at");

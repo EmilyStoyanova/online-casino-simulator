@@ -15,15 +15,22 @@ import { lazy } from 'react'
 const importProfile = () => import('../pages/ProfilePage')
 const importRoulette = () => import('../pages/RoulettePage')
 const importWallet = () => import('../pages/WalletPage')
+const importAcademy = () => import('../pages/AcademyPage')
+const importAcademyVideo = () => import('../pages/AcademyVideoPage')
+const importQuiz = () => import('../pages/QuizPage')
 
 export const ProfilePage = lazy(() => importProfile().then((module) => ({ default: module.ProfilePage })))
 export const RoulettePage = lazy(() => importRoulette().then((module) => ({ default: module.RoulettePage })))
 export const WalletPage = lazy(() => importWallet().then((module) => ({ default: module.WalletPage })))
+export const AcademyPage = lazy(() => importAcademy().then((module) => ({ default: module.AcademyPage })))
+export const AcademyVideoPage = lazy(() => importAcademyVideo().then((module) => ({ default: module.AcademyVideoPage })))
+export const QuizPage = lazy(() => importQuiz().then((module) => ({ default: module.QuizPage })))
 
 const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
   '/profile': importProfile,
   '/roulette': importRoulette,
   '/wallet': importWallet,
+  '/academy': importAcademy,
 }
 
 const ignore = () => undefined

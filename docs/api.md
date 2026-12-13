@@ -694,6 +694,19 @@ Example validation error (`400`):
   the link pages show "already used", "not valid" or "registration closed" as soon as they open. No new
   error code; every existing operation is unchanged.
 
+## Academy quizzes (0.9.0)
+
+The contract is the source of truth; plan and rules: [plans/week-07-08-learning.md](plans/week-07-08-learning.md).
+
+| Method | Endpoint | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/learning/quizzes` | player | Published quizzes with `rewarded` and `submissionsLeftToday` |
+| GET | `/api/v1/learning/quizzes/{quizId}` | player | Questions and options in a random order with stable ids; never the answers |
+| POST | `/api/v1/learning/quizzes/{quizId}/submissions` | player, CSRF, `Idempotency-Key` | Graded on the server; the first pass credits 100 coins (`LEARNING_REWARD`) within 200 coins per UTC day; at most 3 submissions per quiz and day (`429`) |
+
+Videos are not part of the API, and no reward depends on them. `WalletTransactionType` gains
+`LEARNING_REWARD` (additive).
+
 ## Planned (from the implementation plan)
 
 Each endpoint is added to the contract first, in the week it is implemented.
@@ -702,8 +715,5 @@ Each endpoint is added to the contract first, in the week it is implemented.
 
 | Method | Endpoint | Purpose | Week |
 |---|---|---|---|
-| GET | `/api/v1/learning/modules` | Educational modules | 7 |
-| POST | `/api/v1/learning/modules/{id}/attempts` | Submit quiz answers | 8 |
-| POST | `/api/v1/learning/modules/{id}/rewards` | Claim an eligible reward | 8 |
 | GET | `/api/v1/dashboard` | Player statistics | 9 |
 | PUT | `/api/v1/play-limits` | Configure play limits | 9 |

@@ -15,7 +15,10 @@ public enum WalletTransactionType {
     ROULETTE_STAKE(false),
 
     /** Total payout of one roulette round, only when something was won: a credit (Week 4). */
-    ROULETTE_PAYOUT(true);
+    ROULETTE_PAYOUT(true),
+
+    /** Coins for a passed Academy quiz, at most once per player and quiz: a credit (V12). */
+    LEARNING_REWARD(true);
 
     private final boolean credit;
 

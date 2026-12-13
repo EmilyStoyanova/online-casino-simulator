@@ -73,7 +73,7 @@ describe('listWalletTransactions', () => {
 
   it('keeps entries of types this client does not know (shown generically, by the sign of amount)', async () => {
     const future: WalletTransactionPage = {
-      items: [{ id: 9, type: 'LEARNING_REWARD', amount: 50, balanceAfter: 1050, createdAt: '2026-12-01T10:00:00Z' }],
+      items: [{ id: 9, type: 'BALANCE_RESTORE', amount: 50, balanceAfter: 1050, createdAt: '2026-12-01T10:00:00Z' }],
       nextCursor: 'djE6OQ',
     }
     stubApi({ [HISTORY]: () => jsonResponse(future) })

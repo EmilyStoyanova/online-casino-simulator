@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.8.0
+  version: 0.9.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -125,6 +125,10 @@ tags:
     description: Virtual-coin balance and transaction history of the signed-in player (read-only)
   - name: Roulette
     description: European roulette rounds of the signed-in player, played with virtual coins
+  - name: Learning
+    description: |
+      Educational Academy quizzes of the signed-in player. Coins are earned only by passing a quiz;
+      videos are optional resources outside this API, and no reward depends on watching one.
   - name: Operations
     description: Infrastructure health probes provided by Spring Boot Actuator
 
@@ -1463,6 +1467,175 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/learning/quizzes:
+    get:
+      tags: [Learning]
+      operationId: listLearningQuizzes
+      summary: List the published quizzes
+      description: |
+        Published quizzes in display order with the session player's standing: whether the reward was
+        already received (`rewarded`) and how many submissions are left today (UTC). A quiz is passed
+        with at least `passPercent` % correct answers; the first pass earns `rewardCoins` virtual coins,
+        within a daily limit of learning reward coins. Players only.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Published quizzes with the player's standing
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LearningQuizSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/learning/quizzes/{quizId}:
+    get:
+      tags: [Learning]
+      operationId: getLearningQuiz
+      summary: Get a quiz to answer (questions without answers)
+      description: |
+        The quiz with its questions and options in a new random order on every request. Every question
+        and option keeps its stable identifier (`id`, `index`), which the submission uses. The correct
+        answers are never included. Watching a video is never required.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The quiz, questions and options in a random order
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningQuiz'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '404':
+          $ref: '#/components/responses/LearningQuizNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/learning/quizzes/{quizId}/submissions:
+    post:
+      tags: [Learning]
+      operationId: submitLearningQuiz
+      summary: Submit the answers of a quiz
+      description: |
+        Grades the answers on the server: exactly one answer (`optionIndex`) for every question of the
+        quiz. Only the score is returned; the correct answers are not revealed. At most 3 submissions per
+        quiz and UTC day (`429 TOO_MANY_ATTEMPTS` with `Retry-After`).
+
+        The first pass of a quiz credits `rewardCoins` coins in the same transaction (`GRANTED`, one
+        `LEARNING_REWARD` wallet entry, `balance` after it). A later pass is practice
+        (`ALREADY_REWARDED`); a pass that would exceed today's learning reward limit, counted by the
+        reward entries' timestamps, earns nothing now (`DAILY_LIMIT_REACHED`).
+
+        **Idempotency.** A repeated request with the same `Idempotency-Key` and the same answers returns
+        the stored result (`balance: null`) and changes nothing, also when sent in parallel; the same key
+        with other answers is `409 IDEMPOTENCY_KEY_REUSED`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: |
+            UUID chosen by the client for this submission, in the canonical form. Reused unchanged for
+            retries; a new submission needs a new key. Missing or not a canonical UUID →
+            `400 MALFORMED_REQUEST`.
+          schema:
+            type: string
+            format: uuid
+            minLength: 36
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningSubmission'
+      responses:
+        '200':
+          description: The graded result, or the stored result of the same request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningSubmissionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: |
+            `CSRF_TOKEN_INVALID`: the CSRF token is missing or invalid. `ACCESS_DENIED`: the signed-in
+            user is not a player (administrators have no wallet).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/LearningQuizNotFound'
+        '409':
+          description: |
+            `IDEMPOTENCY_KEY_REUSED`: the key belongs to another submission. `BALANCE_LIMIT_EXCEEDED`:
+            the reward would exceed the maximum balance. Nothing changed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: |
+            `SERVICE_UNAVAILABLE`: the wallet stayed locked too long. Nothing changed; retry with the
+            same `Idempotency-Key`.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /actuator/health:
     get:
       tags: [Operations]
@@ -1739,6 +1912,15 @@ components:
             code: ACCESS_DENIED
             detail: You are not allowed to perform this action.
             instance: /api/v1/wallet
+    LearningQuizNotFound:
+      description: '`NOT_FOUND`: the quiz is unknown or not published.'
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
     WalletInternalError:
       description: |
         Unexpected error; the details are only logged on the server. This includes a player
@@ -2087,9 +2269,9 @@ components:
         | `ROULETTE_PAYOUT` | credit | Total payout of one roulette round: stakes plus net winnings of its winning bets; only when something was won |
 
         A roulette round always has one `ROULETTE_STAKE` entry and, only if at least one bet won,
-        one `ROULETTE_PAYOUT` entry. Later versions add values (for example learning rewards).
+        one `ROULETTE_PAYOUT` entry. `LEARNING_REWARD` (credit, 0.9.0): coins for the first pass of an Academy quiz. Later versions may add values.
         Clients treat an unknown value as a generic entry and use the sign of `amount`.
-      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT]
+      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT, LEARNING_REWARD]
 
     WalletTransactionPage:
       type: object
@@ -2331,6 +2513,149 @@ components:
             amount, see `RouletteBetCategory`), on a loss `0`. Net winnings of a winning bet =
             `payout − amount`.
           examples: [360]
+
+    LearningQuizSummary:
+      type: object
+      description: A published quiz and the session player's standing.
+      required: [id, slug, topic, titleEn, titleBg, descriptionEn, descriptionBg, questionCount, passPercent,
+                 rewardCoins, rewarded, submissionsLeftToday]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          examples: [sports]
+        topic:
+          type: string
+          description: '`SPORTS`, `AUTOMOTIVE` or `GEOGRAPHY`'
+        titleEn:
+          type: string
+        titleBg:
+          type: string
+        descriptionEn:
+          type: string
+        descriptionBg:
+          type: string
+        questionCount:
+          type: integer
+          format: int32
+          examples: [10]
+        passPercent:
+          type: integer
+          format: int32
+          examples: [80]
+        rewardCoins:
+          type: integer
+          format: int32
+          description: Virtual coins for the first pass
+          examples: [100]
+        rewarded:
+          type: boolean
+        submissionsLeftToday:
+          type: integer
+          format: int32
+          minimum: 0
+
+    LearningQuiz:
+      type: object
+      description: A quiz to answer; questions and options in a random order, without the answers.
+      required: [quiz, questions]
+      properties:
+        quiz:
+          $ref: '#/components/schemas/LearningQuizSummary'
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningQuestion'
+
+    LearningQuestion:
+      type: object
+      required: [id, promptEn, promptBg, options]
+      properties:
+        id:
+          type: string
+          format: uuid
+        promptEn:
+          type: string
+        promptBg:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningOption'
+
+    LearningOption:
+      type: object
+      description: One option; `index` (0–3) is its stable identifier, independent of the shown order.
+      required: [index, en, bg]
+      properties:
+        index:
+          type: integer
+          format: int32
+        en:
+          type: string
+        bg:
+          type: string
+
+    LearningSubmission:
+      type: object
+      description: One answer for every question of the quiz. Other properties are ignored.
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/LearningAnswer'
+
+    LearningAnswer:
+      type: object
+      required: [questionId, optionIndex]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        optionIndex:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3
+
+    LearningSubmissionResult:
+      type: object
+      description: The graded result. The correct answers are not revealed.
+      required: [submissionId, quizId, correctCount, questionCount, passed, rewardStatus, rewardCoins, balance]
+      properties:
+        submissionId:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        correctCount:
+          type: integer
+          format: int32
+        questionCount:
+          type: integer
+          format: int32
+        passed:
+          type: boolean
+        rewardStatus:
+          type: string
+          description: |
+            `GRANTED`: coins credited now. `ALREADY_REWARDED`: passed again, practice only.
+            `DAILY_LIMIT_REACHED`: passed, but today's learning reward limit is reached. `NOT_PASSED`.
+          enum: [GRANTED, ALREADY_REWARDED, DAILY_LIMIT_REACHED, NOT_PASSED]
+        rewardCoins:
+          type: [integer, 'null']
+          format: int32
+        balance:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
 
     ProblemDetail:
       type: object

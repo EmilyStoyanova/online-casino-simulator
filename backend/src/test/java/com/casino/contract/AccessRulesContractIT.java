@@ -223,7 +223,9 @@ class AccessRulesContractIT {
          * run before validation ({@code 400} still proves that the request was let through).
          */
         MockHttpServletRequestBuilder request() {
-            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, path).accept(MediaType.APPLICATION_JSON);
+            // Path variables get a random id: an unknown resource still proves that the request passed the rules.
+            String uri = path.replaceAll("\\{[^}]+}", java.util.UUID.randomUUID().toString());
+            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, uri).accept(MediaType.APPLICATION_JSON);
             if (operation.getRequestBody() != null) {
                 request.contentType(MediaType.APPLICATION_JSON).content("{}");
             }

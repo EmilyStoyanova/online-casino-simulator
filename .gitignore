@@ -19,6 +19,9 @@ frontend/playwright-report/
 *.tsbuildinfo
 npm-debug.log*
 
+# --- Academy quiz content: the seed holds the answer keys and stays private --
+infrastructure/academy/private/
+
 # --- IDE / OS ----------------------------------------------------------------
 .idea/
 *.iml

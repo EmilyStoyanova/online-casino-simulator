@@ -33,6 +33,7 @@ mappings (`spring.jpa.hibernate.ddl-auto=validate`).
 | V9 | `roulette_rounds` and `roulette_bets` (game module): append-only (generic `reject_row_change()` trigger), rounds unique per player and request, ledger entries referenced by id (`ON DELETE RESTRICT`), bet options checked per category, no selection twice per round. Details: [Roulette rounds and bets](#roulette-rounds-and-bets-v9) |
 | V10 | Week 6 round history: index `ix_roulette_rounds_user_id_stake_transaction_id (user_id, stake_transaction_id DESC)` for `GET /api/v1/games/roulette/history`. An index only: no row, table, constraint or trigger changes. Details: [Round history index](#round-history-index-v10) |
 | V11 | Email verification: `users.email_verified_at` (nullable; **no existing row is changed**), `email_verification_tokens` (SHA-256 hashes of link tokens only) and `email_outbox` (transactional outbox with leases). Details: [Email verification](#email-verification-v11) |
+| V12 | Educational Academy: `learning_quizzes`, `learning_questions` (4 options per language, `correct_index` 0–3) and `learning_submissions` (append-only, unique per player and request, at most one rewarded submission per player and quiz); `ck_wallet_transactions_type`/`_direction` gain the credit type `LEARNING_REWARD`. Schema only: the quiz content comes from a private seed. Details: [Academy quizzes](#academy-quizzes-v12) |
 
 Flyway records every applied migration in `flyway_schema_history`. `GET /api/v1/system/status`
 reports the latest version as `schemaVersion`.
@@ -41,12 +42,12 @@ reports the latest version as `schemaVersion`.
 
 | Database | Schema version |
 |---|---|
-| Testcontainers, and the local Docker database | **V11** (email verification, applied locally on 2026-12-05; not committed yet) |
+| Testcontainers, and the local Docker database | Testcontainers: **V12** (Academy). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
 | `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9); V11 is in the working tree, not committed |
 | Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9, V10 and V11 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
-## Current schema (after V11)
+## Current schema (after V12)
 
 ```mermaid
 erDiagram
@@ -61,6 +62,10 @@ erDiagram
     roulette_rounds ||--|{ roulette_bets : "bets (ON DELETE RESTRICT, append-only)"
     users ||--o{ email_verification_tokens : "verification links (ON DELETE CASCADE)"
     users ||--o{ email_outbox : "emails to accounts (ON DELETE CASCADE)"
+    learning_quizzes ||--o{ learning_questions : "questions (ON DELETE RESTRICT)"
+    users ||--o{ learning_submissions : "submits (ON DELETE RESTRICT, append-only)"
+    learning_quizzes ||--o{ learning_submissions : "answered (ON DELETE RESTRICT)"
+    wallet_transactions ||--o| learning_submissions : "reward entry (ON DELETE RESTRICT, unique)"
 ```
 
 Registration links and their outbox rows have no account yet: they carry the normalised address instead.
@@ -345,6 +350,26 @@ existing row (MigrationCompatibilityIT, PostgreSQL 17 and 18).
   rows hold addresses and are deleted after 1 day (sent, skipped) or 7 days (failed).
 - No plaintext token is ever stored: the worker creates the token when it sends the email.
 
+### Academy quizzes (V12)
+
+Plan and rules: [week-07-08-learning.md](plans/week-07-08-learning.md). V12 adds three tables and the
+ledger type `LEARNING_REWARD`; it changes no existing row (MigrationCompatibilityIT).
+
+- **`learning_quizzes`**: fixed UUID ids from the seed, unique `slug`, `topic` (`SPORTS`, `AUTOMOTIVE`,
+  `GEOGRAPHY`), EN/BG title and description, `sort_order`, `published`, `set_updated_at()` trigger.
+- **`learning_questions`**: `quiz_id` (`ON DELETE RESTRICT`), `position` 1–50 unique per quiz, EN/BG
+  prompt, `options_en`/`options_bg` (`VARCHAR(200)[]`, exactly 4 non-null each), `correct_index` 0–3.
+  The answer keys exist only in this table and in the private seed; the API never returns them.
+- **`learning_submissions`**: append-only (`reject_row_change()`); `user_id`, `quiz_id`, `request_id`
+  (the `Idempotency-Key`, unique per player), the answered `question_ids` and chosen original option
+  indexes (`answers`), `correct_count`, `passed`, `reward_status` (`GRANTED`, `ALREADY_REWARDED`,
+  `DAILY_LIMIT_REACHED`, `NOT_PASSED`), `reward_coins` and `reward_transaction_id` (unique, only for
+  `GRANTED`: `ck_learning_submissions_reward`), `submitted_at`. `uq_learning_submissions_rewarded`
+  allows one rewarded submission per player and quiz; `ix_learning_submissions_user_quiz` serves the
+  daily submission limit. The daily coin limit sums today's `LEARNING_REWARD` ledger entries.
+- Content: `infrastructure/academy/private/learning-quizzes.sql` (git-ignored, re-runnable); procedure in
+  [infrastructure/academy/README.md](../infrastructure/academy/README.md).
+
 ### Read-only verification scripts
 
 In [`infrastructure/neon/`](../infrastructure/neon/), run with
@@ -356,9 +381,9 @@ rolled back; credentials from `.env.neon`, never printed). They count rows and n
 | Script | Valid at | Checks | Run against Neon |
 |---|---|---|---|
 | `preflight.sql` | an empty branch | location, no tables, privileges | 2026-11-07 (staging, before V1) |
-| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
+| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11, V12 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
 | `verify-wallets.sql` | V6 and later | every player has one wallet with one starting entry; every balance equals its ledger | Week 3 rollout (V7) |
-| `verify-roulette.sql` | **V9, V10 and V11** (V10 adds an index only, V11 no roulette table) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
+| `verify-roulette.sql` | **V9 to V12** (V10 adds an index only, V11 and V12 no roulette table; tested at V12 by MigrationCompatibilityIT) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
 
 The Week 4 rollout uses them in this order: preflight at V7 (`verify-migrations`, `verify-wallets`),
 then after the deploy `verify-migrations` (gate: V9), `verify-wallets` and `verify-roulette`
@@ -439,11 +464,7 @@ original plan are listed in
 
 | Table | Purpose | Week |
 |---|---|---|
-| `user_preferences` | UI preferences (sound, reduced motion, …) | 6 |
-| `learning_modules` | Educational materials and categories | 7 |
-| `quiz_questions` | Questions and correct answers | 8 |
-| `quiz_attempts` | Submitted answers and results | 8 |
-| `learning_rewards` | Reward conditions and granted rewards | 8 |
+| `user_preferences` | UI preferences (sound, reduced motion, …); migration **V13** (V12 is the Academy) | 6 |
 | `play_limits` | User-defined limits, breaks, self-exclusion | 9 |
 | `user_sessions` | Play-session history and duration (not HTTP sessions) | 9 |
 | `audit_events` | Important system and administrative actions | 10 |
@@ -456,7 +477,12 @@ original plan are listed in
    (`uq_roulette_rounds_request`, looked up under the wallet lock), one stake and at most one payout
    entry per round (unique entry references and ledger keys), append-only rounds and bets; reconciled
    read-only by `verify-roulette.sql`.
-3. An educational reward cannot be granted twice for the same eligible completion.
+3. An educational reward cannot be granted twice for the same eligible completion. *Academy (V12):*
+   `uq_learning_submissions_rewarded` (one rewarded submission per player and quiz), the wallet key
+   `learning-reward:<quizId>` and the wallet row lock taken first by every submission;
+   `ck_learning_submissions_reward` ties a ledger entry to exactly the `GRANTED` submissions. The quiz
+   content (with the answer keys) comes from a private seed, not from migrations
+   ([infrastructure/academy/README.md](../infrastructure/academy/README.md)).
 4. Completed transactions are durable and traceable. *Week 3:* one append-only ledger entry per
    balance change, with a unique idempotency key per wallet.
 5. Only personal data that is strictly necessary is stored.

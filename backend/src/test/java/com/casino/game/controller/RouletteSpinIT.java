@@ -276,8 +276,9 @@ class RouletteSpinIT {
     @Test
     void theIdempotencyKeyIsTheOnlyUuidBoundFromTheRequest() {
         // Q18 scope: CanonicalUuidParameters applies to every UUID that Spring MVC binds from the request (headers,
-        // query, path, cookies; also unannotated simple parameters). Today that is this header only, so no other
-        // endpoint's behaviour changed; a new UUID parameter shows up here and must be reviewed. JSON bodies are
+        // query, path, cookies; also unannotated simple parameters). A new UUID parameter shows up here and must be
+        // reviewed. Reviewed (Academy, 0.9.0): the quiz id in the path and the submission's Idempotency-Key are meant
+        // to accept canonical UUIDs only (OpenApiContractIT checks the 400 for a malformed one). JSON bodies are
         // read by Jackson, not by the binder, and no handler uses form or model-attribute binding.
         List<String> uuidParameters = new ArrayList<>();
         handlerMapping.getHandlerMethods().forEach((info, method) -> {
@@ -291,7 +292,9 @@ class RouletteSpinIT {
             }
         });
 
-        assertThat(uuidParameters).containsExactly("RouletteController.spin(RequestHeader)");
+        assertThat(uuidParameters).containsExactlyInAnyOrder("RouletteController.spin(RequestHeader)",
+                "LearningController.getLearningQuiz(PathVariable)", "LearningController.submitLearningQuiz(PathVariable)",
+                "LearningController.submitLearningQuiz(RequestHeader)");
     }
 
     // ------------------------------------------------------------------ helpers

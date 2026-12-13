@@ -1,0 +1,20 @@
+Sports: Rules, Numbers and History
+Original material written for the Online Casino Simulator project. Licence: project's own content.
+
+1. Football
+A football (soccer) team starts a match with eleven players on the pitch, one of whom is the goalkeeper. A regulation match lasts 90 minutes, played as two halves of 45 minutes; the referee adds stoppage time, and some competitions play extra time after a draw. A curved free kick bends because the spinning ball pushes air to one side; the air pushes back on the ball and changes its path (the Magnus effect).
+
+2. Tennis
+Tennis uses unusual names for scores. A score of zero is called "love", followed by 15, 30 and 40. A game must be won by two points; at 40-40 the score is called "deuce".
+
+3. Basketball and volleyball
+In basketball a field goal is worth two points, a shot from beyond the three-point line is worth three points, and a free throw is worth one point. A volleyball team has six players on the court, and the ball may be touched at most three times before it crosses the net.
+
+4. Athletics
+The marathon is 42.195 kilometres long; this distance was fixed in 1921. In the high jump, the "Fosbury Flop" technique, in which the athlete goes over the bar head first and backwards, lets the body's centre of mass pass below the bar while the body curves over it.
+
+5. Golf and ice hockey
+In golf, "par" is the expected number of strokes for a hole. One stroke under par is a "birdie", two under is an "eagle", and one over is a "bogey". The Stanley Cup is the trophy awarded to the champion of the National Hockey League in ice hockey; it is one of the oldest trophies in North American professional sport.
+
+6. The Olympic Games
+The ancient Olympic Games were held at Olympia in Greece. The first modern Olympic Games took place in Athens in 1896. The Olympic symbol consists of five interlocking rings, representing the union of the continents taking part in the Games.

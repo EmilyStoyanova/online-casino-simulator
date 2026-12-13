@@ -5,7 +5,7 @@
  */
 
 /** Ledger entry types published by the contract. */
-export const WALLET_TRANSACTION_TYPES = ['STARTING_BALANCE', 'ROULETTE_STAKE', 'ROULETTE_PAYOUT'] as const
+export const WALLET_TRANSACTION_TYPES = ['STARTING_BALANCE', 'ROULETTE_STAKE', 'ROULETTE_PAYOUT', 'LEARNING_REWARD'] as const
 
 export type WalletTransactionType = (typeof WALLET_TRANSACTION_TYPES)[number]
 

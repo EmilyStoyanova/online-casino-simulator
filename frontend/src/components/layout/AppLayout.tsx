@@ -4,6 +4,7 @@ import { UserMenu } from '../../features/auth/UserMenu'
 import { BalanceBadge } from '../../features/wallet/BalanceBadge'
 import { useI18n } from '../../i18n/useI18n'
 import { focusRing } from '../focusRing'
+import { textLink } from '../linkStyles'
 import { Pill } from '../Pill'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { MainNav } from './MainNav'
@@ -70,7 +71,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </main>
 
       <footer className="border-t border-line/70 bg-surface/40">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-ink-muted">{t('layout.footer')}</p>
+        <div className="mx-auto max-w-6xl space-y-2 px-4 py-5 text-xs leading-relaxed text-ink-muted">
+          <p>{t('layout.footer')}</p>
+          <p>
+            <Link to="/privacy" className={textLink}>
+              {t('layout.privacy')}
+            </Link>
+          </p>
+        </div>
       </footer>
     </div>
   )

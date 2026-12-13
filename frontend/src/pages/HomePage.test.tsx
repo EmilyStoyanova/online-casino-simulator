@@ -32,7 +32,7 @@ describe('Home page', () => {
     expect(lobbyLinks()).toEqual([null, null])
   })
 
-  it('shows a signed-in player the game lobby: roulette, two previews, the server balance in the header, the account panel and the status', async () => {
+  it('shows a signed-in player the game lobby: roulette, the Academy, one preview, the server balance in the header, the account panel and the status', async () => {
     const api = backend(() => jsonResponse(alice))
     renderApp('/')
 
@@ -47,18 +47,18 @@ describe('Home page', () => {
     expect(within(roulette).getByText('House edge 1/37 · about 2.70 %')).toBeInTheDocument()
     expect(within(roulette).getByRole('link', { name: 'European roulette' })).toHaveAttribute('href', '/roulette')
 
-    // Previews: their status in words, and nothing to activate (no link, no button, no focus stop).
-    for (const [name, status] of [
-      ['Blackjack', 'Planned after MVP'],
-      ['Learn', 'Coming soon'],
-    ] as const) {
-      const preview = within(games).getByRole('region', { name })
-      expect(within(preview).getByText(status)).toBeInTheDocument()
-      expect(within(preview).queryByRole('link')).not.toBeInTheDocument()
-      expect(within(preview).queryByRole('button')).not.toBeInTheDocument()
-      expect(preview.querySelector('[tabindex]')).toBeNull()
-    }
-    expect(within(games).getAllByRole('link')).toHaveLength(1)
+    // The Academy links to its page and says that coins come only from quizzes.
+    const academy = within(games).getByRole('region', { name: 'Academy' })
+    expect(within(academy).getByRole('link', { name: 'Academy' })).toHaveAttribute('href', '/academy')
+    expect(within(academy).getByText(/Coins come only from passed quizzes/)).toBeInTheDocument()
+
+    // The preview: its status in words, and nothing to activate (no link, no button, no focus stop).
+    const preview = within(games).getByRole('region', { name: 'Blackjack' })
+    expect(within(preview).getByText('Planned after MVP')).toBeInTheDocument()
+    expect(within(preview).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(preview).queryByRole('button')).not.toBeInTheDocument()
+    expect(preview.querySelector('[tabindex]')).toBeNull()
+    expect(within(games).getAllByRole('link')).toHaveLength(2)
 
     // Account details live on the profile page (W2-16 as amended 2026-11-26): no account panel here; the
     // header still names the player.
