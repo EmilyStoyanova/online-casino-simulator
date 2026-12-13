@@ -723,6 +723,13 @@ Plan, open items and the erasure review: [plans/legal-compliance.md](plans/legal
   the email links, the interest catalogue and the system status. Administrators are exempt.
 - A wrong password at deletion is `401 INVALID_CREDENTIALS` and counts for the login throttling.
 
+## User preferences (0.11.0, W6-4)
+
+| Method | Endpoint | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/users/me/preferences` | signed in | `{reducedMotion}`: `SYSTEM` (default), `ON` or `OFF` |
+| PUT | `/api/v1/users/me/preferences` | signed in, CSRF | Replaces the preferences and returns them |
+
 ## Planned (from the implementation plan)
 
 Each endpoint is added to the contract first, in the week it is implemented.

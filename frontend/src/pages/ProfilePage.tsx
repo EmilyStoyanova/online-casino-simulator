@@ -4,6 +4,7 @@ import { PageHeader } from '../components/layout/PageHeader'
 import { formatDate, roleLabel } from '../features/auth/profileFormat'
 import { useAuth } from '../features/auth/useAuth'
 import { interestName } from '../features/profile/interestText'
+import { MotionSetting } from '../features/preferences/MotionSetting'
 import { DeleteAccountSection } from '../features/profile/DeleteAccountSection'
 import { ProfileForm } from '../features/profile/ProfileForm'
 import { useInterests, type InterestCatalog } from '../features/profile/useInterests'
@@ -77,6 +78,7 @@ export function ProfilePage() {
           <ProfileForm key={user.id} user={user} catalog={catalog} onRetryCatalog={reload} />
         </section>
       </div>
+      <MotionSetting />
       {/* Players only: the bootstrap administrator cannot delete itself (403). */}
       {user.role === 'PLAYER' && <DeleteAccountSection />}
     </div>

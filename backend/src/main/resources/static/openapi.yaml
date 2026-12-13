@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.10.0
+  version: 0.11.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -947,6 +947,64 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/me/preferences:
+    get:
+      tags: [Users]
+      operationId: getUserPreferences
+      summary: Get the signed-in user's preferences
+      description: |
+        The preferences of the user who owns the session (W6-4). A user who never changed them gets the
+        defaults (`reducedMotion: SYSTEM`). Available to every signed-in user, also before the legal
+        documents are accepted.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The preferences; the defaults if they were never changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+              example:
+                reducedMotion: SYSTEM
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Users]
+      operationId: updateUserPreferences
+      summary: Replace the signed-in user's preferences
+      description: |
+        Stores the complete preferences of the signed-in user and returns them. Requires a session and a
+        CSRF token.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPreferences'
+            example:
+              reducedMotion: 'ON'
+      responses:
+        '200':
+          description: The stored preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfTokenInvalid'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -2315,6 +2373,21 @@ components:
             current Privacy Policy (`POST /api/v1/users/me/legal-acceptance`); the protected player
             operations answer `403 LEGAL_ACCEPTANCE_REQUIRED` until then. Always `false` for
             administrators.
+
+    UserPreferences:
+      type: object
+      description: The signed-in user's preferences. Properties not listed here are ignored.
+      required: [reducedMotion]
+      properties:
+        reducedMotion:
+          $ref: '#/components/schemas/ReducedMotion'
+
+    ReducedMotion:
+      type: string
+      description: |
+        In-app reduced-motion setting: `SYSTEM` follows the operating system's "reduce motion" preference
+        (the default), `ON` always reduces motion, `OFF` never does.
+      enum: [SYSTEM, 'ON', 'OFF']
 
     LegalAcceptanceRequest:
       type: object

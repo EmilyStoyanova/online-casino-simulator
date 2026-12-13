@@ -36,7 +36,7 @@ class ProductionArtifactIT {
             // order (alphabetical on NTFS, hash order on Linux CI), and Flyway sorts by version anyway.
             assertThat(names).filteredOn(name -> name.startsWith(CLASSES + "db/migration/") && name.endsWith(".sql"))
                     .extracting(name -> name.substring((CLASSES + "db/migration/").length(), name.indexOf("__")))
-                    .containsExactlyInAnyOrder("V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13");
+                    .containsExactlyInAnyOrder("V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14");
             assertThat(names).noneMatch(name -> name.contains("test-callbacks") || name.contains("archfixture")
                     || name.endsWith("IT.class") || name.endsWith("Test.class") || name.contains("TestDatabase")
                     || name.contains("TestAccounts") || name.contains("TestcontainersConfiguration"));

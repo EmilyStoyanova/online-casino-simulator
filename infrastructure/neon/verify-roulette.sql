@@ -1,9 +1,9 @@
--- Read-only reconciliation of roulette rounds with the wallet ledger AT V9 TO V13 (docs/plans/week-04.md
--- §5.5, §5.7 and §5.8, docs/database.md "Roulette rounds and bets (V9)"; V10 adds an index only, V11 to V13 touch no roulette table).
+-- Read-only reconciliation of roulette rounds with the wallet ledger AT V9 TO V14 (docs/plans/week-04.md
+-- §5.5, §5.7 and §5.8, docs/database.md "Roulette rounds and bets (V9)"; V10 adds an index only, V11 to V14 touch no roulette table).
 -- It checks what the database does not enforce: that every round's ledger entries are its own
 -- (player, type, amount, reference, order), that the bets add up and pay what the winning number pays,
 -- and that no roulette ledger entry exists without exactly one round.
--- Run only within an approved rollout, after verify-migrations.sql reported V9 to V13:
+-- Run only within an approved rollout, after verify-migrations.sql reported V9 to V14:
 --   infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-roulette.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only: no row
 -- contents are read. Valid with empty tables (every count 0). Every comparison is NULL-safe

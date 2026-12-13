@@ -30,6 +30,7 @@ import com.casino.user.dto.UserRole;
 import com.casino.user.exception.AccountNotFoundException;
 import com.casino.user.exception.ConcurrentModificationException;
 import com.casino.user.exception.UnknownInterestException;
+import com.casino.user.service.UserPreferencesService;
 import com.casino.user.service.UserProfileService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.core.util.Json31;
@@ -64,6 +65,9 @@ class UserProfileControllerTest {
 
     @MockitoBean
     private UserProfileService userProfileService;
+
+    @MockitoBean
+    private UserPreferencesService userPreferencesService;
 
     @Test
     void returnsTheProfileOfTheSessionsUser() throws Exception {

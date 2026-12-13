@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { admin, alice, startingWallet, upStatus } from '../test/fixtures'
+import { admin, alice, defaultPreferences, PREFERENCES, startingWallet, upStatus } from '../test/fixtures'
 import { jsonResponse, noSession, stubApi } from '../test/http'
 import { renderApp } from '../test/renderApp'
 
@@ -12,6 +12,7 @@ function backend(currentUser: Handlers = noSession()) {
   return stubApi({
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     'GET /api/v1/users/me': currentUser,
+    [PREFERENCES]: () => jsonResponse(defaultPreferences),
     'GET /api/v1/wallet': () => jsonResponse(startingWallet),
   })
 }
@@ -79,8 +80,9 @@ describe('Home page', () => {
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([
       'GET /api/v1/system/status',
       'GET /api/v1/users/me',
+      PREFERENCES,
       'GET /api/v1/wallet',
-    ])
+    ].sort())
   })
 
   it('asks for the platform status once, also when the welcome page turns into the lobby', async () => {

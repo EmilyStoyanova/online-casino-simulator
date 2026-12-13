@@ -8,6 +8,7 @@ import { RequireAuth } from './features/auth/RequireAuth'
 import { useAuth } from './features/auth/useAuth'
 import { WalletProvider } from './features/wallet/WalletProvider'
 import { LegalGate } from './features/legal/LegalGate'
+import { PreferencesProvider } from './features/preferences/PreferencesProvider'
 import { LocaleProvider } from './i18n/LocaleProvider'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -56,6 +57,7 @@ export function App() {
   return (
     <LocaleProvider>
       <AuthProvider>
+        <PreferencesProvider>
         <WalletProvider>
           <PreloadPlayerPages />
           <AppLayout>
@@ -86,6 +88,7 @@ export function App() {
             </Suspense>
           </AppLayout>
         </WalletProvider>
+        </PreferencesProvider>
       </AuthProvider>
     </LocaleProvider>
   )

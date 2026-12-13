@@ -20,6 +20,7 @@ import com.casino.user.entity.UserAccount;
 import com.casino.user.entity.UserStatus;
 import com.casino.user.exception.EmailAlreadyRegisteredException;
 import com.casino.user.repository.UserAccountRepository;
+import com.casino.user.repository.UserPreferencesRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -46,13 +47,15 @@ public class UserAccountService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final LegalProperties legal;
+    private final UserPreferencesRepository preferences;
 
     public UserAccountService(UserAccountRepository repository, ApplicationEventPublisher events, Clock clock,
-                              LegalProperties legal) {
+                              LegalProperties legal, UserPreferencesRepository preferences) {
         this.repository = repository;
         this.events = events;
         this.clock = clock;
         this.legal = legal;
+        this.preferences = preferences;
     }
 
     /** The undeliverable placeholder address of a deleted account: derived from its id only, unique. */
@@ -239,6 +242,7 @@ public class UserAccountService {
         }
         String formerEmail = account.getEmail();
         account.delete(deletedEmail(userId), DELETED_DISPLAY_NAME, unusablePasswordHash);
+        preferences.delete(userId);
         repository.flush();
         return Optional.of(formerEmail);
     }

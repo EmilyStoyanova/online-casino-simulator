@@ -253,6 +253,13 @@ export const bg: Dictionary = {
   'profile.noInterests': 'Все още няма избрани.',
   'profile.savedInterests': 'Запазени интереси',
   'profile.readOnly': 'Имейлът, ролята и потвърждението за 18+ не могат да се променят тук.',
+  'preferences.title': 'Показване',
+  'preferences.motion.legend': 'Намаляване на движението',
+  'preferences.motion.hint': 'Скъсява анимациите, например на колелото на рулетката. Запазва се в профила ви.',
+  'preferences.motion.system': 'Според настройката на устройството',
+  'preferences.motion.on': 'Вкл.: винаги намалявай движението',
+  'preferences.motion.off': 'Изкл.: винаги показвай анимациите',
+  'preferences.saved': 'Настройката е запазена.',
   'profile.maxInterests': 'Изберете най-много {max} интереса.',
   'profile.saved': 'Профилът ви е запазен.',
   'profile.conflict':

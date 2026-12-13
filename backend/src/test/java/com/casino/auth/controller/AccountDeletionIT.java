@@ -116,6 +116,8 @@ class AccountDeletionIT {
         Cookie laptop = signIn("alice@example.com");
         expectStatus(patch("/api/v1/users/me").cookie(phone).with(csrf).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"interests\":[\"PROBABILITY\"]}"), 200);
+        expectStatus(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/users/me/preferences")
+                .cookie(phone).with(csrf).contentType(MediaType.APPLICATION_JSON).content("{\"reducedMotion\":\"ON\"}"), 200);
         walletService.debit(alice, new WalletOperation(WalletTransactionType.ROULETTE_STAKE, 25, "stake-1", null));
         String ledgerBefore = ledger(alice);
         assertThat(count("SELECT count(*) FROM email_outbox WHERE email = 'alice@example.com'")).isPositive();
@@ -148,6 +150,7 @@ class AccountDeletionIT {
         assertThat(row.get("last_login_at")).isNull();
         assertThat(row.get("email_verified_at")).isNull();
         assertThat(count("SELECT count(*) FROM user_interests WHERE user_id = '" + alice + "'")).isZero();
+        assertThat(count("SELECT count(*) FROM user_preferences WHERE user_id = '" + alice + "'")).isZero();
         assertThat(count("SELECT count(*) FROM email_outbox WHERE email = 'alice@example.com' OR user_id = '" + alice + "'")).isZero();
         assertThat(count("SELECT count(*) FROM email_verification_tokens WHERE email = 'alice@example.com' OR user_id = '"
                 + alice + "'")).isZero();

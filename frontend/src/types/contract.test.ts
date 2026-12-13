@@ -12,6 +12,7 @@ import {
   ROULETTE_PARITIES,
   ROULETTE_RANGES,
 } from './roulette'
+import { REDUCED_MOTION_VALUES } from './preferences'
 import { WALLET_HISTORY_LIMITS, WALLET_TRANSACTION_TYPES } from './wallet'
 
 /**
@@ -46,7 +47,7 @@ function property(schemaName: string, name: string): string {
 function list(block: string, keyword: 'enum' | 'required'): string[] {
   const match = new RegExp(`\\n\\s+${keyword}: \\[([^\\]]*)\\]`).exec(block)
   if (!match?.[1]) throw new Error(`No flow-style ${keyword} list in:\n${block}`)
-  return match[1].split(',').map((value) => value.trim())
+  return match[1].split(',').map((value) => value.trim().replace(/^'(.*)'$/, '$1'))
 }
 
 function integer(block: string, keyword: string): number {
@@ -74,6 +75,7 @@ describe('contract drift: enums', () => {
     ['RouletteDozen', ROULETTE_DOZENS],
     ['RouletteNumberColor', ROULETTE_NUMBER_COLORS],
     ['WalletTransactionType', WALLET_TRANSACTION_TYPES],
+    ['ReducedMotion', REDUCED_MOTION_VALUES],
   ])('%s has exactly the values of the frontend', (name, values) => {
     expect(list(schema(name), 'enum')).toEqual([...values])
   })

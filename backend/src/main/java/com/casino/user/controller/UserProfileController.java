@@ -5,7 +5,9 @@ import java.util.UUID;
 
 import com.casino.user.dto.LegalAcceptanceRequest;
 import com.casino.user.dto.UpdateProfileRequest;
+import com.casino.user.dto.UserPreferences;
 import com.casino.user.dto.UserProfileResponse;
+import com.casino.user.service.UserPreferencesService;
 import com.casino.user.service.UserProfileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,9 +42,11 @@ class UserProfileController {
     private static final String PROBLEM_DETAIL = "#/components/schemas/ProblemDetail";
 
     private final UserProfileService userProfileService;
+    private final UserPreferencesService userPreferencesService;
 
-    UserProfileController(UserProfileService userProfileService) {
+    UserProfileController(UserProfileService userProfileService, UserPreferencesService userPreferencesService) {
         this.userProfileService = userProfileService;
+        this.userPreferencesService = userPreferencesService;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -88,6 +93,31 @@ class UserProfileController {
     UserProfileResponse acceptLegalDocuments(@Valid @RequestBody LegalAcceptanceRequest request,
                                              @Parameter(hidden = true) Principal principal) {
         return userProfileService.acceptLegalDocuments(userId(principal));
+    }
+
+    @GetMapping(path = "/preferences", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "getUserPreferences", summary = "Get the signed-in user's preferences",
+            security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponse(responseCode = "200", description = "The preferences; the defaults if they were never changed")
+    @ApiResponse(responseCode = "401", description = "No valid session",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    UserPreferences getUserPreferences(@Parameter(hidden = true) Principal principal) {
+        return userPreferencesService.getPreferences(userId(principal));
+    }
+
+    @PutMapping(path = "/preferences", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "updateUserPreferences", summary = "Replace the signed-in user's preferences",
+            security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponse(responseCode = "200", description = "The stored preferences")
+    @ApiResponse(responseCode = "400", description = "Invalid request",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "401", description = "No valid session",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    UserPreferences updateUserPreferences(@Valid @RequestBody UserPreferences request,
+                                          @Parameter(hidden = true) Principal principal) {
+        return userPreferencesService.updatePreferences(userId(principal), request);
     }
 
     /** The principal's name is the user id ({@code SessionSignInService}). */

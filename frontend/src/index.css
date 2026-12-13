@@ -46,11 +46,21 @@
   background-image: linear-gradient(135deg, var(--color-bronze), var(--color-wine-900));
 }
 
-/* Respect the OS-level "reduce motion" preference (extended with an in-app setting in Week 6). */
+/*
+ * Reduced motion: the in-app setting (W6-4, `<html data-reduced-motion="on|off">`, set by PreferencesProvider)
+ * wins; without it (`SYSTEM`, visitors) the operating system's "reduce motion" preference applies.
+ */
+:root[data-reduced-motion='on'] *,
+:root[data-reduced-motion='on'] *::before,
+:root[data-reduced-motion='on'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-reduced-motion='off']) *,
+  :root:not([data-reduced-motion='off']) *::before,
+  :root:not([data-reduced-motion='off']) *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

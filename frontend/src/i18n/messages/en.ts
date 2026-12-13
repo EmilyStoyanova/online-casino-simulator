@@ -253,6 +253,13 @@ export const en = {
   'profile.noInterests': 'None selected yet.',
   'profile.savedInterests': 'Saved interests',
   'profile.readOnly': 'Your email, role and 18+ confirmation cannot be changed here.',
+  'preferences.title': 'Display',
+  'preferences.motion.legend': 'Reduce motion',
+  'preferences.motion.hint': 'Shortens animations such as the roulette wheel. Saved to your account.',
+  'preferences.motion.system': 'Use the device setting',
+  'preferences.motion.on': 'On: always reduce motion',
+  'preferences.motion.off': 'Off: always show the animations',
+  'preferences.saved': 'Setting saved.',
   'profile.maxInterests': 'Choose at most {max} interests.',
   'profile.saved': 'Your profile has been saved.',
   'profile.conflict':

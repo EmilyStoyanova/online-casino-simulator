@@ -28,6 +28,7 @@ import com.casino.user.entity.UserAccount;
 import com.casino.user.entity.UserStatus;
 import com.casino.user.exception.EmailAlreadyRegisteredException;
 import com.casino.user.repository.UserAccountRepository;
+import com.casino.user.repository.UserPreferencesRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,7 +45,7 @@ class UserAccountServiceTest {
     private final UserAccountRepository repository = mock(UserAccountRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final UserAccountService service = new UserAccountService(repository, events, Clock.fixed(NOW, ZoneOffset.UTC),
-            new LegalProperties("2026-12-13", "2026-12-13"));
+            new LegalProperties("2026-12-13", "2026-12-13"), mock(UserPreferencesRepository.class));
 
     @Test
     void normalisesEmailsByTrimmingAndLowerCasing() {

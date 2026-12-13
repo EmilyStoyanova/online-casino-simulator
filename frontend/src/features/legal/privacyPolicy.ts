@@ -40,6 +40,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
           'Your password, stored only as a one-way hash, never in readable form.',
           'Your role, account status, and the times of registration, last sign-in and email confirmation.',
           'The interests you choose in your profile (optional).',
+          'Your display preferences, such as reduced motion (optional; the device setting applies until you change it).',
           'Which version of the Terms of Use you accepted and of this Privacy Policy you acknowledged, and when.',
         ],
         paragraphs: [
@@ -73,7 +74,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
       {
         heading: 'Deleting your account',
         paragraphs: [
-          'You can delete your account in your profile with your current password. Your email address, display name and password are then replaced, your interests and last sign-in are removed, your email links and email records are deleted, every session on every device ends, and the account can never sign in again.',
+          'You can delete your account in your profile with your current password. Your email address, display name and password are then replaced, your interests, display preferences and last sign-in are removed, your email links and email records are deleted, every session on every device ends, and the account can never sign in again.',
           'Your wallet history, roulette rounds and quiz submissions stay, because the wallet must remain consistent. They are then linked only to an internal account number, without your name or address. That is pseudonymised data, not anonymous data. Copies may also remain for a time in database backups, in the service providers’ logs and in the emails stored by Brevo.',
         ],
       },
@@ -134,6 +135,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
           'Паролата ви, съхранявана само като еднопосочен хеш, никога в четим вид.',
           'Ролята, състоянието на профила и времената на регистрация, последно влизане и потвърждаване на имейла.',
           'Интересите, които изберете в профила си (по желание).',
+          'Настройките ви за показване, например намалено движение (по желание; докато не ги промените, важи настройката на устройството).',
           'Коя версия на Общите условия сте приели и на тази Политика за поверителност сте прочели, и кога.',
         ],
         paragraphs: [
@@ -167,7 +169,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
       {
         heading: 'Изтриване на профила',
         paragraphs: [
-          'Можете да изтриете профила си от страницата на профила с текущата си парола. Тогава имейл адресът, показваното име и паролата се заменят, интересите и последното влизане се премахват, връзките и записите за имейли се изтриват, всички сесии на всички устройства приключват и с профила вече не може да се влезе.',
+          'Можете да изтриете профила си от страницата на профила с текущата си парола. Тогава имейл адресът, показваното име и паролата се заменят, интересите, настройките за показване и последното влизане се премахват, връзките и записите за имейли се изтриват, всички сесии на всички устройства приключват и с профила вече не може да се влезе.',
           'Историята на портфейла, игрите на рулетка и подадените тестове остават, защото портфейлът трябва да остане непротиворечив. Те вече са свързани само с вътрешен номер на профила, без име или адрес. Това са псевдонимизирани, а не анонимни данни. Копия може да останат известно време и в резервните копия на базата данни, в записите на доставчиците и в имейлите, съхранявани от Brevo.',
         ],
       },

@@ -24,7 +24,7 @@ Versions: `app.legal.terms-version` / `privacy-version` (application.yml) must e
 
 | Data | After deletion |
 |---|---|
-| `users` row | Kept (referenced by wallet, ledger, rounds, submissions). Email `deleted-<id>@deleted.invalid`, name `Deleted player`, unusable password, status `DELETED`; interests, last sign-in and email-verified time removed. **Kept:** id, `adult_confirmed_at`, `created_at`, `updated_at`, the legal acceptance times |
+| `users` row | Kept (referenced by wallet, ledger, rounds, submissions). Email `deleted-<id>@deleted.invalid`, name `Deleted player`, unusable password, status `DELETED`; interests, preferences (V14), last sign-in and email-verified time removed. **Kept:** id, `adult_confirmed_at`, `created_at`, `updated_at`, the legal acceptance times |
 | Wallet, ledger, rounds, quiz submissions | Unchanged, linked to the id: **pseudonymised, not anonymous** (a backup, log or provider record that links the id to the person re-identifies them) |
 | Email links, outbox rows, sessions | Deleted (also rows addressed to the former address) |
 | `auth_throttle` | Keyed hashes of the address and IP; deleted about a day after their window |

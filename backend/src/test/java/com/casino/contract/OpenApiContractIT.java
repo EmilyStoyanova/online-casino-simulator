@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -138,6 +139,8 @@ class OpenApiContractIT {
                 "PATCH /api/v1/users/me",
                 "POST /api/v1/users/me/legal-acceptance",
                 "POST /api/v1/users/me/deletion",
+                "GET /api/v1/users/me/preferences",
+                "PUT /api/v1/users/me/preferences",
                 "GET /api/v1/wallet",
                 "GET /api/v1/wallet/transactions",
                 "POST /api/v1/games/roulette/spins",
@@ -211,6 +214,28 @@ class OpenApiContractIT {
             assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52")
                     .cookie(signIn("legal-admin@example.com", csrf)).with(csrf), 403);
             assertConformsToContract(deletion, "POST", jsonPost(deletion, delete, "192.0.2.52").cookie(player).with(csrf), 204);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
+    void preferencesRespondAccordingToContract() throws Exception {
+        String preferences = "/api/v1/users/me/preferences";
+        new TestAccounts(jdbcTemplate, passwordEncoder).activePlayerWithWallet("prefs@example.com", "correct-horse-battery", walletService);
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        try {
+            Cookie player = signIn("prefs@example.com", csrf);
+            assertConformsToContract(preferences, get(preferences), 401);
+            assertConformsToContract(preferences, get(preferences).cookie(player), 200);
+            assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"reducedMotion\":\"ON\"}").cookie(player), 403);
+            assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"reducedMotion\":\"ON\"}").with(csrf), 401);
+            assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"reducedMotion\":\"FAST\"}").cookie(player).with(csrf), 400);
+            assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"reducedMotion\":\"ON\"}").cookie(player).with(csrf), 200);
         } finally {
             testDatabase.reset();
         }

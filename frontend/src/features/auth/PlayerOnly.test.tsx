@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { admin, alice, PASSWORD, startingWallet, upStatus } from '../../test/fixtures'
+import { admin, alice, defaultPreferences, PASSWORD, PREFERENCES, startingWallet, upStatus } from '../../test/fixtures'
 import { csrfEndpoint, jsonResponse, noSession, problemResponse, signedIn, stubApi } from '../../test/http'
 import { renderApp } from '../../test/renderApp'
 
@@ -18,6 +18,7 @@ function backend({ currentUser = noSession(), login = signedIn(alice) }: { curre
     'GET /api/v1/auth/csrf': csrfEndpoint(),
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     [CURRENT_USER]: currentUser,
+    [PREFERENCES]: () => jsonResponse(defaultPreferences),
     [LOGIN]: login,
     'GET /api/v1/wallet': () => jsonResponse(startingWallet),
     [HISTORY]: () => jsonResponse({ items: [], nextCursor: null }),
@@ -57,7 +58,7 @@ describe.each(pages)('PlayerOnly on %s', (path, title, content, ownRequests) => 
     expect(notice()).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Balance 1,000 coins' })).toBeInTheDocument()
     expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual(
-      [CURRENT_USER, 'GET /api/v1/wallet', ...ownRequests].sort(),
+      [CURRENT_USER, PREFERENCES, 'GET /api/v1/wallet', ...ownRequests].sort(),
     )
   })
 
@@ -69,7 +70,7 @@ describe.each(pages)('PlayerOnly on %s', (path, title, content, ownRequests) => 
     expect(within(card).getByText(/Administrator accounts have no wallet/)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Back to the home page' })).toHaveAttribute('href', '/')
     expect(page()).not.toBeInTheDocument()
-    expect(api.requests.map((request) => `${request.method} ${request.path}`)).toEqual([CURRENT_USER])
+    expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, PREFERENCES].sort())
   })
 
   it('sends a visitor to the login page with returnTo and comes back after a player signs in', async () => {

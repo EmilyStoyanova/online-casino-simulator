@@ -245,6 +245,11 @@ export function apiPost<T>(path: string, body?: unknown, options: RequestOptions
   return request<T>('POST', path, body, options)
 }
 
+/** A `PUT` with a JSON body and the CSRF header. */
+export function apiPut<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+  return request<T>('PUT', path, body, options)
+}
+
 /** A `PATCH` with a JSON body and the CSRF header. */
 export function apiPatch<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
   return request<T>('PATCH', path, body, options)

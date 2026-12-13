@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../features/auth/authContext'
 import { fakeWheel } from '../test/fakeWheelGame'
-import { alice, PASSWORD, startingWallet, upStatus } from '../test/fixtures'
+import { alice, defaultPreferences, PASSWORD, PREFERENCES, startingWallet, upStatus } from '../test/fixtures'
 import { csrfEndpoint, deleteCookie, jsonResponse, noContent, problemResponse, stubApi } from '../test/http'
 import { renderApp } from '../test/renderApp'
 import type { UserProfile } from '../types/user'
@@ -22,6 +22,7 @@ function backend({ wallet = () => jsonResponse(startingWallet) }: { wallet?: Rou
     'GET /api/v1/system/status': () => jsonResponse(upStatus),
     'GET /api/v1/auth/csrf': csrfEndpoint(),
     [CURRENT_USER]: () => jsonResponse(alice),
+    [PREFERENCES]: () => jsonResponse(defaultPreferences),
     [WALLET]: wallet,
     'POST /api/v1/auth/logout': () => {
       deleteCookie('XSRF-TOKEN')
@@ -74,7 +75,7 @@ describe('/roulette: the betting scene, the table, the chips, the slip and the b
     await user.click(within(rules).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Odds and rules' })).toHaveFocus()
-    expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, WALLET].sort())
+    expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, PREFERENCES, WALLET].sort())
   })
 
   it('offers no spin or confirmation control before "Review bets" (W5-07: confirmation is the second step)', async () => {
@@ -288,7 +289,7 @@ describe('nothing is sent and nothing changes the wallet without "Confirm and sp
     await user.click(within(slip()).getByRole('button', { name: 'Back to bets' }))
     await user.click(within(slip()).getByRole('button', { name: 'Clear all bets' }))
 
-    expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, WALLET].sort())
+    expect(api.requests.map((request) => `${request.method} ${request.path}`).sort()).toEqual([CURRENT_USER, PREFERENCES, WALLET].sort())
     expect(within(screen.getByRole('region', { name: 'Your balance' })).getByText('1,000 coins')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Balance 1,000 coins' })).toBeInTheDocument()
     // R6b: without "Confirm and spin" the wheel is never even created.

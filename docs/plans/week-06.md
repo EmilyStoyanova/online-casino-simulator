@@ -22,11 +22,11 @@
 |---|---|---|---|
 | 1 | Integrate Phaser for the visual animations | **Done, technology replaced** | Phaser was removed. The wheel is a procedural Three.js renderer with an SVG fallback ([ADR-0008](../decisions/0008-threejs-roulette-renderer.md)). Phaser itself is **obsolete** as a requirement |
 | 2 | Synchronize the wheel animation with the server's result | **Done** | The wheel only renders the number the server drew |
-| 3 | Sound effects that can be switched off; setting in `user_preferences` | **Not started** | No sound and no `user_preferences` table |
+| 3 | Sound effects that can be switched off; setting in `user_preferences` | **Not started** | No sound; the `user_preferences` table exists since W6-4 (V14) |
 | 4 | Game history | **Partial** | Backend done: `GET /api/v1/games/roulette/history` (W6-1, §4). The screen (W6-2) is not started |
 | 5 | Statistics panel | **Not started** | Builds on the W6-1 data |
 | 6 | Adapt the interface for mobile devices | **Done** | A check on a physical phone is deferred (emulation only) |
-| 7 | Reduced-motion setting; stored in `user_preferences` | **Partial** | The operating system's `prefers-reduced-motion` is respected everywhere. The in-app setting and its storage are missing |
+| 7 | Reduced-motion setting; stored in `user_preferences` | **Done (W6-4, §5)** | System / On / Off on the profile page, stored per user (V14); `usePrefersReducedMotion` and the global CSS rule follow it |
 | 8 | Test the complete game scenarios | **Partial** | The roulette scenarios are covered. Scenarios for tasks 3, 4, 5 and 7 can only follow those tasks |
 | — | Staging check and deployment of Weeks 4–6 | **Blocked by the postponed cloud rollout only** | Not a numbered Week 6 task |
 
@@ -64,7 +64,7 @@ No numbered Week 6 task is blocked by the cloud rollout.
 | ~~W6-1~~ | Round history: backend (**done**, §4) | Design-first `GET /api/v1/games/roulette/history`: the signed-in player's own rounds, in keyset pages like `GET /api/v1/wallet/transactions`. A V10 index for the query (foreseen in [Week 4 §5.3](week-04.md)). Contract, integration and ArchUnit tests | — |
 | W6-2 | Round history: UI | The player's rounds (number, colour, bets, staked, returned, net) in English and Bulgarian; accessible; no "play again" prompts | W6-1 |
 | W6-3 | Statistics panel | Server-side totals for the player: rounds, staked, returned, net, and the observed return next to the theoretical 97.30 %. Educational; no streak or near-miss hints. Does not duplicate the Week 9 dashboard | W6-1 |
-| W6-4 | `user_preferences` and the in-app reduced-motion setting | Table (V14; V11 is email verification, V12 the Academy, V13 the legal acceptance), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
+| ~~W6-4~~ | `user_preferences` and the in-app reduced-motion setting (**done**, §5) | Table (V14; V11 is email verification, V12 the Academy, V13 the legal acceptance), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
 | W6-5 | Sound effects | Off by default; the same weight for wins and losses; Web Audio API (no audio files, no dependency); stored in `user_preferences`; no CSP change | W6-4 |
 | W6-6 | Complete game scenarios and Week 6 verification | Playwright for history, statistics and preferences; all checks; documentation | W6-1 to W6-5 |
 
@@ -73,6 +73,22 @@ No numbered Week 6 task is blocked by the cloud rollout.
 **Migrations:** V10 (on `main`), V11 (email verification), V12 (Academy), V13 (legal acceptance) and V14 (`user_preferences`) join the postponed
 cloud rollout. Precondition P3 of [`roulette-rollout.md`](../../infrastructure/roulette-rollout.md)
 (exactly V8 and V9) must be updated before that rollout runs.
+
+## 5. W6-4 record: user preferences (2026-12-13)
+
+Not deployed; V14 is applied only to Testcontainers databases.
+
+| Layer | Change |
+|---|---|
+| Database | `V14__create_user_preferences.sql`: `user_preferences` (`user_id` PK, FK → `users` `ON DELETE CASCADE`, `reduced_motion` `SYSTEM`/`ON`/`OFF`, default `SYSTEM`, `updated_at`). A row is created at the first change; no row means the defaults |
+| API (0.11.0) | `GET /api/v1/users/me/preferences` → `UserPreferences` (`{reducedMotion}`); `PUT` (CSRF) replaces it. Every signed-in user, also before the legal acceptance (`/users/me/**`) |
+| Backend | `UserPreferencesRepository` (one atomic upsert), `UserPreferencesService`, `UserProfileController`; the account deletion also deletes the row |
+| Frontend | `PreferencesProvider` loads the setting once per signed-in user (`SYSTEM` for visitors and after sign-out); `usePrefersReducedMotion`: `ON`/`OFF` win, `SYSTEM` follows the operating system; `<html data-reduced-motion>` extends the global CSS rule; "Display → Reduce motion" on the profile page saves at once (EN/BG) |
+
+Tests: `UserPreferencesIT` (defaults, stored value, own row only, validation, CSRF, administrators and players
+before the legal acceptance), contract runtime checks, `MigrationCompatibilityIT` (V14 step), the deletion
+test, Vitest (profile setting, failed save, the four SYSTEM/ON/OFF cases of the hook). W6-5 (sound) adds its
+column to the same table.
 
 ## 4. W6-1 record: round history backend (2026-12-03)
 
