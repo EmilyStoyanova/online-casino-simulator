@@ -261,7 +261,8 @@ class RouletteSpinIT {
 
     @Test
     void theSpinIsTheOnlyStateChangingGameOperationAndChangesNoOtherPath() {
-        // AC-W4-07.6: one state-changing game operation; no public wallet change. The round history (W6-1) only reads.
+        // AC-W4-07.6: one state-changing game operation; the only public wallet change is the free balance restore
+        // (0.13.0, no amount from the client). The round history (W6-1) only reads.
         Map<String, Set<RequestMethod>> handlers = new TreeMap<>();
         handlerMapping.getHandlerMethods().forEach((info, method) -> info.getPatternValues().stream()
                 .filter(path -> path.startsWith("/api/v1/games") || path.startsWith("/api/v1/wallet")
@@ -270,7 +271,7 @@ class RouletteSpinIT {
 
         assertThat(handlers).containsOnly(entry(SPINS, Set.of(RequestMethod.POST)),
                 entry("/api/v1/games/roulette/history", Set.of(RequestMethod.GET)), entry("/api/v1/wallet", Set.of(RequestMethod.GET)),
-                entry("/api/v1/wallet/transactions", Set.of(RequestMethod.GET)));
+                entry("/api/v1/wallet/transactions", Set.of(RequestMethod.GET)), entry("/api/v1/wallet/restore", Set.of(RequestMethod.POST)));
     }
 
     @Test

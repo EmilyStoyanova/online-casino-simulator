@@ -61,8 +61,8 @@ function deferred() {
 async function openProfile() {
   renderApp('/profile')
   await screen.findByRole('heading', { name: 'My profile' })
-  // The catalogue has arrived.
-  await screen.findAllByRole('checkbox')
+  // The catalogue has arrived (the sound setting is a checkbox too, so wait for an interest).
+  await screen.findByRole('checkbox', { name: /Probability & odds/ })
   return userEvent.setup()
 }
 
