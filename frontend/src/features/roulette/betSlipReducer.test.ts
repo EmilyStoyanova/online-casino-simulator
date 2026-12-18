@@ -191,7 +191,7 @@ describe('AC-W5-06.5: when "Review bets" is available', () => {
 
   it('uses the last confirmed balance, also while it is refreshed or possibly out of date', () => {
     for (const refresh of ['idle', 'refreshing', 'failed'] as const) {
-      expect(knownBalance({ status: 'loaded', balance: 0, updatedAt: null, refresh })).toBe(0)
+      expect(knownBalance({ status: 'loaded', balance: 0, updatedAt: null, refresh, restoreAvailable: false })).toBe(0)
     }
   })
 })

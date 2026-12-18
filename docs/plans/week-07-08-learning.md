@@ -124,6 +124,9 @@ W6-4 (`user_preferences`) takes **V13**.
 
 ## Deferred
 
-AI question generation, free balance restore (plan v1.1 / S5, still required), progress and reward history
+AI question generation, progress and reward history
 page (rewards show in the wallet history), recommendations by interests, answer review after a pass, admin
 interface, more topics, Playwright in CI.
+
+The free balance restore (plan v1.1 / S5) is implemented separately: `POST /api/v1/wallet/restore`
+(API 0.13.0, V16, [api.md](../api.md#free-balance-restore-0130)); it requires no learning activity.

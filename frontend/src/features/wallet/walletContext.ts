@@ -23,6 +23,8 @@ export type WalletState =
       balance: number
       updatedAt: string | null
       refresh: 'idle' | 'refreshing' | 'failed'
+      /** From the last `GET /api/v1/wallet`: whether the free balance restore can be used now. */
+      restoreAvailable: boolean
     }
   | { status: 'failed'; message: Message }
 

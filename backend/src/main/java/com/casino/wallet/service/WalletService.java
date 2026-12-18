@@ -1,6 +1,10 @@
 package com.casino.wallet.service;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,6 +23,8 @@ import com.casino.wallet.entity.TransactionType;
 import com.casino.wallet.entity.Wallet;
 import com.casino.wallet.entity.WalletTransaction;
 import com.casino.wallet.exception.BalanceLimitExceededException;
+import com.casino.wallet.exception.BalanceRestoreLimitException;
+import com.casino.wallet.exception.BalanceRestoreNotAvailableException;
 import com.casino.wallet.exception.IdempotencyKeyReusedException;
 import com.casino.wallet.exception.InsufficientFundsException;
 import com.casino.wallet.exception.InvalidCursorException;
@@ -68,11 +74,14 @@ public class WalletService {
     private final WalletRepository wallets;
     private final WalletTransactionRepository entries;
     private final WalletProperties properties;
+    private final Clock clock;
 
-    public WalletService(WalletRepository wallets, WalletTransactionRepository entries, WalletProperties properties) {
+    public WalletService(WalletRepository wallets, WalletTransactionRepository entries, WalletProperties properties,
+                         Clock clock) {
         this.wallets = wallets;
         this.entries = entries;
         this.properties = properties;
+        this.clock = clock;
     }
 
     /**
@@ -109,7 +118,50 @@ public class WalletService {
     @Transactional(readOnly = true)
     public WalletResponse getWallet(UUID userId) {
         Wallet wallet = find(userId);
-        return new WalletResponse(wallet.getBalance(), wallet.getUpdatedAt());
+        return new WalletResponse(wallet.getBalance(), wallet.getUpdatedAt(), restoreAvailable(wallet, startOfToday()));
+    }
+
+    /**
+     * The free balance restore (V16; implementation plan v1.1, scenario S5): refills a low balance up to the
+     * starting balance with one {@code BALANCE_RESTORE} entry, at most once per wallet and UTC day. No learning
+     * or other activity is required. One transaction under the wallet row lock: concurrent requests are
+     * serialized, and the ledger key {@code balance-restore:<date>} (unique per wallet) allows one entry a day.
+     *
+     * @throws BalanceRestoreLimitException        if the wallet was already restored today
+     * @throws BalanceRestoreNotAvailableException if the balance is not below {@code app.wallet.restore-below}
+     * @throws WalletBusyException                 if the wallet stayed locked longer than the lock timeout
+     * @throws WalletNotFoundException             if the user has no wallet
+     */
+    @Transactional
+    public void restoreBalance(UUID userId) {
+        Objects.requireNonNull(userId, "userId");
+        Wallet wallet = lock(userId);
+        Instant today = startOfToday();
+        if (restoredSince(wallet, today)) {
+            throw new BalanceRestoreLimitException(Duration.between(clock.instant(), today.plus(Duration.ofDays(1))));
+        }
+        if (!lowBalance(wallet)) {
+            throw new BalanceRestoreNotAvailableException();
+        }
+        String key = "balance-restore:" + LocalDate.ofInstant(today, ZoneOffset.UTC);
+        append(wallet, TransactionType.BALANCE_RESTORE, properties.startingBalance() - wallet.getBalance(), key, null);
+    }
+
+    private boolean restoreAvailable(Wallet wallet, Instant today) {
+        return lowBalance(wallet) && !restoredSince(wallet, today);
+    }
+
+    /** Below the restore threshold and below the starting balance, so the restore always adds coins. */
+    private boolean lowBalance(Wallet wallet) {
+        return wallet.getBalance() < Math.min(properties.restoreBelow(), properties.startingBalance());
+    }
+
+    private boolean restoredSince(Wallet wallet, Instant since) {
+        return entries.sumOfAmountsSince(wallet.getId(), TransactionType.BALANCE_RESTORE, since) > 0;
+    }
+
+    private Instant startOfToday() {
+        return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
     }
 
     /**
@@ -161,6 +213,7 @@ public class WalletService {
             case ROULETTE_STAKE -> WalletEntryType.ROULETTE_STAKE;
             case ROULETTE_PAYOUT -> WalletEntryType.ROULETTE_PAYOUT;
             case LEARNING_REWARD -> WalletEntryType.LEARNING_REWARD;
+            case BALANCE_RESTORE -> WalletEntryType.BALANCE_RESTORE;
         };
     }
 
@@ -171,6 +224,7 @@ public class WalletService {
             case ROULETTE_STAKE -> TransactionType.ROULETTE_STAKE;
             case ROULETTE_PAYOUT -> TransactionType.ROULETTE_PAYOUT;
             case LEARNING_REWARD -> TransactionType.LEARNING_REWARD;
+            case BALANCE_RESTORE -> TransactionType.BALANCE_RESTORE;
         };
     }
 

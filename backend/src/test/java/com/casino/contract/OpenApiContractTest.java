@@ -31,6 +31,7 @@ class OpenApiContractTest {
     private static final String JSON = "application/json";
     private static final String WALLET_PATH = "/api/v1/wallet";
     private static final String WALLET_TRANSACTIONS_PATH = "/api/v1/wallet/transactions";
+    private static final String WALLET_RESTORE_PATH = "/api/v1/wallet/restore";
     private static final String SPIN_PATH = "/api/v1/games/roulette/spins";
     private static final String HISTORY_PATH = "/api/v1/games/roulette/history";
     private static final String PROBLEM_JSON = "application/problem+json";
@@ -177,7 +178,7 @@ class OpenApiContractTest {
 
     @Test
     void everyOperationIsImplementedAndNoneIsPlanned() {
-        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.12.0");
+        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.13.0");
         // GET /api/v1/auth/csrf (W2-04), POST /api/v1/auth/register (W2-07), login and logout (W2-08),
         // GET /api/v1/interests (W2-09), GET/PATCH /api/v1/users/me (W2-10), the wallet (W3-07, W3-08),
         // the roulette spin (designed in W4-02, implemented in W4-07), the round history (W6-1, 0.6.0), email
@@ -193,7 +194,9 @@ class OpenApiContractTest {
                 // Legal acceptance and account deletion (0.10.0).
                 "POST /api/v1/users/me/legal-acceptance", "POST /api/v1/users/me/deletion",
                 // User preferences (W6-4, 0.11.0).
-                "GET /api/v1/users/me/preferences", "PUT /api/v1/users/me/preferences");
+                "GET /api/v1/users/me/preferences", "PUT /api/v1/users/me/preferences",
+                // Free balance restore (0.13.0).
+                "POST /api/v1/wallet/restore");
         assertThat(contract.plannedOperations()).isEmpty();
     }
 
@@ -204,7 +207,16 @@ class OpenApiContractTest {
         Map<String, PathItem> walletPaths = contract.spec().getPaths().entrySet().stream()
                 .filter(path -> path.getKey().startsWith(WALLET_PATH))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        assertThat(walletPaths).containsOnlyKeys(WALLET_PATH, WALLET_TRANSACTIONS_PATH);
+        assertThat(walletPaths).containsOnlyKeys(WALLET_PATH, WALLET_TRANSACTIONS_PATH, WALLET_RESTORE_PATH);
+
+        // The only balance change here is the free restore: no body, no parameter, the server decides the amount.
+        PathItem restore = walletPaths.remove(WALLET_RESTORE_PATH);
+        assertThat(restore.readOperationsMap()).containsOnlyKeys(PathItem.HttpMethod.POST);
+        assertThat(restore.getPost().getRequestBody()).isNull();
+        assertThat(restore.getPost().getParameters()).isNullOrEmpty();
+        assertThat(restore.getPost().getSecurity())
+                .containsExactly(new SecurityRequirement().addList("sessionCookie").addList("csrfHeader"));
+        assertThat(restore.getPost().getResponses()).containsKeys("200", "401", "403", "409", "429", "500", "503");
 
         walletPaths.forEach((path, item) -> {
             // Read-only: no operation that credits or debits a wallet (P-W3-9).
@@ -228,19 +240,19 @@ class OpenApiContractTest {
     @Test
     void coinValuesAreJavaScriptSafeIntegers() {
         String max = "9007199254740991";
-        assertThat(contract.validateSchema("Wallet", "{\"balance\":" + max + ",\"updatedAt\":\"2026-11-12T09:15:00Z\"}"))
+        assertThat(contract.validateSchema("Wallet", "{\"balance\":" + max + ",\"updatedAt\":\"2026-11-12T09:15:00Z\",\"restoreAvailable\":false}"))
                 .isEmpty();
-        assertThat(contract.validateSchema("Wallet", "{\"balance\":0,\"updatedAt\":\"2026-11-12T09:15:00Z\"}")).isEmpty();
+        assertThat(contract.validateSchema("Wallet", "{\"balance\":0,\"updatedAt\":\"2026-11-12T09:15:00Z\",\"restoreAvailable\":false}")).isEmpty();
         assertThat(contract.validateSchema("Wallet", """
-                {"balance":-1,"updatedAt":"2026-11-12T09:15:00Z"}""")).containsExactly("$.balance: -1 is less than the minimum 0");
+                {"balance":-1,"updatedAt":"2026-11-12T09:15:00Z","restoreAvailable":true}""")).containsExactly("$.balance: -1 is less than the minimum 0");
         assertThat(contract.validateSchema("Wallet", """
-                {"balance":9007199254740992,"updatedAt":"2026-11-12T09:15:00Z"}""")).containsExactly(
+                {"balance":9007199254740992,"updatedAt":"2026-11-12T09:15:00Z","restoreAvailable":false}""")).containsExactly(
                 "$.balance: 9007199254740992 is greater than the maximum " + max);
         assertThat(contract.validateSchema("Wallet", """
-                {"balance":10.5,"updatedAt":"2026-11-12T09:15:00Z"}""")).containsExactly(
+                {"balance":10.5,"updatedAt":"2026-11-12T09:15:00Z","restoreAvailable":true}""")).containsExactly(
                 "$.balance: expected type [integer] but was NUMBER");
         assertThat(contract.validateSchema("Wallet", """
-                {"balance":1000}""")).containsExactly("$: missing required property 'updatedAt'");
+                {"balance":1000,"restoreAvailable":false}""")).containsExactly("$: missing required property 'updatedAt'");
     }
 
     @Test
@@ -263,7 +275,7 @@ class OpenApiContractTest {
                  "idempotencyKey":"starting-balance"}""")).containsExactly("$: undocumented property 'idempotencyKey'");
         assertThat(contract.validateSchema("WalletTransaction", """
                 {"id":2,"type":"ADMIN_GIFT","amount":5,"balanceAfter":1005,"createdAt":"2026-11-12T09:15:00Z"}"""))
-                .containsExactly("$.type: value 'ADMIN_GIFT' is not one of [LEARNING_REWARD, ROULETTE_PAYOUT, ROULETTE_STAKE, STARTING_BALANCE]");
+                .containsExactly("$.type: value 'ADMIN_GIFT' is not one of [BALANCE_RESTORE, LEARNING_REWARD, ROULETTE_PAYOUT, ROULETTE_STAKE, STARTING_BALANCE]");
         assertThat(contract.validateSchema("WalletTransaction", """
                 {"id":3,"type":"STARTING_BALANCE","amount":1000,"balanceAfter":-1,"createdAt":"2026-11-12T09:15:00Z"}"""))
                 .containsExactly("$.balanceAfter: -1 is less than the minimum 0");
@@ -509,7 +521,7 @@ class OpenApiContractTest {
 
     @Test
     void walletTransactionTypesAreExactlyTheProductionTypesWithoutTestTypes() throws Exception {
-        assertThat(enumOf("WalletTransactionType")).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD");
+        assertThat(enumOf("WalletTransactionType")).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE");
         // Designed in W4-02 as planned values, implemented with V8 in W4-03: no planned value is left.
         assertThat(contract.plannedEnumValues("WalletTransactionType")).isEmpty();
         assertThat(contract.validateSchema("WalletTransaction", """

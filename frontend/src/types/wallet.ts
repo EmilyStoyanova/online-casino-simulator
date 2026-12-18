@@ -5,7 +5,7 @@
  */
 
 /** Ledger entry types published by the contract. */
-export const WALLET_TRANSACTION_TYPES = ['STARTING_BALANCE', 'ROULETTE_STAKE', 'ROULETTE_PAYOUT', 'LEARNING_REWARD'] as const
+export const WALLET_TRANSACTION_TYPES = ['STARTING_BALANCE', 'ROULETTE_STAKE', 'ROULETTE_PAYOUT', 'LEARNING_REWARD', 'BALANCE_RESTORE'] as const
 
 export type WalletTransactionType = (typeof WALLET_TRANSACTION_TYPES)[number]
 
@@ -15,6 +15,8 @@ export interface Wallet {
   balance: number
   /** When the balance last changed (ISO-8601, UTC). */
   updatedAt: string
+  /** The free balance restore can be used now: the balance is low and it was not used today (UTC). */
+  restoreAvailable: boolean
 }
 
 /** One entry of the append-only ledger. */

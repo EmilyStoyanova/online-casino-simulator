@@ -320,6 +320,13 @@ export const bg: Dictionary = {
 
   // Wallet
   'wallet.title': 'Портфейл',
+  'wallet.restore.title': 'Безплатно възстановяване на баланса',
+  'wallet.restore.text': 'Балансът ви е нисък. Можете безплатно да го допълните до началния баланс веднъж на ден. Монетите нямат парична стойност.',
+  'wallet.restore.action': 'Възстанови баланса',
+  'wallet.restore.pending': 'Възстановяване…',
+  'wallet.restore.done': 'Балансът ви е възстановен.',
+  'wallet.restore.usedToday': 'Балансът вече е възстановен днес. Можете да го използвате отново утре.',
+  'wallet.restore.notLow': 'Възстановяването е достъпно само при нисък баланс.',
   'wallet.intro': 'Само виртуални монети. Те нямат парична стойност и не могат да бъдат купувани или изплащани.',
   'balance.label': 'Баланс',
   'balance.unavailable': 'Балансът е недостъпен',
@@ -359,6 +366,7 @@ export const bg: Dictionary = {
   'txType.ROULETTE_STAKE': 'Залог в рулетка',
   'txType.ROULETTE_PAYOUT': 'Изплащане от рулетка',
   'txType.LEARNING_REWARD': 'Награда за обучение',
+  'txType.BALANCE_RESTORE': 'Възстановяване на баланса',
   'txType.other': 'Друг запис',
 
   // Roulette page

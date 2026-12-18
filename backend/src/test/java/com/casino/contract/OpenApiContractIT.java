@@ -117,7 +117,7 @@ class OpenApiContractIT {
                     .doesNotContain("TEST_CREDIT", "TEST_DEBIT");
         }
         assertThat(OpenApiContract.fromJson(generated).spec().getComponents().getSchemas().get("WalletTransactionType").getEnum())
-                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD");
+                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE");
     }
 
     @Test
@@ -143,6 +143,7 @@ class OpenApiContractIT {
                 "PUT /api/v1/users/me/preferences",
                 "GET /api/v1/wallet",
                 "GET /api/v1/wallet/transactions",
+                "POST /api/v1/wallet/restore",
                 "POST /api/v1/games/roulette/spins",
                 "GET /api/v1/games/roulette/history",
                 "GET /api/v1/learning/quizzes",
@@ -236,6 +237,28 @@ class OpenApiContractIT {
                     .content("{\"reducedMotion\":\"FAST\"}").cookie(player).with(csrf), 400);
             assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}").cookie(player).with(csrf), 200);
+        } finally {
+            testDatabase.reset();
+        }
+    }
+
+    @Test
+    void balanceRestoreRespondsAccordingToContract() throws Exception {
+        String restore = "/api/v1/wallet/restore";
+        TestAccounts accounts = new TestAccounts(jdbcTemplate, passwordEncoder);
+        java.util.UUID player = accounts.activePlayerWithWallet("restore@example.com", "correct-horse-battery", walletService);
+        accounts.activeAdministrator("restore-admin@example.com", "correct-horse-battery");
+        RealCsrfToken csrf = RealCsrfToken.fetch(mockMvc);
+        try {
+            Cookie session = signIn("restore@example.com", csrf);
+            assertConformsToContract(restore, "POST", post(restore).with(csrf), 401);
+            assertConformsToContract(restore, "POST", post(restore).cookie(session), 403);
+            assertConformsToContract(restore, "POST", post(restore).cookie(signIn("restore-admin@example.com", csrf)).with(csrf), 403);
+            assertConformsToContract(restore, "POST", post(restore).cookie(session).with(csrf), 409);
+            walletService.debit(player, new com.casino.wallet.dto.WalletOperation(
+                    com.casino.wallet.dto.WalletTransactionType.ROULETTE_STAKE, 950, "contract-stake", null));
+            assertConformsToContract(restore, "POST", post(restore).cookie(session).with(csrf), 200);
+            assertConformsToContract(restore, "POST", post(restore).cookie(session).with(csrf), 429);
         } finally {
             testDatabase.reset();
         }

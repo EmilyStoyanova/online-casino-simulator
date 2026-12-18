@@ -4,18 +4,19 @@ import { formatEntryTime, formatSignedCoins, transactionTypeLabel } from './wall
 
 describe('transactionTypeLabel', () => {
   it('labels every entry type of the contract', () => {
-    expect(WALLET_TRANSACTION_TYPES.map((type) => transactionTypeLabel(type))).toEqual(['Starting balance', 'Roulette stake', 'Roulette payout', 'Learning reward'])
+    expect(WALLET_TRANSACTION_TYPES.map((type) => transactionTypeLabel(type))).toEqual(['Starting balance', 'Roulette stake', 'Roulette payout', 'Learning reward', 'Balance restore'])
     expect(WALLET_TRANSACTION_TYPES.map((type) => transactionTypeLabel(type, 'bg'))).toEqual([
       'Начален баланс',
       'Залог в рулетка',
       'Изплащане от рулетка',
       'Награда за обучение',
+      'Възстановяване на баланса',
     ])
-    expect(transactionTypeLabel('BALANCE_RESTORE', 'bg')).toBe('Друг запис')
+    expect(transactionTypeLabel('SEASON_BONUS', 'bg')).toBe('Друг запис')
   })
 
   it('shows any other value as "Other entry", including names of object properties', () => {
-    for (const type of ['BALANCE_RESTORE', 'learning_reward', 'roulette_stake', '', 'toString', '__proto__', 'constructor']) {
+    for (const type of ['SEASON_BONUS', 'learning_reward', 'roulette_stake', '', 'toString', '__proto__', 'constructor']) {
       expect(transactionTypeLabel(type), type).toBe('Other entry')
     }
   })

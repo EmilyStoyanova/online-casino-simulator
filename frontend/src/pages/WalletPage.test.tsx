@@ -125,7 +125,7 @@ describe('AC-W5-05.1: the first page with time, type, signed amount and balance 
       first: () =>
         jsonResponse(
           page([
-            { id: 9, type: 'BALANCE_RESTORE', amount: 50, balanceAfter: 1050, createdAt: '2026-11-21T08:00:00Z' },
+            { id: 9, type: 'SEASON_BONUS', amount: 50, balanceAfter: 1050, createdAt: '2026-11-21T08:00:00Z' },
             { id: 8, type: 'ADMIN_CORRECTION', amount: -5, balanceAfter: 1000, createdAt: '2026-11-21T07:00:00Z' },
           ]),
         ),

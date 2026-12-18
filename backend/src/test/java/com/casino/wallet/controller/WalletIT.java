@@ -109,7 +109,8 @@ class WalletIT {
         assertThat(Instant.parse(wallet.path("updatedAt").asText())).isEqualTo(storedUpdatedAt(alice));
         List<String> fields = new ArrayList<>();
         wallet.fieldNames().forEachRemaining(fields::add);
-        assertThat(fields).containsExactlyInAnyOrder("balance", "updatedAt");
+        assertThat(fields).containsExactlyInAnyOrder("balance", "updatedAt", "restoreAvailable");
+        assertThat(wallet.path("restoreAvailable").asBoolean()).isFalse();
         assertThat(content(response)).doesNotContain(alice.toString());
         // AC-2.4
         assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
@@ -211,14 +212,16 @@ class WalletIT {
     }
 
     @Test
-    void theWalletModuleServesOnlyItsTwoReadOperations() {
-        // W3-09 (P-W3-9): every handler of the wallet module, and every handler under /api/v1/wallet, is GET.
+    void theWalletModuleServesItsReadOperationsAndOnlyTheFreeRestore() {
+        // W3-09 (P-W3-9): every handler of the wallet module, and every handler under /api/v1/wallet, is GET,
+        // except the free balance restore (V16), whose amount the server alone decides (BalanceRestoreIT).
         Map<String, Set<RequestMethod>> handlers = new TreeMap<>();
         handlerMapping.getHandlerMethods().forEach((info, method) -> info.getPatternValues().stream()
                 .filter(path -> path.startsWith(WALLET) || method.getBeanType().getPackageName().startsWith("com.casino.wallet"))
                 .forEach(path -> handlers.put(path, info.getMethodsCondition().getMethods())));
 
-        assertThat(handlers).containsOnly(entry(WALLET, Set.of(RequestMethod.GET)), entry(WALLET + "/transactions", Set.of(RequestMethod.GET)));
+        assertThat(handlers).containsOnly(entry(WALLET, Set.of(RequestMethod.GET)), entry(WALLET + "/transactions", Set.of(RequestMethod.GET)),
+                entry(WALLET + "/restore", Set.of(RequestMethod.POST)));
     }
 
     @Test

@@ -40,7 +40,7 @@ export const upStatus: SystemStatus = {
 export const PASSWORD = 'correct-horse-battery-staple'
 
 /** `GET /api/v1/wallet` of a new player (contract example). */
-export const startingWallet: Wallet = { balance: 1000, updatedAt: '2026-11-12T09:15:00.123456Z' }
+export const startingWallet: Wallet = { balance: 1000, updatedAt: '2026-11-12T09:15:00.123456Z', restoreAvailable: false }
 
 /** A canonical idempotency key (contract example). */
 export const SPIN_KEY = '3f2b8c4e-9d1a-4e7b-8c2f-5a6d7e8f9a0b'

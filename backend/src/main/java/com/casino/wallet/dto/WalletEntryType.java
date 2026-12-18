@@ -25,5 +25,7 @@ public enum WalletEntryType {
     ROULETTE_PAYOUT,
 
     /** Coins for a passed Academy quiz (credit). */
-    LEARNING_REWARD
+    LEARNING_REWARD,
+    /** Free balance restore up to the starting balance (credit). */
+    BALANCE_RESTORE
 }

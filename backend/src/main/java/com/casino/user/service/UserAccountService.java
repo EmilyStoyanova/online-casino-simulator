@@ -204,11 +204,6 @@ public class UserAccountService {
                 UserProfiles.role(account), account.getStatus() == UserStatus.ACTIVE));
     }
 
-    /** The current Terms of Use and Privacy Policy versions as one value, e.g. for a per-session cache. */
-    public String currentLegalVersions() {
-        return legal.termsVersion() + "|" + legal.privacyVersion();
-    }
-
     /**
      * Whether the user must accept the current Terms of Use or acknowledge the current Privacy Policy before
      * using the protected features (players only; {@code false} for an unknown account, which other checks

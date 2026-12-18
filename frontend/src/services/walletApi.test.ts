@@ -12,7 +12,7 @@ describe('getWallet', () => {
   it('reads the balance of the session with the cookies, without a CSRF token or other headers', async () => {
     const api = stubApi({ [WALLET]: () => jsonResponse(startingWallet) })
 
-    await expect(getWallet()).resolves.toEqual({ balance: 1000, updatedAt: '2026-11-12T09:15:00.123456Z' })
+    await expect(getWallet()).resolves.toEqual({ balance: 1000, updatedAt: '2026-11-12T09:15:00.123456Z', restoreAvailable: false })
 
     expect(api.fetchMock).toHaveBeenCalledWith('/api/v1/wallet', expect.objectContaining({ method: 'GET', credentials: 'include' }))
     expect(api.requestsTo(WALLET)[0]?.headers).toEqual({ Accept: 'application/json, application/problem+json' })
@@ -73,7 +73,7 @@ describe('listWalletTransactions', () => {
 
   it('keeps entries of types this client does not know (shown generically, by the sign of amount)', async () => {
     const future: WalletTransactionPage = {
-      items: [{ id: 9, type: 'BALANCE_RESTORE', amount: 50, balanceAfter: 1050, createdAt: '2026-12-01T10:00:00Z' }],
+      items: [{ id: 9, type: 'SEASON_BONUS', amount: 50, balanceAfter: 1050, createdAt: '2026-12-01T10:00:00Z' }],
       nextCursor: 'djE6OQ',
     }
     stubApi({ [HISTORY]: () => jsonResponse(future) })

@@ -73,7 +73,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             ? previous
             : {
                 ...previous,
-                state: { status: 'loaded', balance: wallet.balance, updatedAt: wallet.updatedAt, refresh: 'idle' },
+                state: {
+                  status: 'loaded',
+                  balance: wallet.balance,
+                  updatedAt: wallet.updatedAt,
+                  refresh: 'idle',
+                  restoreAvailable: wallet.restoreAvailable,
+                },
               },
         )
       })
@@ -125,7 +131,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         previous.session !== session
           ? previous
           : // The server's value as it is; no timestamp is invented for it.
-            { ...previous, state: { status: 'loaded', balance, updatedAt: null, refresh: 'refreshing' } },
+            {
+              ...previous,
+              state: {
+                status: 'loaded',
+                balance,
+                updatedAt: null,
+                refresh: 'refreshing',
+                // Unchanged until the reconciling read answers.
+                restoreAvailable: previous.state.status === 'loaded' && previous.state.restoreAvailable,
+              },
+            },
       )
       // Invalidates every earlier read and reconciles with the current server balance.
       startRead(session)

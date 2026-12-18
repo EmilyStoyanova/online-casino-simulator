@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("15");
+                    .isEqualTo("16");
         }
     }
 
@@ -404,13 +404,22 @@ class MigrationCompatibilityIT {
             assertThat(v14.get(5)).isEqualTo(v9.get(5));
 
             // V15 adds a column to user_preferences only: the same tables, the same counts.
-            flyway(schema, null).migrate();
+            flyway(schema, "15").migrate();
             List<String> v15 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v15.get(2)).isEqualTo("15,0,V15: sound preference");
             assertThat(v15.get(3)).isEqualTo(v14.get(3));
             assertThat(v15.get(4)).isEqualTo("0");
             assertThat(v15.get(5)).isEqualTo(v9.get(5));
+
+            // V16 replaces two checks of wallet_transactions only: the same tables, the same counts.
+            flyway(schema, null).migrate();
+            List<String> v16 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v16.get(2)).isEqualTo("16,0,V16: balance restore");
+            assertThat(v16.get(3)).isEqualTo(v15.get(3));
+            assertThat(v16.get(4)).isEqualTo("0");
+            assertThat(v16.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -904,7 +913,7 @@ class MigrationCompatibilityIT {
 
             flyway(schema, null).migrate();
 
-            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("15");
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("16");
             // No account is verified automatically and none has accepted the legal documents (V13: every existing
             // player must accept); every other value of every row is unchanged.
             assertThat(queryString(connection, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")).isEqualTo("0");

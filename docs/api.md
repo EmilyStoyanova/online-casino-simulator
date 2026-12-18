@@ -730,6 +730,16 @@ Plan, open items and the erasure review: [plans/legal-compliance.md](plans/legal
 | GET | `/api/v1/users/me/preferences` | signed in | `{reducedMotion, soundEnabled}`: `SYSTEM` (default), `ON` or `OFF`; sound `false` by default |
 | PUT | `/api/v1/users/me/preferences` | signed in, CSRF | Replaces the preferences and returns them |
 
+## Free balance restore (0.13.0)
+
+| Method | Endpoint | Who | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/wallet/restore` | player, CSRF | No body. While the balance is below `app.wallet.restore-below` (100) and the wallet was not restored today (UTC), one `BALANCE_RESTORE` entry refills it to the starting balance (1,000); `200` with the wallet. `409 BALANCE_RESTORE_NOT_AVAILABLE` (balance not low), `429 TOO_MANY_ATTEMPTS` + `Retry-After` (already today) |
+
+- `Wallet.restoreAvailable` tells the client whether to offer it. No learning or other activity is required
+  (implementation plan v1.1, scenario S5). One transaction under the wallet lock; the ledger key
+  `balance-restore:<date>` allows one entry per wallet and day, also for concurrent requests.
+
 ## Planned (from the implementation plan)
 
 Each endpoint is added to the contract first, in the week it is implemented.

@@ -18,7 +18,9 @@ public enum WalletTransactionType {
     ROULETTE_PAYOUT(true),
 
     /** Coins for a passed Academy quiz, at most once per player and quiz: a credit (V12). */
-    LEARNING_REWARD(true);
+    LEARNING_REWARD(true),
+    /** Free balance restore up to the starting balance, at most once per UTC day: a credit (V16). */
+    BALANCE_RESTORE(true);
 
     private final boolean credit;
 

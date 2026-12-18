@@ -17,17 +17,19 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Implements the {@code Wallet} tag of {@code openapi.yaml}: read-only, for players only
+ * Implements the {@code Wallet} tag of {@code openapi.yaml}, for players only
  * ({@code SecurityConfig}: {@code /api/v1/wallet/**} requires role {@code PLAYER}; anonymous
  * {@code 401}, administrators {@code 403}).
  *
  * <p>The wallet is the session principal's, whose name is the user id; no request value can select
- * another user's wallet or ledger (AC-2.1, AC-3.1). No operation here credits or debits a wallet (P-W3-9).
+ * another user's wallet or ledger (AC-2.1, AC-3.1). The only operation that changes a balance here is the
+ * free balance restore (V16), whose amount and conditions the server alone decides.
  */
 @RestController
 @RequestMapping("/api/v1/wallet")
@@ -80,6 +82,29 @@ class WalletController {
             @RequestParam(name = "cursor", required = false) String cursor,
             @Parameter(hidden = true) Principal principal) {
         return walletService.listTransactions(userId(principal), cursor, limit);
+    }
+
+    @PostMapping(path = "/restore", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "restoreWalletBalance", summary = "Restore a low balance to the starting balance (free)",
+            security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponse(responseCode = "200", description = "The wallet after the restore")
+    @ApiResponse(responseCode = "401", description = "No valid session",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or not a player",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "409", description = "The balance is not low enough for the restore",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "429", description = "The wallet was already restored today",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "500", description = "Unexpected error, including a player without a wallet",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    @ApiResponse(responseCode = "503", description = "The wallet is busy; nothing was changed",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(ref = PROBLEM_DETAIL)))
+    WalletResponse restoreWalletBalance(@Parameter(hidden = true) Principal principal) {
+        UUID userId = userId(principal);
+        walletService.restoreBalance(userId);
+        // Read after the restore's commit: the stored balance and change time.
+        return walletService.getWallet(userId);
     }
 
     /** The principal's name is the user id ({@code SessionSignInService}). */

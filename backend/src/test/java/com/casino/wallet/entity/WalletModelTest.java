@@ -38,11 +38,12 @@ class WalletModelTest {
         }
         // Exactly the production types of V8 and V12 with their directions (W4-03, Academy).
         assertThat(Arrays.stream(WalletTransactionType.values()).map(Enum::name))
-                .containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD");
+                .containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE");
         assertThat(WalletTransactionType.STARTING_BALANCE.isCredit()).isTrue();
         assertThat(WalletTransactionType.ROULETTE_STAKE.isCredit()).isFalse();
         assertThat(WalletTransactionType.ROULETTE_PAYOUT.isCredit()).isTrue();
         assertThat(WalletTransactionType.LEARNING_REWARD.isCredit()).isTrue();
+        assertThat(WalletTransactionType.BALANCE_RESTORE.isCredit()).isTrue();
     }
 
     @Test

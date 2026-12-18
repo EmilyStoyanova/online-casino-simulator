@@ -10,10 +10,11 @@
 --   V13 = legal acceptance and account deletion (users columns and status DELETED; no new table).
 --   V14 = user preferences (table user_preferences).
 --   V15 = sound preference (user_preferences.sound_enabled; no new table).
+--   V16 = balance restore (ledger type BALANCE_RESTORE; no new table).
 -- Run: infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-migrations.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only; no row
 -- contents are read. MigrationCompatibilityIT runs these statements (without the psql line below) on
--- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11, V12, V13, V14 and V15 (empty and with played rounds).
+-- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11, V12, V13, V14, V15 and V16 (empty and with played rounds).
 
 \conninfo
 
@@ -26,7 +27,7 @@ SELECT current_database() AS database, current_user AS role_name,
 -- 2. Every applied migration. Expected: success = t in every row; versions 1-5 before the
 --    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds,
 --    1-10 with the round history index, 1-11 with email verification, 1-12 with the Academy quizzes,
---    1-13 with the legal acceptance, 1-14 with the user preferences, 1-15 with the sound preference.
+--    1-13 with the legal acceptance, 1-14 with the user preferences, 1-15 with the sound preference, 1-16 with the balance restore.
 SELECT installed_rank, version, description, type, success
 FROM flyway_schema_history
 ORDER BY installed_rank;
@@ -34,8 +35,8 @@ ORDER BY installed_rank;
 -- 3. The state in one line. Expected: failed_migrations = 0 and schema_state
 --    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types',
 --    'V9: Week 4 roulette rounds', 'V10: Week 6 round history index', 'V11: email verification' or
---    'V12: Academy quizzes', 'V13: legal acceptance and account deletion', 'V14: user preferences' or
---    'V15: sound preference'.
+--    'V12: Academy quizzes', 'V13: legal acceptance and account deletion', 'V14: user preferences',
+--    'V15: sound preference' or 'V16: balance restore'.
 --    Anything else: stop.
 SELECT max(version::int) FILTER (WHERE success) AS schema_version,
        count(*) FILTER (WHERE NOT success) AS failed_migrations,
@@ -50,6 +51,7 @@ SELECT max(version::int) FILTER (WHERE success) AS schema_version,
            WHEN 13 THEN 'V13: legal acceptance and account deletion'
            WHEN 14 THEN 'V14: user preferences'
            WHEN 15 THEN 'V15: sound preference'
+           WHEN 16 THEN 'V16: balance restore'
            ELSE 'UNEXPECTED: stop and investigate'
        END AS schema_state
 FROM flyway_schema_history

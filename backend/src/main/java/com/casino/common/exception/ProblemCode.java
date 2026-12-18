@@ -34,6 +34,7 @@ public enum ProblemCode {
     INSUFFICIENT_FUNDS(HttpStatus.CONFLICT, "The virtual balance is too low for this action."),
     IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "This request was already processed with different values."),
     BALANCE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "The virtual balance would exceed its maximum."),
+    BALANCE_RESTORE_NOT_AVAILABLE(HttpStatus.CONFLICT, "The free balance restore is available only when the balance is low."),
     CONTENT_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "The request is too large."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "The request content type is not supported."),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again later."),

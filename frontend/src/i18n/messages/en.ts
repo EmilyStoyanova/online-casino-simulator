@@ -321,6 +321,13 @@ export const en = {
 
   // Wallet
   'wallet.title': 'Wallet',
+  'wallet.restore.title': 'Free balance restore',
+  'wallet.restore.text': 'Your balance is low. You can refill it to the starting balance for free, once a day. Coins have no monetary value.',
+  'wallet.restore.action': 'Restore balance',
+  'wallet.restore.pending': 'Restoring…',
+  'wallet.restore.done': 'Your balance was restored.',
+  'wallet.restore.usedToday': 'The balance was already restored today. You can use it again tomorrow.',
+  'wallet.restore.notLow': 'The restore is available only when the balance is low.',
   'wallet.intro': 'Virtual coins only. They have no monetary value and cannot be bought or paid out.',
   'balance.label': 'Balance',
   'balance.unavailable': 'Balance unavailable',
@@ -360,6 +367,7 @@ export const en = {
   'txType.ROULETTE_STAKE': 'Roulette stake',
   'txType.ROULETTE_PAYOUT': 'Roulette payout',
   'txType.LEARNING_REWARD': 'Learning reward',
+  'txType.BALANCE_RESTORE': 'Balance restore',
   'txType.other': 'Other entry',
 
   // Roulette page

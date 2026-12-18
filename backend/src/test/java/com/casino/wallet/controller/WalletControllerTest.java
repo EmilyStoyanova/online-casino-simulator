@@ -64,11 +64,11 @@ class WalletControllerTest {
 
     @Test
     void theWalletOfTheSessionsPlayerIsReturned() throws Exception {
-        when(walletService.getWallet(ID)).thenReturn(new WalletResponse(1000, AT));
+        when(walletService.getWallet(ID)).thenReturn(new WalletResponse(1000, AT, false));
 
         MockHttpServletResponse response = expect(WALLET, player(get(WALLET)), 200);
 
-        assertThat(body(response)).isEqualTo("{\"balance\":1000,\"updatedAt\":\"2026-11-12T09:15:00Z\"}");
+        assertThat(body(response)).isEqualTo("{\"balance\":1000,\"updatedAt\":\"2026-11-12T09:15:00Z\",\"restoreAvailable\":false}");
         assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
     }
 
@@ -138,7 +138,7 @@ class WalletControllerTest {
     @Test
     void requestValuesNeverSelectAnotherUser() throws Exception {
         when(walletService.listTransactions(ID, null, 20)).thenReturn(new WalletTransactionPage(List.of(), null));
-        when(walletService.getWallet(ID)).thenReturn(new WalletResponse(5, AT));
+        when(walletService.getWallet(ID)).thenReturn(new WalletResponse(5, AT, true));
         String other = UUID.randomUUID().toString();
 
         expect(TRANSACTIONS, player(get(TRANSACTIONS).param("userId", other).param("walletId", other)), 200);

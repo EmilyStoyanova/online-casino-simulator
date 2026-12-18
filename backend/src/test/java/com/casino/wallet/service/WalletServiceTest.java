@@ -61,7 +61,8 @@ class WalletServiceTest {
 
     private final WalletRepository wallets = mock(WalletRepository.class);
     private final WalletTransactionRepository entries = mock(WalletTransactionRepository.class);
-    private final WalletService service = new WalletService(wallets, entries, new WalletProperties(LOCK_TIMEOUT, STARTING_BALANCE));
+    private final WalletService service = new WalletService(wallets, entries, new WalletProperties(LOCK_TIMEOUT, STARTING_BALANCE, 100),
+            java.time.Clock.systemUTC());
     private final AtomicLong ids = new AtomicLong(100);
     private Wallet wallet;
 
@@ -260,7 +261,7 @@ class WalletServiceTest {
         Instant updatedAt = Instant.parse("2026-11-12T09:15:00.123456Z");
         ReflectionTestUtils.setField(wallet, "updatedAt", updatedAt);
 
-        assertThat(service.getWallet(USER)).isEqualTo(new WalletResponse(1000, updatedAt));
+        assertThat(service.getWallet(USER)).isEqualTo(new WalletResponse(1000, updatedAt, false));
         verify(wallets, never()).findByUserIdForUpdate(any(), any());
         verify(wallets, never()).insertIfAbsent(any());
         verify(wallets, never()).save(any());
@@ -387,7 +388,7 @@ class WalletServiceTest {
 
     @Test
     void theStartingBalanceComesFromTheConfiguration() {
-        WalletService configured = new WalletService(wallets, entries, new WalletProperties(LOCK_TIMEOUT, 250));
+        WalletService configured = new WalletService(wallets, entries, new WalletProperties(LOCK_TIMEOUT, 250, 100), java.time.Clock.systemUTC());
         wallet.changeBalanceTo(0);
 
         assertThat(configured.openWallet(USER).balanceAfter()).isEqualTo(250);

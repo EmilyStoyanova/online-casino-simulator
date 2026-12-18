@@ -41,7 +41,7 @@ const bob: UserProfile = {
 type Route = Parameters<typeof stubApi>[0][string]
 type Handler = Exclude<Route, readonly unknown[]>
 
-const wallet = (balance: number, updatedAt = '2026-11-24T10:00:00Z'): Wallet => ({ balance, updatedAt })
+const wallet = (balance: number, updatedAt = '2026-11-24T10:00:00Z'): Wallet => ({ balance, updatedAt, restoreAvailable: false })
 
 /** A handler whose answers the test sends later, one per request, in request order. */
 function controlled() {

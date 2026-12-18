@@ -1,5 +1,5 @@
 import type { Wallet, WalletTransactionPage, WalletTransactionQuery } from '../types/wallet'
-import { apiGet, type RequestOptions } from './apiClient'
+import { apiGet, apiPost, type RequestOptions } from './apiClient'
 
 const WALLET_PATH = '/api/v1/wallet'
 const TRANSACTIONS_PATH = '/api/v1/wallet/transactions'
@@ -26,4 +26,13 @@ export function listWalletTransactions(
   if (query.cursor !== undefined) params.set('cursor', query.cursor)
   const search = params.toString()
   return apiGet<WalletTransactionPage>(search === '' ? TRANSACTIONS_PATH : `${TRANSACTIONS_PATH}?${search}`, options)
+}
+
+/**
+ * The free balance restore (`POST /api/v1/wallet/restore`, CSRF): refills a low balance up to the starting
+ * balance at most once per UTC day and returns the wallet. `409 BALANCE_RESTORE_NOT_AVAILABLE` when the
+ * balance is not low, `429 TOO_MANY_ATTEMPTS` when it was already used today.
+ */
+export function restoreBalance(options: RequestOptions = {}): Promise<Wallet> {
+  return apiPost<Wallet>(`${WALLET_PATH}/restore`, undefined, options)
 }

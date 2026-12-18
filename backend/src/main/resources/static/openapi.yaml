@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.12.0
+  version: 0.13.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -1062,6 +1062,7 @@ paths:
               example:
                 balance: 1000
                 updatedAt: '2026-11-12T09:15:00Z'
+                restoreAvailable: false
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1176,6 +1177,82 @@ paths:
           $ref: '#/components/responses/PlayerRoleRequired'
         '500':
           $ref: '#/components/responses/WalletInternalError'
+
+  /api/v1/wallet/restore:
+    post:
+      tags: [Wallet]
+      operationId: restoreWalletBalance
+      summary: Restore a low balance to the starting balance (free)
+      description: |
+        The free balance restore (implementation plan v1.1, scenario S5): no learning or other activity is
+        required. While the balance is below the server's threshold (100 coins by default) and the wallet
+        was not restored today (UTC), one `BALANCE_RESTORE` ledger entry refills it up to the starting
+        balance (1,000 by default); `Wallet.restoreAvailable` tells the client whether it can be used now.
+        The server alone decides the amount; the request has no body. One transaction under the wallet
+        lock, at most one entry per wallet and UTC day, so repeated or concurrent requests restore once.
+        Requires a session and a CSRF token; players only.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: The wallet after the restore
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+              example:
+                balance: 1000
+                updatedAt: '2026-12-18T09:15:00Z'
+                restoreAvailable: false
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing or invalid CSRF token, or the signed-in user is not a player
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: The balance is not below the restore threshold (`BALANCE_RESTORE_NOT_AVAILABLE`); nothing changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                title: Conflict
+                status: 409
+                code: BALANCE_RESTORE_NOT_AVAILABLE
+                detail: The free balance restore is available only when the balance is low.
+                instance: /api/v1/wallet/restore
+        '429':
+          description: The wallet was already restored today (`TOO_MANY_ATTEMPTS`); nothing changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/WalletInternalError'
+        '503':
+          description: The wallet stayed locked longer than the server's lock timeout (`SERVICE_UNAVAILABLE`); nothing changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /api/v1/games/roulette/spins:
     post:
@@ -2448,7 +2525,7 @@ components:
     Wallet:
       type: object
       description: Virtual-coin wallet of the signed-in player. Coins have no monetary value.
-      required: [balance, updatedAt]
+      required: [balance, updatedAt, restoreAvailable]
       properties:
         balance:
           type: integer
@@ -2461,6 +2538,11 @@ components:
           type: string
           format: date-time
           description: When the balance last changed (UTC)
+        restoreAvailable:
+          type: boolean
+          description: |
+            Whether the free balance restore (`POST /api/v1/wallet/restore`) can be used now: the balance is
+            below the threshold and the wallet was not restored today (UTC).
 
     WalletTransaction:
       type: object
@@ -2509,9 +2591,9 @@ components:
         | `ROULETTE_PAYOUT` | credit | Total payout of one roulette round: stakes plus net winnings of its winning bets; only when something was won |
 
         A roulette round always has one `ROULETTE_STAKE` entry and, only if at least one bet won,
-        one `ROULETTE_PAYOUT` entry. `LEARNING_REWARD` (credit, 0.9.0): coins for the first pass of an Academy quiz. Later versions may add values.
+        one `ROULETTE_PAYOUT` entry. `LEARNING_REWARD` (credit, 0.9.0): coins for the first pass of an Academy quiz. `BALANCE_RESTORE` (credit, 0.13.0): the free balance restore, at most once a day. Later versions may add values.
         Clients treat an unknown value as a generic entry and use the sign of `amount`.
-      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT, LEARNING_REWARD]
+      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT, LEARNING_REWARD, BALANCE_RESTORE]
 
     WalletTransactionPage:
       type: object
@@ -2936,7 +3018,7 @@ components:
             | `NOT_FOUND` | 404 |
             | `METHOD_NOT_ALLOWED` | 405 |
             | `NOT_ACCEPTABLE` | 406 |
-            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_LINK_USED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED` | 409 |
+            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_LINK_USED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED`, `BALANCE_RESTORE_NOT_AVAILABLE` | 409 |
             | `CONTENT_TOO_LARGE` | 413 |
             | `UNSUPPORTED_MEDIA_TYPE` | 415 |
             | `TOO_MANY_ATTEMPTS` | 429 |
@@ -2976,6 +3058,7 @@ components:
             - INSUFFICIENT_FUNDS
             - IDEMPOTENCY_KEY_REUSED
             - BALANCE_LIMIT_EXCEEDED
+            - BALANCE_RESTORE_NOT_AVAILABLE
             - CONTENT_TOO_LARGE
             - UNSUPPORTED_MEDIA_TYPE
             - TOO_MANY_ATTEMPTS
