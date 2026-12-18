@@ -28,6 +28,7 @@ import { useRouletteAvailability } from '../features/roulette/rouletteAvailabili
 import type { BetCell } from '../features/roulette/rouletteTable'
 import { sceneOf } from '../features/roulette/scene'
 import { useSpin, type SpinPhase } from '../features/roulette/useSpin'
+import { useResultSound } from '../features/sound/useResultSound'
 import { preloadWheel } from '../features/roulette/wheelLoader'
 import { BalanceCard } from '../features/wallet/BalanceCard'
 import { useWallet } from '../features/wallet/useWallet'
@@ -88,6 +89,8 @@ function RouletteTable({ userId }: { userId: string }) {
   const unavailable = availability.status === 'unavailable'
   const phase = spin.state.phase
   const result = spin.state.result
+  // W6-5: one short sound when a result is shown, the same for wins and losses; only if switched on.
+  useResultSound(result)
   const scene = sceneOf(phase, result, dismissed)
   const block: ReviewBlock = unavailable ? 'unavailable' : reviewBlock(slip.bets, knownBalance(wallet))
   const lockKey = unavailable ? 'roulette.lock.unavailable' : LOCK_REASON[phase.kind]

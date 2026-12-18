@@ -31,7 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * {@code GET/PUT /api/v1/users/me/preferences} (W6-4, V14) end to end: the defaults without a row, the stored
+ * {@code GET/PUT /api/v1/users/me/preferences} (W6-4 V14, W6-5 V15) end to end: the defaults without a row, the stored
  * value afterwards, one row per user, only the session's own preferences, administrators too.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -75,16 +75,17 @@ class UserPreferencesIT {
         Cookie aliceSession = signIn("alice@example.com");
         Cookie bobSession = signIn("bob@example.com");
 
-        assertThat(reducedMotion(aliceSession)).isEqualTo("SYSTEM");
+        assertThat(preferences(aliceSession)).isEqualTo("SYSTEM,false");
         assertThat(rows(alice)).isZero();
 
-        assertThat(json(update(aliceSession, "{\"reducedMotion\":\"ON\"}", 200)).path("reducedMotion").asText()).isEqualTo("ON");
-        assertThat(json(update(aliceSession, "{\"reducedMotion\":\"OFF\",\"userId\":\"" + bob + "\"}", 200))
+        assertThat(json(update(aliceSession, "{\"reducedMotion\":\"ON\",\"soundEnabled\":true}", 200)).path("soundEnabled").asBoolean()).isTrue();
+        assertThat(preferences(aliceSession)).isEqualTo("ON,true");
+        assertThat(json(update(aliceSession, "{\"reducedMotion\":\"OFF\",\"soundEnabled\":false,\"userId\":\"" + bob + "\"}", 200))
                 .path("reducedMotion").asText()).isEqualTo("OFF");
-        assertThat(reducedMotion(aliceSession)).isEqualTo("OFF");
+        assertThat(preferences(aliceSession)).isEqualTo("OFF,false");
         assertThat(rows(alice)).isEqualTo(1);
         // Another user's preferences are untouched, whatever the request says.
-        assertThat(reducedMotion(bobSession)).isEqualTo("SYSTEM");
+        assertThat(preferences(bobSession)).isEqualTo("SYSTEM,false");
         assertThat(rows(bob)).isZero();
     }
 
@@ -93,12 +94,14 @@ class UserPreferencesIT {
         accounts.active("carol@example.com", PASSWORD);
         Cookie session = signIn("carol@example.com");
 
-        update(session, "{\"reducedMotion\":\"FAST\"}", 400);
+        update(session, "{\"reducedMotion\":\"FAST\",\"soundEnabled\":true}", 400);
+        update(session, "{\"reducedMotion\":\"ON\"}", 400);
+        update(session, "{\"soundEnabled\":true}", 400);
         update(session, "{}", 400);
         assertThat(mockMvc.perform(put(PREFERENCES).cookie(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reducedMotion\":\"ON\"}")).andReturn().getResponse().getStatus()).isEqualTo(403);
+                .content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}")).andReturn().getResponse().getStatus()).isEqualTo(403);
         assertThat(mockMvc.perform(get(PREFERENCES)).andReturn().getResponse().getStatus()).isEqualTo(401);
-        assertThat(reducedMotion(session)).isEqualTo("SYSTEM");
+        assertThat(preferences(session)).isEqualTo("SYSTEM,false");
     }
 
     @Test
@@ -107,10 +110,10 @@ class UserPreferencesIT {
         UUID dave = accounts.active("dave@example.com", PASSWORD);
         accounts.withoutLegalAcceptance(dave);
 
-        update(signIn("admin@example.com"), "{\"reducedMotion\":\"ON\"}", 200);
+        update(signIn("admin@example.com"), "{\"reducedMotion\":\"ON\",\"soundEnabled\":false}", 200);
         Cookie pending = signIn("dave@example.com");
-        update(pending, "{\"reducedMotion\":\"ON\"}", 200);
-        assertThat(reducedMotion(pending)).isEqualTo("ON");
+        update(pending, "{\"reducedMotion\":\"ON\",\"soundEnabled\":true}", 200);
+        assertThat(preferences(pending)).isEqualTo("ON,true");
     }
 
     private MockHttpServletResponse update(Cookie session, String body, int status) throws Exception {
@@ -120,10 +123,12 @@ class UserPreferencesIT {
         return response;
     }
 
-    private String reducedMotion(Cookie session) throws Exception {
+    /** "reducedMotion,soundEnabled" as the server returns them. */
+    private String preferences(Cookie session) throws Exception {
         MockHttpServletResponse response = mockMvc.perform(get(PREFERENCES).cookie(session)).andReturn().getResponse();
         assertThat(response.getStatus()).as(content(response)).isEqualTo(200);
-        return json(response).path("reducedMotion").asText();
+        JsonNode body = json(response);
+        return body.path("reducedMotion").asText() + "," + body.path("soundEnabled").asBoolean();
     }
 
     private int rows(UUID user) {

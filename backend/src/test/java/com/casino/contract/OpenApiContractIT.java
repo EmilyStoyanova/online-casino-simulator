@@ -229,13 +229,13 @@ class OpenApiContractIT {
             assertConformsToContract(preferences, get(preferences), 401);
             assertConformsToContract(preferences, get(preferences).cookie(player), 200);
             assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"reducedMotion\":\"ON\"}").cookie(player), 403);
+                    .content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}").cookie(player), 403);
             assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"reducedMotion\":\"ON\"}").with(csrf), 401);
+                    .content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}").with(csrf), 401);
             assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"reducedMotion\":\"FAST\"}").cookie(player).with(csrf), 400);
             assertConformsToContract(preferences, "PUT", put(preferences).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"reducedMotion\":\"ON\"}").cookie(player).with(csrf), 200);
+                    .content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}").cookie(player).with(csrf), 200);
         } finally {
             testDatabase.reset();
         }

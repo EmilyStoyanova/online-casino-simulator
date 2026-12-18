@@ -40,7 +40,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
           'Your password, stored only as a one-way hash, never in readable form.',
           'Your role, account status, and the times of registration, last sign-in and email confirmation.',
           'The interests you choose in your profile (optional).',
-          'Your display preferences, such as reduced motion (optional; the device setting applies until you change it).',
+          'Your display preferences: reduced motion and sound effects (optional; the device setting and silence apply until you change them).',
           'Which version of the Terms of Use you accepted and of this Privacy Policy you acknowledged, and when.',
         ],
         paragraphs: [
@@ -135,7 +135,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
           'Паролата ви, съхранявана само като еднопосочен хеш, никога в четим вид.',
           'Ролята, състоянието на профила и времената на регистрация, последно влизане и потвърждаване на имейла.',
           'Интересите, които изберете в профила си (по желание).',
-          'Настройките ви за показване, например намалено движение (по желание; докато не ги промените, важи настройката на устройството).',
+          'Настройките ви за показване: намалено движение и звукови ефекти (по желание; докато не ги промените, важат настройката на устройството и тишината).',
           'Коя версия на Общите условия сте приели и на тази Политика за поверителност сте прочели, и кога.',
         ],
         paragraphs: [

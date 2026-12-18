@@ -260,6 +260,8 @@ export const en = {
   'preferences.motion.on': 'On: always reduce motion',
   'preferences.motion.off': 'Off: always show the animations',
   'preferences.saved': 'Setting saved.',
+  'preferences.sound.label': 'Sound effects',
+  'preferences.sound.hint': 'A short, quiet sound when a result is shown, the same for wins and losses. Off by default.',
   'profile.maxInterests': 'Choose at most {max} interests.',
   'profile.saved': 'Your profile has been saved.',
   'profile.conflict':

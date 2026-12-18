@@ -16,7 +16,7 @@ function backend(extra: Parameters<typeof stubApi>[0] = {}) {
     'GET /api/v1/users/me': () => jsonResponse(alice),
     'GET /api/v1/interests': () => jsonResponse(interestCatalog),
     'GET /api/v1/wallet': () => jsonResponse(startingWallet),
-    [`GET ${PREFERENCES}`]: () => jsonResponse({ reducedMotion: 'OFF' }),
+    [`GET ${PREFERENCES}`]: () => jsonResponse({ reducedMotion: 'OFF', soundEnabled: false }),
     ...extra,
   })
 }
@@ -36,7 +36,7 @@ describe('Reduced-motion preference', () => {
   })
 
   it('shows the stored setting on the profile and saves a new choice at once', async () => {
-    const api = backend({ [`PUT ${PREFERENCES}`]: () => jsonResponse({ reducedMotion: 'ON' }) })
+    const api = backend({ [`PUT ${PREFERENCES}`]: () => jsonResponse({ reducedMotion: 'ON', soundEnabled: false }) })
     renderApp('/profile')
     const section = await screen.findByRole('region', { name: 'Display' })
     const group = within(section).getByRole('group', { name: 'Reduce motion' })
@@ -48,7 +48,8 @@ describe('Reduced-motion preference', () => {
 
     expect(await within(section).findByText('Setting saved.')).toBeInTheDocument()
     expect(within(group).getByRole('radio', { name: 'On: always reduce motion' })).toBeChecked()
-    expect(api.requestsTo(`PUT ${PREFERENCES}`)[0]?.body).toEqual({ reducedMotion: 'ON' })
+    // The API replaces all preferences: the unchanged sound setting is sent along.
+    expect(api.requestsTo(`PUT ${PREFERENCES}`)[0]?.body).toEqual({ reducedMotion: 'ON', soundEnabled: false })
     expect(api.requestsTo(`PUT ${PREFERENCES}`)[0]?.headers['X-XSRF-TOKEN']).toMatch(/^csrf-/)
     expect(document.documentElement.dataset.reducedMotion).toBe('on')
   })
@@ -65,6 +66,20 @@ describe('Reduced-motion preference', () => {
     expect(within(group).getByRole('radio', { name: 'Off: always show the animations' })).toBeChecked()
   })
 
+  it('switches the sound effects on, off by default, keeping the motion setting', async () => {
+    const api = backend({ [`PUT ${PREFERENCES}`]: () => jsonResponse({ reducedMotion: 'OFF', soundEnabled: true }) })
+    renderApp('/profile')
+    const sound = await screen.findByRole('checkbox', { name: 'Sound effects' })
+    await screen.findByRole('radio', { name: 'Off: always show the animations', checked: true })
+    expect(sound).not.toBeChecked()
+
+    await userEvent.click(sound)
+
+    expect(await screen.findByText('Setting saved.')).toBeInTheDocument()
+    expect(sound).toBeChecked()
+    expect(api.requestsTo(`PUT ${PREFERENCES}`)[0]?.body).toEqual({ reducedMotion: 'OFF', soundEnabled: true })
+  })
+
   it.each([
     ['SYSTEM', false, 'full'],
     ['SYSTEM', true, 'reduced'],
@@ -73,7 +88,7 @@ describe('Reduced-motion preference', () => {
   ] as const)('%s with the device setting %s means %s motion', (reducedMotion, systemReduce, expected) => {
     withSystemReduce(systemReduce)
     render(
-      <PreferencesContext value={{ reducedMotion, setReducedMotion: () => Promise.resolve() }}>
+      <PreferencesContext value={{ reducedMotion, soundEnabled: false, save: () => Promise.resolve() }}>
         <Probe />
       </PreferencesContext>,
     )

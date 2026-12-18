@@ -1,15 +1,16 @@
 import { createContext } from 'react'
-import type { ReducedMotion } from '../../types/preferences'
+import { DEFAULT_PREFERENCES, type UserPreferences } from '../../types/preferences'
 
-export interface PreferencesContextValue {
-  /** The signed-in user's setting; `SYSTEM` for visitors and until the preferences are loaded. */
-  reducedMotion: ReducedMotion
-  /** Stores a new setting on the server and applies it; rejects with the `ApiError`, the setting unchanged. */
-  setReducedMotion: (value: ReducedMotion) => Promise<void>
+export interface PreferencesContextValue extends UserPreferences {
+  /**
+   * Stores the preferences with these changes on the server (the API replaces all of them) and applies them;
+   * rejects with the `ApiError`, the preferences unchanged.
+   */
+  save: (changes: Partial<UserPreferences>) => Promise<void>
 }
 
-/** Without a provider (isolated component tests) the operating system decides. */
+/** Without a provider (isolated component tests): the defaults, so the operating system decides and no sound plays. */
 export const PreferencesContext = createContext<PreferencesContextValue>({
-  reducedMotion: 'SYSTEM',
-  setReducedMotion: () => Promise.resolve(),
+  ...DEFAULT_PREFERENCES,
+  save: () => Promise.resolve(),
 })

@@ -1,28 +1,32 @@
 import { useContext, useState } from 'react'
 import { card } from '../../components/cardStyles'
+import { CheckboxField } from '../../components/form/CheckboxField'
 import { FormAlert } from '../../components/form/FormAlert'
 import { focusRing } from '../../components/focusRing'
 import { apiErrorMessage } from '../../i18n/serverMessages'
 import { msg, type Message } from '../../i18n/translate'
 import { useI18n } from '../../i18n/useI18n'
 import { ApiError } from '../../services/apiClient'
-import { REDUCED_MOTION_VALUES, type ReducedMotion } from '../../types/preferences'
+import { REDUCED_MOTION_VALUES, type UserPreferences } from '../../types/preferences'
 import { PreferencesContext } from './preferencesContext'
 
 const LABELS = { SYSTEM: 'preferences.motion.system', ON: 'preferences.motion.on', OFF: 'preferences.motion.off' } as const
 
-/** The in-app reduced-motion setting on the profile page (W6-4): saved as soon as an option is chosen. */
-export function MotionSetting() {
+/**
+ * The display settings on the profile page: reduced motion (W6-4) and sound effects (W6-5), each saved as soon
+ * as it is changed.
+ */
+export function DisplaySettings() {
   const { t } = useI18n()
-  const { reducedMotion, setReducedMotion } = useContext(PreferencesContext)
+  const { reducedMotion, soundEnabled, save } = useContext(PreferencesContext)
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: Message } | null>(null)
 
-  async function choose(value: ReducedMotion) {
+  async function change(changes: Partial<UserPreferences>) {
     setPending(true)
     setStatus(null)
     try {
-      await setReducedMotion(value)
+      await save(changes)
       setStatus({ tone: 'success', text: msg('preferences.saved') })
     } catch (error) {
       setStatus({ tone: 'error', text: error instanceof ApiError ? apiErrorMessage(error) : msg('api.unreachable') })
@@ -46,13 +50,23 @@ export function MotionSetting() {
               name="reduced-motion"
               value={value}
               checked={reducedMotion === value}
-              onChange={() => void choose(value)}
+              onChange={() => void change({ reducedMotion: value })}
               className={`size-4 accent-gold ${focusRing}`}
             />
             {t(LABELS[value])}
           </label>
         ))}
       </fieldset>
+      <div className="space-y-1">
+        <CheckboxField
+          id="preferences-sound"
+          label={t('preferences.sound.label')}
+          checked={soundEnabled}
+          onChange={(event) => void change({ soundEnabled: event.target.checked })}
+          disabled={pending}
+        />
+        <p className="pl-7 text-xs text-ink-muted">{t('preferences.sound.hint')}</p>
+      </div>
       {status && <FormAlert tone={status.tone}>{t(status.text)}</FormAlert>}
     </section>
   )

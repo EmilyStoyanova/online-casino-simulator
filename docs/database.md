@@ -36,6 +36,7 @@ mappings (`spring.jpa.hibernate.ddl-auto=validate`).
 | V12 | Educational Academy: `learning_quizzes`, `learning_questions` (4 options per language, `correct_index` 0–3) and `learning_submissions` (append-only, unique per player and request, at most one rewarded submission per player and quiz); `ck_wallet_transactions_type`/`_direction` gain the credit type `LEARNING_REWARD`. Schema only: the quiz content comes from a private seed. Details: [Academy quizzes](#academy-quizzes-v12) |
 | V13 | Legal acceptance and account deletion: `users.terms_version`/`terms_accepted_at` and `privacy_version`/`privacy_acknowledged_at` (pairs set together, `ck_users_terms`, `ck_users_privacy`; NULL for existing rows) and status `DELETED` in `ck_users_status`. No existing row is changed. Details: [Legal acceptance and deletion](#legal-acceptance-and-deletion-v13) |
 | V14 | User preferences (W6-4): `user_preferences` (`user_id` primary key and FK → `users` `ON DELETE CASCADE`, `reduced_motion` `SYSTEM`/`ON`/`OFF`, default `SYSTEM`, `updated_at`); a row is created at the first change. No existing row is changed |
+| V15 | Sound effects (W6-5): `user_preferences.sound_enabled` (`BOOLEAN NOT NULL DEFAULT FALSE`). No existing value changes: sound stays off |
 
 Flyway records every applied migration in `flyway_schema_history`. `GET /api/v1/system/status`
 reports the latest version as `schemaVersion`.
@@ -44,12 +45,12 @@ reports the latest version as `schemaVersion`.
 
 | Database | Schema version |
 |---|---|
-| Testcontainers, and the local Docker database | Testcontainers: **V14** (user preferences). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
+| Testcontainers, and the local Docker database | Testcontainers: **V15** (sound preference). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
 | `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9); V11 is in the working tree, not committed |
 | Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9, V10 and V11 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
-## Current schema (after V14)
+## Current schema (after V15)
 
 ```mermaid
 erDiagram
@@ -398,9 +399,9 @@ rolled back; credentials from `.env.neon`, never printed). They count rows and n
 | Script | Valid at | Checks | Run against Neon |
 |---|---|---|---|
 | `preflight.sql` | an empty branch | location, no tables, privileges | 2026-11-07 (staging, before V1) |
-| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11, V12, V13, V14 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
+| `verify-migrations.sql` | V5, V7, V8, V9, V10, V11, V12, V13, V14, V15 | location (`neon.branch_id`), migration history, `schema_state`, expected and unexpected tables, counts (roulette counts `NULL` before V9) | Week 3 rollout (V5 and V7) |
 | `verify-wallets.sql` | V6 and later | every player has one wallet with one starting entry; every balance equals its ledger | Week 3 rollout (V7) |
-| `verify-roulette.sql` | **V9 to V14** (V10 adds an index only, V11–V14 no roulette table; tested at the latest version by MigrationCompatibilityIT) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
+| `verify-roulette.sql` | **V9 to V15** (V10 adds an index only, V11–V15 no roulette table; tested at the latest version by MigrationCompatibilityIT) | the eleven round–ledger counters above | **never**; only after `verify-migrations.sql` reports `V9: Week 4 roulette rounds` or `V10: Week 6 round history index` |
 
 The Week 4 rollout uses them in this order: preflight at V7 (`verify-migrations`, `verify-wallets`),
 then after the deploy `verify-migrations` (gate: V9), `verify-wallets` and `verify-roulette`

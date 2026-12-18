@@ -22,7 +22,7 @@
 |---|---|---|---|
 | 1 | Integrate Phaser for the visual animations | **Done, technology replaced** | Phaser was removed. The wheel is a procedural Three.js renderer with an SVG fallback ([ADR-0008](../decisions/0008-threejs-roulette-renderer.md)). Phaser itself is **obsolete** as a requirement |
 | 2 | Synchronize the wheel animation with the server's result | **Done** | The wheel only renders the number the server drew |
-| 3 | Sound effects that can be switched off; setting in `user_preferences` | **Not started** | No sound; the `user_preferences` table exists since W6-4 (V14) |
+| 3 | Sound effects that can be switched off; setting in `user_preferences` | **Done (W6-5, §6)** | Off by default; one short Web Audio tone when a result is shown, the same for wins and losses (V15) |
 | 4 | Game history | **Partial** | Backend done: `GET /api/v1/games/roulette/history` (W6-1, §4). The screen (W6-2) is not started |
 | 5 | Statistics panel | **Not started** | Builds on the W6-1 data |
 | 6 | Adapt the interface for mobile devices | **Done** | A check on a physical phone is deferred (emulation only) |
@@ -65,7 +65,7 @@ No numbered Week 6 task is blocked by the cloud rollout.
 | W6-2 | Round history: UI | The player's rounds (number, colour, bets, staked, returned, net) in English and Bulgarian; accessible; no "play again" prompts | W6-1 |
 | W6-3 | Statistics panel | Server-side totals for the player: rounds, staked, returned, net, and the observed return next to the theoretical 97.30 %. Educational; no streak or near-miss hints. Does not duplicate the Week 9 dashboard | W6-1 |
 | ~~W6-4~~ | `user_preferences` and the in-app reduced-motion setting (**done**, §5) | Table (V14; V11 is email verification, V12 the Academy, V13 the legal acceptance), read and update of the signed-in user's preferences, a System / On / Off setting used by `usePrefersReducedMotion` | — |
-| W6-5 | Sound effects | Off by default; the same weight for wins and losses; Web Audio API (no audio files, no dependency); stored in `user_preferences`; no CSP change | W6-4 |
+| ~~W6-5~~ | Sound effects (**done**, §6) | Off by default; the same weight for wins and losses; Web Audio API (no audio files, no dependency); stored in `user_preferences`; no CSP change | W6-4 |
 | W6-6 | Complete game scenarios and Week 6 verification | Playwright for history, statistics and preferences; all checks; documentation | W6-1 to W6-5 |
 
 **Next task:** W6-2 (the round history screen), then W6-3. Each starts with a short technical plan.
@@ -73,6 +73,20 @@ No numbered Week 6 task is blocked by the cloud rollout.
 **Migrations:** V10 (on `main`), V11 (email verification), V12 (Academy), V13 (legal acceptance) and V14 (`user_preferences`) join the postponed
 cloud rollout. Precondition P3 of [`roulette-rollout.md`](../../infrastructure/roulette-rollout.md)
 (exactly V8 and V9) must be updated before that rollout runs.
+
+## 6. W6-5 record: sound effects (2026-12-14)
+
+Not deployed; V15 is applied only to Testcontainers databases.
+
+| Layer | Change |
+|---|---|
+| Database | `V15__add_sound_preference.sql`: `user_preferences.sound_enabled BOOLEAN NOT NULL DEFAULT FALSE` (existing rows and users without a row: off) |
+| API (0.12.0) | `UserPreferences.soundEnabled` (required in `PUT`, which replaces all preferences); no new operation |
+| Frontend | `resultSound.ts`: one 0.25 s, quiet 660 Hz sine tone through a gain envelope (Web Audio API, no file, no dependency, no CSP change; nothing without Web Audio). `useResultSound` plays it once for each newly shown roulette result, whether won or lost, only when switched on. "Sound effects" checkbox in the profile's Display card (EN/BG) |
+
+Tests: `UserPreferencesIT` (sound default, stored, required), `MigrationCompatibilityIT` (V15 step), contract
+tests; Vitest (the checkbox saves both settings, one sound per new result for wins and losses, silent by
+default, the tone and its envelope, no Web Audio).
 
 ## 5. W6-4 record: user preferences (2026-12-13)
 

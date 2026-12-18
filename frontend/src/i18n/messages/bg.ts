@@ -260,6 +260,8 @@ export const bg: Dictionary = {
   'preferences.motion.on': 'Вкл.: винаги намалявай движението',
   'preferences.motion.off': 'Изкл.: винаги показвай анимациите',
   'preferences.saved': 'Настройката е запазена.',
+  'preferences.sound.label': 'Звукови ефекти',
+  'preferences.sound.hint': 'Кратък, тих звук, когато се покаже резултатът, еднакъв при печалба и загуба. Изключени по подразбиране.',
   'profile.maxInterests': 'Изберете най-много {max} интереса.',
   'profile.saved': 'Профилът ви е запазен.',
   'profile.conflict':

@@ -117,7 +117,7 @@ class AccountDeletionIT {
         expectStatus(patch("/api/v1/users/me").cookie(phone).with(csrf).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"interests\":[\"PROBABILITY\"]}"), 200);
         expectStatus(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/users/me/preferences")
-                .cookie(phone).with(csrf).contentType(MediaType.APPLICATION_JSON).content("{\"reducedMotion\":\"ON\"}"), 200);
+                .cookie(phone).with(csrf).contentType(MediaType.APPLICATION_JSON).content("{\"reducedMotion\":\"ON\",\"soundEnabled\":true}"), 200);
         walletService.debit(alice, new WalletOperation(WalletTransactionType.ROULETTE_STAKE, 25, "stake-1", null));
         String ledgerBefore = ledger(alice);
         assertThat(count("SELECT count(*) FROM email_outbox WHERE email = 'alice@example.com'")).isPositive();

@@ -96,4 +96,4 @@ export const interestCatalog: Interest[] = [
 
 /** Loaded once for every signed-in user (W6-4); the defaults of a user who never changed them. */
 export const PREFERENCES = 'GET /api/v1/users/me/preferences'
-export const defaultPreferences = { reducedMotion: 'SYSTEM' } as const
+export const defaultPreferences = { reducedMotion: 'SYSTEM', soundEnabled: false } as const

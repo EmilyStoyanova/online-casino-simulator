@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.11.0
+  version: 0.12.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -957,8 +957,8 @@ paths:
       summary: Get the signed-in user's preferences
       description: |
         The preferences of the user who owns the session (W6-4). A user who never changed them gets the
-        defaults (`reducedMotion: SYSTEM`). Available to every signed-in user, also before the legal
-        documents are accepted.
+        defaults (`reducedMotion: SYSTEM`, `soundEnabled: false`). Available to every signed-in user, also
+        before the legal documents are accepted.
       security:
         - sessionCookie: []
       responses:
@@ -970,6 +970,7 @@ paths:
                 $ref: '#/components/schemas/UserPreferences'
               example:
                 reducedMotion: SYSTEM
+                soundEnabled: false
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '500':
@@ -992,6 +993,7 @@ paths:
               $ref: '#/components/schemas/UserPreferences'
             example:
               reducedMotion: 'ON'
+              soundEnabled: true
       responses:
         '200':
           description: The stored preferences
@@ -2377,10 +2379,15 @@ components:
     UserPreferences:
       type: object
       description: The signed-in user's preferences. Properties not listed here are ignored.
-      required: [reducedMotion]
+      required: [reducedMotion, soundEnabled]
       properties:
         reducedMotion:
           $ref: '#/components/schemas/ReducedMotion'
+        soundEnabled:
+          type: boolean
+          description: |
+            Whether sound effects play (W6-5). Off by default. The same short sound for every result,
+            whether the round was won or lost.
 
     ReducedMotion:
       type: string

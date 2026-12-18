@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getPreferences, updatePreferences } from '../../services/preferencesApi'
-import type { ReducedMotion } from '../../types/preferences'
+import { DEFAULT_PREFERENCES, type ReducedMotion, type UserPreferences } from '../../types/preferences'
 import { useAuth } from '../auth/useAuth'
 import { PreferencesContext, type PreferencesContextValue } from './preferencesContext'
 
@@ -12,35 +12,35 @@ function applyToDocument(value: ReducedMotion): void {
 }
 
 /**
- * The signed-in user's preferences (W6-4): loaded once per signed-in user, `SYSTEM` for visitors and after
- * sign-out. A failed load keeps `SYSTEM`, so the operating system's setting still applies.
+ * The signed-in user's preferences (W6-4, W6-5): loaded once per signed-in user, the defaults for visitors and
+ * after sign-out. A failed load keeps the defaults (the operating system's motion setting, no sound).
  */
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth()
   const userId = state.status === 'authenticated' ? state.user.id : null
-  const [loaded, setLoaded] = useState<{ userId: string; reducedMotion: ReducedMotion } | null>(null)
-  const reducedMotion = loaded !== null && loaded.userId === userId ? loaded.reducedMotion : 'SYSTEM'
+  const [loaded, setLoaded] = useState<{ userId: string; preferences: UserPreferences } | null>(null)
+  const preferences = loaded !== null && loaded.userId === userId ? loaded.preferences : DEFAULT_PREFERENCES
 
   useEffect(() => {
     if (userId === null) return undefined
     const controller = new AbortController()
     getPreferences({ signal: controller.signal })
-      .then((preferences) => setLoaded({ userId, reducedMotion: preferences.reducedMotion }))
+      .then((stored) => setLoaded({ userId, preferences: stored }))
       .catch(() => undefined)
     return () => controller.abort()
   }, [userId])
 
-  useEffect(() => applyToDocument(reducedMotion), [reducedMotion])
+  useEffect(() => applyToDocument(preferences.reducedMotion), [preferences.reducedMotion])
 
-  const setReducedMotion = useCallback(
-    async (value: ReducedMotion) => {
+  const save = useCallback(
+    async (changes: Partial<UserPreferences>) => {
       if (userId === null) return
-      const stored = await updatePreferences({ reducedMotion: value })
-      setLoaded({ userId, reducedMotion: stored.reducedMotion })
+      const stored = await updatePreferences({ ...preferences, ...changes })
+      setLoaded({ userId, preferences: stored })
     },
-    [userId],
+    [userId, preferences],
   )
 
-  const value = useMemo<PreferencesContextValue>(() => ({ reducedMotion, setReducedMotion }), [reducedMotion, setReducedMotion])
+  const value = useMemo<PreferencesContextValue>(() => ({ ...preferences, save }), [preferences, save])
   return <PreferencesContext value={value}>{children}</PreferencesContext>
 }
