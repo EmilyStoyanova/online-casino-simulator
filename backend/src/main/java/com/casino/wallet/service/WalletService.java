@@ -214,6 +214,8 @@ public class WalletService {
             case ROULETTE_PAYOUT -> WalletEntryType.ROULETTE_PAYOUT;
             case LEARNING_REWARD -> WalletEntryType.LEARNING_REWARD;
             case BALANCE_RESTORE -> WalletEntryType.BALANCE_RESTORE;
+            case BLACKJACK_STAKE -> WalletEntryType.BLACKJACK_STAKE;
+            case BLACKJACK_PAYOUT -> WalletEntryType.BLACKJACK_PAYOUT;
         };
     }
 
@@ -225,6 +227,8 @@ public class WalletService {
             case ROULETTE_PAYOUT -> TransactionType.ROULETTE_PAYOUT;
             case LEARNING_REWARD -> TransactionType.LEARNING_REWARD;
             case BALANCE_RESTORE -> TransactionType.BALANCE_RESTORE;
+            case BLACKJACK_STAKE -> TransactionType.BLACKJACK_STAKE;
+            case BLACKJACK_PAYOUT -> TransactionType.BLACKJACK_PAYOUT;
         };
     }
 

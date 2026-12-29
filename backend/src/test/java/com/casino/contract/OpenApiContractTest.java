@@ -178,7 +178,7 @@ class OpenApiContractTest {
 
     @Test
     void everyOperationIsImplementedAndNoneIsPlanned() {
-        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.13.0");
+        assertThat(contract.spec().getInfo().getVersion()).isEqualTo("0.14.0");
         // GET /api/v1/auth/csrf (W2-04), POST /api/v1/auth/register (W2-07), login and logout (W2-08),
         // GET /api/v1/interests (W2-09), GET/PATCH /api/v1/users/me (W2-10), the wallet (W3-07, W3-08),
         // the roulette spin (designed in W4-02, implemented in W4-07), the round history (W6-1, 0.6.0), email
@@ -196,7 +196,13 @@ class OpenApiContractTest {
                 // User preferences (W6-4, 0.11.0).
                 "GET /api/v1/users/me/preferences", "PUT /api/v1/users/me/preferences",
                 // Free balance restore (0.13.0).
-                "POST /api/v1/wallet/restore");
+                "POST /api/v1/wallet/restore",
+                // Blackjack (0.14.0).
+                "POST /api/v1/games/blackjack/rounds",
+                "GET /api/v1/games/blackjack/rounds/active",
+                "GET /api/v1/games/blackjack/rounds/{roundId}",
+                "POST /api/v1/games/blackjack/rounds/{roundId}/actions",
+                "GET /api/v1/games/blackjack/history");
         assertThat(contract.plannedOperations()).isEmpty();
     }
 
@@ -275,7 +281,7 @@ class OpenApiContractTest {
                  "idempotencyKey":"starting-balance"}""")).containsExactly("$: undocumented property 'idempotencyKey'");
         assertThat(contract.validateSchema("WalletTransaction", """
                 {"id":2,"type":"ADMIN_GIFT","amount":5,"balanceAfter":1005,"createdAt":"2026-11-12T09:15:00Z"}"""))
-                .containsExactly("$.type: value 'ADMIN_GIFT' is not one of [BALANCE_RESTORE, LEARNING_REWARD, ROULETTE_PAYOUT, ROULETTE_STAKE, STARTING_BALANCE]");
+                .containsExactly("$.type: value 'ADMIN_GIFT' is not one of [BALANCE_RESTORE, BLACKJACK_PAYOUT, BLACKJACK_STAKE, LEARNING_REWARD, ROULETTE_PAYOUT, ROULETTE_STAKE, STARTING_BALANCE]");
         assertThat(contract.validateSchema("WalletTransaction", """
                 {"id":3,"type":"STARTING_BALANCE","amount":1000,"balanceAfter":-1,"createdAt":"2026-11-12T09:15:00Z"}"""))
                 .containsExactly("$.balanceAfter: -1 is less than the minimum 0");
@@ -521,7 +527,7 @@ class OpenApiContractTest {
 
     @Test
     void walletTransactionTypesAreExactlyTheProductionTypesWithoutTestTypes() throws Exception {
-        assertThat(enumOf("WalletTransactionType")).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE");
+        assertThat(enumOf("WalletTransactionType")).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE", "BLACKJACK_STAKE", "BLACKJACK_PAYOUT");
         // Designed in W4-02 as planned values, implemented with V8 in W4-03: no planned value is left.
         assertThat(contract.plannedEnumValues("WalletTransactionType")).isEmpty();
         assertThat(contract.validateSchema("WalletTransaction", """
@@ -535,6 +541,26 @@ class OpenApiContractTest {
             assertThat(new String(Objects.requireNonNull(in).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
                     .doesNotContain("TEST_CREDIT", "TEST_DEBIT");
         }
+    }
+
+    // ------------------------------------------------------------------ blackjack (0.14.0)
+
+    @Test
+    void aBlackjackRoundMayHaveNoOutcomeYetButNothingUndocumented() {
+        String open = """
+                {"round":{"roundId":"6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41","status":"PLAYER_TURN","step":0,"bet":50,"totalStake":50,
+                 "playerHand":{"cards":[{"rank":"ACE","suit":"SPADES"}],"total":11,"soft":true},
+                 "dealerHand":{"cards":[{"rank":"TEN","suit":"DIAMONDS"}],"total":10,"soft":false},
+                 "holeCardHidden":true,"allowedActions":["HIT"],"outcome":null,"totalPayout":null,"balance":950,
+                 "createdAt":"2026-12-29T10:15:30Z","settledAt":null}}""";
+        assertThat(contract.validateSchema("BlackjackActiveRound", open)).isEmpty();
+        assertThat(contract.validateSchema("BlackjackActiveRound", "{\"round\":null}")).isEmpty();
+        assertThat(contract.validateSchema("BlackjackActiveRound", "{}")).containsExactly("$: missing required property 'round'");
+        assertThat(contract.validateSchema("BlackjackActiveRound", open.replace("\"outcome\":null", "\"outcome\":\"DRAW\"")))
+                .containsExactly("$.round.outcome: value 'DRAW' is not one of [BLACKJACK, BUST, LOSS, PUSH, WIN]");
+        // A hidden card or the shoe can never be added silently.
+        assertThat(contract.validateSchema("BlackjackActiveRound", open.replace("\"step\":0", "\"step\":0,\"shoe\":\"AS\"")))
+                .containsExactly("$.round: undocumented property 'shoe'");
     }
 
     // ------------------------------------------------------------------ planned enum values

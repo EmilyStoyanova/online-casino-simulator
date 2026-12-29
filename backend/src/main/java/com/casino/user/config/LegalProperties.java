@@ -17,7 +17,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.legal")
 @Validated
 public record LegalProperties(@DefaultValue("2026-12-13") @Pattern(regexp = VERSION) String termsVersion,
-                              @DefaultValue("2026-12-13") @Pattern(regexp = VERSION) String privacyVersion) {
+                              @DefaultValue("2026-12-29") @Pattern(regexp = VERSION) String privacyVersion) {
 
     /** Letters, digits, dots and hyphens, at most 20 (the column size). */
     static final String VERSION = "[0-9A-Za-z.-]{1,20}";

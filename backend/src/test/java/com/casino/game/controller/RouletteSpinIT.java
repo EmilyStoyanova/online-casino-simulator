@@ -260,8 +260,8 @@ class RouletteSpinIT {
     }
 
     @Test
-    void theSpinIsTheOnlyStateChangingGameOperationAndChangesNoOtherPath() {
-        // AC-W4-07.6: one state-changing game operation; the only public wallet change is the free balance restore
+    void onlyTheReviewedGameAndWalletOperationsChangeState() {
+        // AC-W4-07.6: the spin and the two blackjack operations (0.14.0) change state; the only other public wallet change is the free balance restore
         // (0.13.0, no amount from the client). The round history (W6-1) only reads.
         Map<String, Set<RequestMethod>> handlers = new TreeMap<>();
         handlerMapping.getHandlerMethods().forEach((info, method) -> info.getPatternValues().stream()
@@ -271,7 +271,12 @@ class RouletteSpinIT {
 
         assertThat(handlers).containsOnly(entry(SPINS, Set.of(RequestMethod.POST)),
                 entry("/api/v1/games/roulette/history", Set.of(RequestMethod.GET)), entry("/api/v1/wallet", Set.of(RequestMethod.GET)),
-                entry("/api/v1/wallet/transactions", Set.of(RequestMethod.GET)), entry("/api/v1/wallet/restore", Set.of(RequestMethod.POST)));
+                entry("/api/v1/wallet/transactions", Set.of(RequestMethod.GET)), entry("/api/v1/wallet/restore", Set.of(RequestMethod.POST)),
+                entry("/api/v1/games/blackjack/rounds", Set.of(RequestMethod.POST)),
+                entry("/api/v1/games/blackjack/rounds/active", Set.of(RequestMethod.GET)),
+                entry("/api/v1/games/blackjack/rounds/{roundId}", Set.of(RequestMethod.GET)),
+                entry("/api/v1/games/blackjack/rounds/{roundId}/actions", Set.of(RequestMethod.POST)),
+                entry("/api/v1/games/blackjack/history", Set.of(RequestMethod.GET)));
     }
 
     @Test
@@ -295,7 +300,10 @@ class RouletteSpinIT {
 
         assertThat(uuidParameters).containsExactlyInAnyOrder("RouletteController.spin(RequestHeader)",
                 "LearningController.getLearningQuiz(PathVariable)", "LearningController.submitLearningQuiz(PathVariable)",
-                "LearningController.submitLearningQuiz(RequestHeader)");
+                "LearningController.submitLearningQuiz(RequestHeader)",
+                // Reviewed (0.14.0): round ids and the start key are canonical UUIDs (BlackjackIT).
+                "BlackjackController.startBlackjackRound(RequestHeader)", "BlackjackController.getBlackjackRound(PathVariable)",
+                "BlackjackController.playBlackjackAction(PathVariable)");
     }
 
     // ------------------------------------------------------------------ helpers

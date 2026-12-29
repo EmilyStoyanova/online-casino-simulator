@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -184,6 +185,9 @@ public final class OpenApiContract {
 
     private void compareSchemas(String loc, Schema<?> mine, OpenApiContract other, Schema<?> theirs,
                                 List<String> diffs, Set<String> visited) {
+        // springdoc writes a nullable reference as the plain reference, so only the referenced schema is compared.
+        mine = nullableReference(mine).orElse(mine);
+        theirs = nullableReference(theirs).orElse(theirs);
         if (mine == null || theirs == null) {
             if (mine != theirs) {
                 diffs.add(loc + ": schema defined only in " + (mine == null ? "implementation" : "contract"));
@@ -304,6 +308,13 @@ public final class OpenApiContract {
     }
 
     private void validate(String loc, JsonNode node, Schema<?> declared, List<String> errors) {
+        Optional<Schema<?>> nullable = nullableReference(declared);
+        if (nullable.isPresent()) {
+            if (node != null && !node.isNull()) {
+                validate(loc, node, nullable.get(), errors);
+            }
+            return;
+        }
         Schema<?> schema = resolve(declared);
         if (schema == null) {
             return;
@@ -579,6 +590,18 @@ public final class OpenApiContract {
 
     private static String refName(String ref) {
         return ref == null ? null : ref.substring(ref.lastIndexOf('/') + 1);
+    }
+
+    /** The referenced schema of {@code oneOf: [$ref, type 'null']}, the only use of {@code oneOf} in the contract. */
+    private static Optional<Schema<?>> nullableReference(Schema<?> schema) {
+        if (schema == null || schema.getOneOf() == null) {
+            return Optional.empty();
+        }
+        List<Schema> options = schema.getOneOf();
+        if (options.size() != 2 || options.get(0).get$ref() == null || !types(options.get(1)).equals(Set.of("null"))) {
+            throw new IllegalStateException("Unsupported oneOf: only [reference, null] can be checked");
+        }
+        return Optional.of(options.get(0));
     }
 
     private static Set<String> types(Schema<?> schema) {

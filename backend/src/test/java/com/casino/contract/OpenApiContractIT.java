@@ -117,7 +117,7 @@ class OpenApiContractIT {
                     .doesNotContain("TEST_CREDIT", "TEST_DEBIT");
         }
         assertThat(OpenApiContract.fromJson(generated).spec().getComponents().getSchemas().get("WalletTransactionType").getEnum())
-                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE");
+                .map(String::valueOf).containsExactly("STARTING_BALANCE", "ROULETTE_STAKE", "ROULETTE_PAYOUT", "LEARNING_REWARD", "BALANCE_RESTORE", "BLACKJACK_STAKE", "BLACKJACK_PAYOUT");
     }
 
     @Test
@@ -146,6 +146,12 @@ class OpenApiContractIT {
                 "POST /api/v1/wallet/restore",
                 "POST /api/v1/games/roulette/spins",
                 "GET /api/v1/games/roulette/history",
+                // Runtime checks with every documented status except 503: BlackjackIT.
+                "POST /api/v1/games/blackjack/rounds",
+                "GET /api/v1/games/blackjack/rounds/active",
+                "GET /api/v1/games/blackjack/rounds/{roundId}",
+                "POST /api/v1/games/blackjack/rounds/{roundId}/actions",
+                "GET /api/v1/games/blackjack/history",
                 "GET /api/v1/learning/quizzes",
                 "GET /api/v1/learning/quizzes/{quizId}",
                 "POST /api/v1/learning/quizzes/{quizId}/submissions",

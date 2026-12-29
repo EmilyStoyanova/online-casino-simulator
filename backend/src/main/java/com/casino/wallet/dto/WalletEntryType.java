@@ -27,5 +27,11 @@ public enum WalletEntryType {
     /** Coins for a passed Academy quiz (credit). */
     LEARNING_REWARD,
     /** Free balance restore up to the starting balance (credit). */
-    BALANCE_RESTORE
+    BALANCE_RESTORE,
+
+    /** Bet of a blackjack round, or the added stake of a double down (debit). */
+    BLACKJACK_STAKE,
+
+    /** Total payout of one blackjack round, only when something is returned (credit). */
+    BLACKJACK_PAYOUT
 }

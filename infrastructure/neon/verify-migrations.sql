@@ -11,10 +11,11 @@
 --   V14 = user preferences (table user_preferences).
 --   V15 = sound preference (user_preferences.sound_enabled; no new table).
 --   V16 = balance restore (ledger type BALANCE_RESTORE; no new table).
+--   V17 = blackjack rounds (table blackjack_rounds; ledger types BLACKJACK_STAKE, BLACKJACK_PAYOUT).
 -- Run: infrastructure/neon/readonly-query.sh < infrastructure/neon/verify-migrations.sql
 -- readonly-query.sh wraps it in a READ ONLY transaction that is rolled back. Counts only; no row
 -- contents are read. MigrationCompatibilityIT runs these statements (without the psql line below) on
--- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11, V12, V13, V14, V15 and V16 (empty and with played rounds).
+-- PostgreSQL 17 and 18 at V5, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16 and V17 (empty and with played rounds).
 
 \conninfo
 
@@ -27,7 +28,8 @@ SELECT current_database() AS database, current_user AS role_name,
 -- 2. Every applied migration. Expected: success = t in every row; versions 1-5 before the
 --    Week 3 rollout, 1-7 after it, 1-8 with the Week 4 ledger types, 1-9 with the roulette rounds,
 --    1-10 with the round history index, 1-11 with email verification, 1-12 with the Academy quizzes,
---    1-13 with the legal acceptance, 1-14 with the user preferences, 1-15 with the sound preference, 1-16 with the balance restore.
+--    1-13 with the legal acceptance, 1-14 with the user preferences, 1-15 with the sound preference, 1-16 with the balance restore,
+--    1-17 with the blackjack rounds.
 SELECT installed_rank, version, description, type, success
 FROM flyway_schema_history
 ORDER BY installed_rank;
@@ -36,7 +38,7 @@ ORDER BY installed_rank;
 --    'V5: before the Week 3 rollout', 'V7: Week 3 wallet schema', 'V8: Week 4 ledger types',
 --    'V9: Week 4 roulette rounds', 'V10: Week 6 round history index', 'V11: email verification' or
 --    'V12: Academy quizzes', 'V13: legal acceptance and account deletion', 'V14: user preferences',
---    'V15: sound preference' or 'V16: balance restore'.
+--    'V15: sound preference', 'V16: balance restore' or 'V17: blackjack rounds'.
 --    Anything else: stop.
 SELECT max(version::int) FILTER (WHERE success) AS schema_version,
        count(*) FILTER (WHERE NOT success) AS failed_migrations,
@@ -52,6 +54,7 @@ SELECT max(version::int) FILTER (WHERE success) AS schema_version,
            WHEN 14 THEN 'V14: user preferences'
            WHEN 15 THEN 'V15: sound preference'
            WHEN 16 THEN 'V16: balance restore'
+           WHEN 17 THEN 'V17: blackjack rounds'
            ELSE 'UNEXPECTED: stop and investigate'
        END AS schema_state
 FROM flyway_schema_history
@@ -59,13 +62,14 @@ WHERE version IS NOT NULL;
 
 -- 4. The tables that this version must have. Expected: present = t in every row. The wallet tables
 --    appear only from V6 on, the roulette tables from V9 on, the email verification tables from V11 on,
---    the Academy tables from V12 on, user_preferences from V14 on.
+--    the Academy tables from V12 on, user_preferences from V14 on, blackjack_rounds from V17 on.
 SELECT t.name, t.since_version, to_regclass(t.name) IS NOT NULL AS present
 FROM (VALUES ('flyway_schema_history', 1), ('spring_session', 2), ('spring_session_attributes', 2),
              ('users', 3), ('auth_throttle', 4), ('interests', 5), ('user_interests', 5),
              ('wallets', 6), ('wallet_transactions', 6), ('roulette_rounds', 9), ('roulette_bets', 9),
              ('email_verification_tokens', 11), ('email_outbox', 11), ('learning_quizzes', 12),
-             ('learning_questions', 12), ('learning_submissions', 12), ('user_preferences', 14)) AS t(name, since_version)
+             ('learning_questions', 12), ('learning_submissions', 12), ('user_preferences', 14),
+             ('blackjack_rounds', 17)) AS t(name, since_version)
 WHERE t.since_version <= (SELECT max(version::int) FROM flyway_schema_history WHERE success AND version IS NOT NULL)
 ORDER BY t.since_version, t.name;
 
@@ -77,7 +81,8 @@ WHERE table_schema = current_schema()
   AND table_name NOT IN ('flyway_schema_history', 'spring_session', 'spring_session_attributes', 'users',
                          'auth_throttle', 'interests', 'user_interests', 'wallets', 'wallet_transactions',
                          'roulette_rounds', 'roulette_bets', 'email_verification_tokens', 'email_outbox',
-                         'learning_quizzes', 'learning_questions', 'learning_submissions', 'user_preferences');
+                         'learning_quizzes', 'learning_questions', 'learning_submissions', 'user_preferences',
+                         'blackjack_rounds');
 
 -- 6. Counts. Before the rollout: players is the number of wallets V7 will open (admins get none),
 --    and wallets/ledger_entries are NULL (the tables do not exist yet). After it: wallets = players

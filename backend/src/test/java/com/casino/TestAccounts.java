@@ -18,7 +18,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public final class TestAccounts {
 
     /** The default {@code app.legal.*} versions (application.yml), accepted by every account created here. */
-    public static final String LEGAL_VERSION = "2026-12-13";
+    public static final String TERMS_VERSION = "2026-12-13";
+    public static final String PRIVACY_VERSION = "2026-12-29";
 
     private static final Map<String, String> HASHES = new ConcurrentHashMap<>();
 
@@ -87,6 +88,6 @@ public final class TestAccounts {
                 INSERT INTO users (email, password_hash, display_name, adult_confirmed_at, status, email_verified_at,
                                    terms_version, terms_accepted_at, privacy_version, privacy_acknowledged_at)
                 VALUES (?, ?, ?, now(), ?, CASE WHEN ? THEN now() END, ?, now(), ?, now()) RETURNING id""", UUID.class, email, hash,
-                email.substring(0, email.indexOf('@')), status, verified, LEGAL_VERSION, LEGAL_VERSION);
+                email.substring(0, email.indexOf('@')), status, verified, TERMS_VERSION, PRIVACY_VERSION);
     }
 }

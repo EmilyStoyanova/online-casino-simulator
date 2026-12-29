@@ -20,7 +20,7 @@ openapi: 3.1.0
 
 info:
   title: Online Casino Simulator API
-  version: 0.13.0
+  version: 0.14.0
   summary: Casino rules and probabilities with virtual currency only.
   description: |
     REST API of the Online Casino Simulator.
@@ -84,7 +84,8 @@ info:
       or user id, so no client can read another user's wallet.
     - The wallet operations only **read** wallets. Balances change on the server alone, as the
       result of game, learning or reward rules: a roulette spin (`POST /api/v1/games/roulette/spins`)
-      debits its stake and credits its payout. No operation credits or debits a wallet
+      debits its stake and credits its payout, and so does a blackjack round
+      (`POST /api/v1/games/blackjack/rounds` and its actions). No operation credits or debits a wallet
       directly, and no request can set a balance or an amount to credit.
     - Every balance change is an entry in an append-only ledger (`WalletTransaction`). Entries are
       never changed or deleted.
@@ -105,6 +106,19 @@ info:
     - One request plays exactly one round. There is no autoplay, repeat or bonus mechanic.
     - A player reads their own rounds with `GET /api/v1/games/roulette/history`; no operation
       takes a player id.
+
+    ## Blackjack
+    - One player against an automated dealer. The server shuffles six decks (312 cards) for every round with
+      a cryptographically secure random number generator, before the player decides anything. The order never
+      changes during the round.
+    - Cards 2–10 count their face value, jack, queen and king 10, an ace 11, or 1 when 11 would exceed 21. The
+      dealer draws to 16 and stands on every 17, including a soft 17.
+    - `payout` is the total returned, including the stake: blackjack (3:2) 2.5× the bet, a win 2× and a push 1×
+      the total stake, a loss or bust nothing. No split, insurance or surrender.
+    - The dealer's second card is not in any response while the round is open (`holeCardHidden`), and the
+      remaining cards never are.
+    - A player has at most one open round. It has no time limit and survives sign-out, a page reload and a
+      server restart: `GET /api/v1/games/blackjack/rounds/active` returns it.
   license:
     name: Proprietary — SAP mentorship project
 
@@ -125,6 +139,8 @@ tags:
     description: Virtual-coin balance and transaction history of the signed-in player (read-only)
   - name: Roulette
     description: European roulette rounds of the signed-in player, played with virtual coins
+  - name: Blackjack
+    description: Blackjack rounds of the signed-in player against the dealer, played with virtual coins
   - name: Learning
     description: |
       Educational Academy quizzes of the signed-in player. Coins are earned only by passing a quiz;
@@ -1724,6 +1740,640 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/games/blackjack/rounds:
+    post:
+      tags: [Blackjack]
+      operationId: startBlackjackRound
+      summary: Place a bet and deal a blackjack round
+      description: |
+        Debits the bet, shuffles six decks and deals two cards each, in one database transaction. When the
+        player or the dealer has a blackjack (an ace and a ten-value card), the round is settled at once.
+        The request contains the bet only; the player comes from the session, and cards, payout and balance
+        from the server. Other properties are ignored.
+
+        **Bet:** 10–500 coins in steps of 10, written as a JSON integer (`10.0` or `"10"` is
+        `400 MALFORMED_REQUEST`).
+
+        **Idempotency.** Every start sends a new UUID in `Idempotency-Key` and reuses it for its retries.
+        Keys are scoped to the player. These rules apply in this order:
+        1. The key belongs to an earlier round with the same bet: `200` with that round in its **current**
+           state (it may have moved on or be settled). Nothing is dealt or debited.
+        2. The key belongs to a round with another bet: `409 IDEMPOTENCY_KEY_REUSED`.
+        3. Another round is open: `409 BLACKJACK_ROUND_ACTIVE`.
+        4. The bet exceeds the balance: `409 INSUFFICIENT_FUNDS`.
+
+        A failed request stores nothing, so its key is not used up. Requests of one player are processed one
+        after the other.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: |
+            UUID chosen by the client for this start, in the canonical 36-character form; reused unchanged
+            for its retries. Missing or not a canonical UUID → `400 MALFORMED_REQUEST`.
+          schema:
+            type: string
+            format: uuid
+            minLength: 36
+            maxLength: 36
+            pattern: '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
+          example: 3f2b8c4e-9d1a-4e7b-8c2f-5a6d7e8f9a0b
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlackjackStartRequest'
+            example:
+              bet: 50
+      responses:
+        '200':
+          description: The dealt round (settled already after a blackjack), or the round of the same earlier request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlackjackRound'
+              examples:
+                dealt:
+                  value:
+                    roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                    status: PLAYER_TURN
+                    step: 0
+                    bet: 50
+                    totalStake: 50
+                    playerHand:
+                      cards:
+                        - { rank: ACE, suit: SPADES }
+                        - { rank: FIVE, suit: HEARTS }
+                      total: 16
+                      soft: true
+                    dealerHand:
+                      cards:
+                        - { rank: TEN, suit: DIAMONDS }
+                      total: 10
+                      soft: false
+                    holeCardHidden: true
+                    allowedActions: [HIT, STAND, DOUBLE_DOWN]
+                    outcome: null
+                    totalPayout: null
+                    balance: 950
+                    createdAt: '2026-12-29T10:15:30.123456Z'
+                    settledAt: null
+        '400':
+          description: |
+            Invalid bet (`VALIDATION_FAILED`), or an unreadable request or key (`MALFORMED_REQUEST`); nothing changed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validationFailed:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/games/blackjack/rounds
+                    errors:
+                      - field: bet
+                        message: must be a multiple of 10
+                malformedRequest:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: MALFORMED_REQUEST
+                    detail: The request could not be read.
+                    instance: /api/v1/games/blackjack/rounds
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: |
+            Missing or invalid CSRF token (`CSRF_TOKEN_INVALID`, checked first), or the signed-in user is not
+            a player (`ACCESS_DENIED`): administrators have no wallet.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                csrfTokenInvalid:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: CSRF_TOKEN_INVALID
+                    detail: The CSRF token is missing or invalid.
+                    instance: /api/v1/games/blackjack/rounds
+                accessDenied:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: ACCESS_DENIED
+                    detail: You are not allowed to perform this action.
+                    instance: /api/v1/games/blackjack/rounds
+        '409':
+          description: |
+            The start conflicts with the player's rounds or wallet; nothing changed. `BALANCE_LIMIT_EXCEEDED`: the
+            payout of a blackjack would take the balance beyond 2^53 − 1 (practically unreachable).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                blackjackRoundActive:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: BLACKJACK_ROUND_ACTIVE
+                    detail: A blackjack round is still open. Finish it before you start a new one.
+                    instance: /api/v1/games/blackjack/rounds
+                idempotencyKeyReused:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: IDEMPOTENCY_KEY_REUSED
+                    detail: This request was already processed with different values.
+                    instance: /api/v1/games/blackjack/rounds
+                insufficientFunds:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: INSUFFICIENT_FUNDS
+                    detail: The virtual balance is too low for this action.
+                    instance: /api/v1/games/blackjack/rounds
+                balanceLimitExceeded:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: BALANCE_LIMIT_EXCEEDED
+                    detail: The virtual balance would exceed its maximum.
+                    instance: /api/v1/games/blackjack/rounds
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: |
+            The wallet stayed locked by another operation. Nothing changed; retry with the **same** `Idempotency-Key`.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                serviceUnavailable:
+                  value:
+                    title: Service Unavailable
+                    status: 503
+                    code: SERVICE_UNAVAILABLE
+                    detail: The service is temporarily unavailable. Please try again later.
+                    instance: /api/v1/games/blackjack/rounds
+
+  /api/v1/games/blackjack/rounds/active:
+    get:
+      tags: [Blackjack]
+      operationId: getActiveBlackjackRound
+      summary: Get the signed-in player's open blackjack round
+      description: |
+        The open round, for example after a page reload. `round` is `null` when no round is open; that is a
+        normal answer, not an error. Changes nothing.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The open round, or `null`
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlackjackActiveRound'
+              examples:
+                open:
+                  value:
+                    round:
+                      roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                      status: PLAYER_TURN
+                      step: 0
+                      bet: 50
+                      totalStake: 50
+                      playerHand:
+                        cards:
+                          - { rank: ACE, suit: SPADES }
+                          - { rank: FIVE, suit: HEARTS }
+                        total: 16
+                        soft: true
+                      dealerHand:
+                        cards:
+                          - { rank: TEN, suit: DIAMONDS }
+                        total: 10
+                        soft: false
+                      holeCardHidden: true
+                      allowedActions: [HIT, STAND, DOUBLE_DOWN]
+                      outcome: null
+                      totalPayout: null
+                      balance: 950
+                      createdAt: '2026-12-29T10:15:30.123456Z'
+                      settledAt: null
+                none:
+                  value:
+                    round: null
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/games/blackjack/rounds/{roundId}:
+    get:
+      tags: [Blackjack]
+      operationId: getBlackjackRound
+      summary: Get one of the signed-in player's blackjack rounds
+      description: |
+        An open or settled round in its current state, for example after a lost response. A round of another
+        player answers exactly like an unknown one (`404`). Changes nothing.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          description: Id of a round of the signed-in player.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The round
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlackjackRound'
+              examples:
+                settled:
+                  value:
+                    roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                    status: SETTLED
+                    step: 1
+                    bet: 50
+                    totalStake: 100
+                    playerHand:
+                      cards:
+                        - { rank: ACE, suit: SPADES }
+                        - { rank: FIVE, suit: HEARTS }
+                        - { rank: FOUR, suit: CLUBS }
+                      total: 20
+                      soft: true
+                    dealerHand:
+                      cards:
+                        - { rank: TEN, suit: DIAMONDS }
+                        - { rank: EIGHT, suit: SPADES }
+                      total: 18
+                      soft: false
+                    holeCardHidden: false
+                    allowedActions: []
+                    outcome: WIN
+                    totalPayout: 200
+                    balance: 1100
+                    createdAt: '2026-12-29T10:15:30.123456Z'
+                    settledAt: '2026-12-29T10:15:41.654321Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '404':
+          $ref: '#/components/responses/BlackjackRoundNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/games/blackjack/rounds/{roundId}/actions:
+    post:
+      tags: [Blackjack]
+      operationId: playBlackjackAction
+      summary: Hit, stand or double down
+      description: |
+        Plays one action in one database transaction. When it ends the player's turn (stand, double down,
+        21 or a bust), the dealer plays and the round is settled and paid in the same request.
+
+        `step` is the `step` of the round the player saw, i.e. the number of actions already played. It makes
+        retries safe without a key. These rules apply in this order:
+        1. Unknown round, or a round of another player: `404 NOT_FOUND`.
+        2. `step` is in the past and the **same** action was played there: `200` with the current round. No
+           card is dealt, nothing is debited or paid again.
+        3. `step` is in the past with another action, or in the future: `409 CONCURRENT_MODIFICATION`. The
+           client reads the round and shows it; it does not repeat the action by itself.
+        4. The round is settled, or `DOUBLE_DOWN` is not the first action:
+           `409 BLACKJACK_ACTION_NOT_ALLOWED`.
+        5. `DOUBLE_DOWN` without enough coins for a second bet: `409 INSUFFICIENT_FUNDS`. The round stays
+           open.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          description: Id of a round of the signed-in player.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlackjackActionRequest'
+            example:
+              action: HIT
+              step: 0
+      responses:
+        '200':
+          description: The round after the action, or its current state for a repeated request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlackjackRound'
+              examples:
+                doubledAndWon:
+                  value:
+                    roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                    status: SETTLED
+                    step: 1
+                    bet: 50
+                    totalStake: 100
+                    playerHand:
+                      cards:
+                        - { rank: ACE, suit: SPADES }
+                        - { rank: FIVE, suit: HEARTS }
+                        - { rank: FOUR, suit: CLUBS }
+                      total: 20
+                      soft: true
+                    dealerHand:
+                      cards:
+                        - { rank: TEN, suit: DIAMONDS }
+                        - { rank: EIGHT, suit: SPADES }
+                      total: 18
+                      soft: false
+                    holeCardHidden: false
+                    allowedActions: []
+                    outcome: WIN
+                    totalPayout: 200
+                    balance: 1100
+                    createdAt: '2026-12-29T10:15:30.123456Z'
+                    settledAt: '2026-12-29T10:15:41.654321Z'
+        '400':
+          description: |
+            Invalid `step` or a missing property (`VALIDATION_FAILED`), or an unreadable request, action or round id (`MALFORMED_REQUEST`); nothing changed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validationFailed:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+                    errors:
+                      - field: step
+                        message: must be greater than or equal to 0
+                malformedRequest:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: MALFORMED_REQUEST
+                    detail: The request could not be read.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: |
+            Missing or invalid CSRF token (`CSRF_TOKEN_INVALID`, checked first), or the signed-in user is not
+            a player (`ACCESS_DENIED`): administrators have no wallet.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                csrfTokenInvalid:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: CSRF_TOKEN_INVALID
+                    detail: The CSRF token is missing or invalid.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+                accessDenied:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: ACCESS_DENIED
+                    detail: You are not allowed to perform this action.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+        '404':
+          $ref: '#/components/responses/BlackjackRoundNotFound'
+        '409':
+          description: |
+            The action conflicts with the current state of the round or the wallet; nothing changed.
+            `BALANCE_LIMIT_EXCEEDED`: the payout would take the balance beyond 2^53 − 1 (practically unreachable).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                concurrentModification:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: CONCURRENT_MODIFICATION
+                    detail: The round has already moved on. Reload it and try again.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+                blackjackActionNotAllowed:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: BLACKJACK_ACTION_NOT_ALLOWED
+                    detail: This action is not allowed in the current state of the round.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+                insufficientFunds:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: INSUFFICIENT_FUNDS
+                    detail: The virtual balance is too low for this action.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+                balanceLimitExceeded:
+                  value:
+                    title: Conflict
+                    status: 409
+                    code: BALANCE_LIMIT_EXCEEDED
+                    detail: The virtual balance would exceed its maximum.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: |
+            The wallet stayed locked by another operation. Nothing changed; the same request can be repeated.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                serviceUnavailable:
+                  value:
+                    title: Service Unavailable
+                    status: 503
+                    code: SERVICE_UNAVAILABLE
+                    detail: The service is temporarily unavailable. Please try again later.
+                    instance: /api/v1/games/blackjack/rounds/6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41/actions
+
+  /api/v1/games/blackjack/history:
+    get:
+      tags: [Blackjack]
+      operationId: listBlackjackRounds
+      summary: List the signed-in player's settled blackjack rounds
+      description: |
+        The settled rounds of the session's player, newest first, in pages (keyset pagination) that work like
+        `GET /api/v1/games/roulette/history`. An open round is not included. The cursor is opaque and only a
+        position within the session player's own rounds.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of rounds in the page.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page; omitted for the first page.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[A-Za-z0-9_-]+$'
+      responses:
+        '200':
+          description: One page of settled rounds, newest first
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlackjackRoundPage'
+              examples:
+                firstPage:
+                  value:
+                    items:
+                      -
+                        roundId: 6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41
+                        status: SETTLED
+                        step: 1
+                        bet: 50
+                        totalStake: 100
+                        playerHand:
+                          cards:
+                            - { rank: ACE, suit: SPADES }
+                            - { rank: FIVE, suit: HEARTS }
+                            - { rank: FOUR, suit: CLUBS }
+                          total: 20
+                          soft: true
+                        dealerHand:
+                          cards:
+                            - { rank: TEN, suit: DIAMONDS }
+                            - { rank: EIGHT, suit: SPADES }
+                          total: 18
+                          soft: false
+                        holeCardHidden: false
+                        allowedActions: []
+                        outcome: WIN
+                        totalPayout: 200
+                        balance: 1100
+                        createdAt: '2026-12-29T10:15:30.123456Z'
+                        settledAt: '2026-12-29T10:15:41.654321Z'
+                    nextCursor: djE6MTI
+                empty:
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          description: |
+            `limit` is outside 1–100 or `cursor` is not well formed (`VALIDATION_FAILED`), or `limit` is not an integer (`MALFORMED_REQUEST`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                validationFailed:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: VALIDATION_FAILED
+                    detail: The request contains invalid values.
+                    instance: /api/v1/games/blackjack/history
+                    errors:
+                      - field: cursor
+                        message: is not a valid cursor
+                malformedRequest:
+                  value:
+                    title: Bad Request
+                    status: 400
+                    code: MALFORMED_REQUEST
+                    detail: The request could not be read.
+                    instance: /api/v1/games/blackjack/history
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PlayerRoleRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/learning/quizzes:
     get:
       tags: [Learning]
@@ -2178,6 +2828,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+    BlackjackRoundNotFound:
+      description: '`NOT_FOUND`: the round is unknown or belongs to another player.'
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
     WalletInternalError:
       description: |
         Unexpected error; the details are only logged on the server. This includes a player
@@ -2591,9 +3250,11 @@ components:
         | `ROULETTE_PAYOUT` | credit | Total payout of one roulette round: stakes plus net winnings of its winning bets; only when something was won |
 
         A roulette round always has one `ROULETTE_STAKE` entry and, only if at least one bet won,
-        one `ROULETTE_PAYOUT` entry. `LEARNING_REWARD` (credit, 0.9.0): coins for the first pass of an Academy quiz. `BALANCE_RESTORE` (credit, 0.13.0): the free balance restore, at most once a day. Later versions may add values.
+        one `ROULETTE_PAYOUT` entry. `LEARNING_REWARD` (credit, 0.9.0): coins for the first pass of an Academy quiz. `BALANCE_RESTORE` (credit, 0.13.0): the free balance restore, at most once a day.
+        `BLACKJACK_STAKE` (debit, 0.14.0): the bet of a blackjack round, or the added stake of a double down. `BLACKJACK_PAYOUT` (credit, 0.14.0): the total payout of a blackjack round, only when something is returned.
+        Later versions may add values.
         Clients treat an unknown value as a generic entry and use the sign of `amount`.
-      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT, LEARNING_REWARD, BALANCE_RESTORE]
+      enum: [STARTING_BALANCE, ROULETTE_STAKE, ROULETTE_PAYOUT, LEARNING_REWARD, BALANCE_RESTORE, BLACKJACK_STAKE, BLACKJACK_PAYOUT]
 
     WalletTransactionPage:
       type: object
@@ -2836,6 +3497,205 @@ components:
             `payout − amount`.
           examples: [360]
 
+    BlackjackStartRequest:
+      type: object
+      description: The bet of a new round. Other properties are ignored.
+      required: [bet]
+      properties:
+        bet:
+          type: integer
+          format: int64
+          minimum: 10
+          maximum: 500
+          multipleOf: 10
+          description: Bet in whole virtual coins, in steps of 10, at most the current balance.
+          examples: [50]
+
+    BlackjackActionRequest:
+      type: object
+      description: One action of the player. Other properties are ignored.
+      required: [action, step]
+      properties:
+        action:
+          $ref: '#/components/schemas/BlackjackAction'
+        step:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The `step` of the round the player saw when choosing the action.
+          examples: [0]
+
+    BlackjackAction:
+      type: string
+      description: |
+        `HIT`: one more card; exactly 21 ends the player's turn, more than 21 is a bust. `STAND`: the dealer
+        plays. `DOUBLE_DOWN`: only as the first action; a second stake equal to the bet, exactly one card, then
+        the dealer plays.
+      enum: [HIT, STAND, DOUBLE_DOWN]
+
+    BlackjackRoundStatus:
+      type: string
+      description: '`PLAYER_TURN`: open, waiting for an action. `SETTLED`: finished and paid; never changes again.'
+      enum: [PLAYER_TURN, SETTLED]
+
+    BlackjackOutcome:
+      type: string
+      description: |
+        | Value | Meaning | Total payout |
+        |---|---|---|
+        | `BLACKJACK` | An ace and a ten-value card as the first two cards, and the dealer has none | 2.5 × bet |
+        | `WIN` | A higher total than the dealer, or the dealer exceeded 21 | 2 × total stake |
+        | `PUSH` | The same total, or both have a blackjack | total stake |
+        | `LOSS` | A lower total than the dealer, or only the dealer has a blackjack | 0 |
+        | `BUST` | The player exceeded 21 | 0 |
+      enum: [BLACKJACK, WIN, PUSH, LOSS, BUST]
+
+    CardRank:
+      type: string
+      enum: [ACE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, JACK, QUEEN, KING]
+
+    CardSuit:
+      type: string
+      enum: [SPADES, HEARTS, DIAMONDS, CLUBS]
+
+    PlayingCard:
+      type: object
+      required: [rank, suit]
+      properties:
+        rank:
+          $ref: '#/components/schemas/CardRank'
+        suit:
+          $ref: '#/components/schemas/CardSuit'
+
+    BlackjackHand:
+      type: object
+      description: The visible cards of one side in the order they were dealt, and their value.
+      required: [cards, total, soft]
+      properties:
+        cards:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PlayingCard'
+        total:
+          type: integer
+          format: int32
+          minimum: 2
+          maximum: 31
+          description: Value of the visible cards.
+          examples: [16]
+        soft:
+          type: boolean
+          description: Whether an ace counts 11.
+
+    BlackjackRound:
+      type: object
+      description: |
+        A round in its current state. The net change of the balance after settlement is
+        `totalPayout − totalStake`.
+      required: [roundId, status, step, bet, totalStake, playerHand, dealerHand, holeCardHidden, allowedActions, outcome, totalPayout, balance, createdAt, settledAt]
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: Id of the round, generated by the server.
+        status:
+          $ref: '#/components/schemas/BlackjackRoundStatus'
+        step:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Number of actions played; sent back with the next action.
+          examples: [0]
+        bet:
+          type: integer
+          format: int64
+          minimum: 10
+          maximum: 500
+          description: The bet placed at the start.
+          examples: [50]
+        totalStake:
+          type: integer
+          format: int64
+          minimum: 10
+          maximum: 1000
+          description: The bet, or twice the bet after a double down.
+          examples: [50]
+        playerHand:
+          $ref: '#/components/schemas/BlackjackHand'
+        dealerHand:
+          $ref: '#/components/schemas/BlackjackHand'
+        holeCardHidden:
+          type: boolean
+          description: |
+            `true` while the round is open: `dealerHand` then contains the dealer's first card only, and its
+            total is the value of that card.
+        allowedActions:
+          type: array
+          maxItems: 3
+          description: |
+            Actions the rules allow now; empty for a settled round. Whether the balance is enough for
+            `DOUBLE_DOWN` is checked when it is played.
+          items:
+            $ref: '#/components/schemas/BlackjackAction'
+        outcome:
+          description: '`null` while the round is open.'
+          oneOf:
+            - $ref: '#/components/schemas/BlackjackOutcome'
+            - type: 'null'
+        totalPayout:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          maximum: 2000
+          description: Coins returned including the stake, `0` for a loss; `null` while the round is open.
+        balance:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            Balance of the wallet right after the latest ledger entry of **this** round, not the current
+            balance (`GET /api/v1/wallet`).
+          examples: [950]
+        createdAt:
+          type: string
+          format: date-time
+          description: When the cards were dealt (UTC).
+        settledAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the round was settled (UTC); `null` while it is open.
+
+    BlackjackActiveRound:
+      type: object
+      required: [round]
+      properties:
+        round:
+          description: The open round, or `null` when no round is open.
+          oneOf:
+            - $ref: '#/components/schemas/BlackjackRound'
+            - type: 'null'
+
+    BlackjackRoundPage:
+      type: object
+      description: One page of the player's settled blackjack rounds, newest first.
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          description: At most `limit` rounds, newest first. Empty when the player has no settled round.
+          items:
+            $ref: '#/components/schemas/BlackjackRound'
+        nextCursor:
+          type: [string, 'null']
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: |
+            Opaque cursor for the next (older) page, passed back unchanged as `cursor`; `null` when
+            this is the last page.
+
     LearningQuizSummary:
       type: object
       description: A published quiz and the session player's standing.
@@ -3018,7 +3878,7 @@ components:
             | `NOT_FOUND` | 404 |
             | `METHOD_NOT_ALLOWED` | 405 |
             | `NOT_ACCEPTABLE` | 406 |
-            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_LINK_USED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED`, `BALANCE_RESTORE_NOT_AVAILABLE` | 409 |
+            | `CONFLICT`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_LINK_USED`, `CONCURRENT_MODIFICATION`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_KEY_REUSED`, `BALANCE_LIMIT_EXCEEDED`, `BALANCE_RESTORE_NOT_AVAILABLE`, `BLACKJACK_ROUND_ACTIVE`, `BLACKJACK_ACTION_NOT_ALLOWED` | 409 |
             | `CONTENT_TOO_LARGE` | 413 |
             | `UNSUPPORTED_MEDIA_TYPE` | 415 |
             | `TOO_MANY_ATTEMPTS` | 429 |
@@ -3031,7 +3891,7 @@ components:
             The wallet codes `INSUFFICIENT_FUNDS` (debit larger than the balance),
             `IDEMPOTENCY_KEY_REUSED` (an operation key reused with different values) and
             `BALANCE_LIMIT_EXCEEDED` (a credit beyond 2^53 − 1) belong to balance-changing
-            operations: they are returned by `POST /api/v1/games/roulette/spins`.
+            operations: they are returned by `POST /api/v1/games/roulette/spins` and the blackjack operations.
             `EMAIL_ALREADY_REGISTERED` is no longer returned since 0.7.0 (registration answers `202`
             for every address); it stays reserved.
             New specific codes may be added in later versions, so clients treat an unknown code like
@@ -3059,6 +3919,8 @@ components:
             - IDEMPOTENCY_KEY_REUSED
             - BALANCE_LIMIT_EXCEEDED
             - BALANCE_RESTORE_NOT_AVAILABLE
+            - BLACKJACK_ROUND_ACTIVE
+            - BLACKJACK_ACTION_NOT_ALLOWED
             - CONTENT_TOO_LARGE
             - UNSUPPORTED_MEDIA_TYPE
             - TOO_MANY_ATTEMPTS

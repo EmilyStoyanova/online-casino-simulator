@@ -20,7 +20,13 @@ public enum WalletTransactionType {
     /** Coins for a passed Academy quiz, at most once per player and quiz: a credit (V12). */
     LEARNING_REWARD(true),
     /** Free balance restore up to the starting balance, at most once per UTC day: a credit (V16). */
-    BALANCE_RESTORE(true);
+    BALANCE_RESTORE(true),
+
+    /** Bet of a blackjack round, or the added stake of a double down: a debit (V17). */
+    BLACKJACK_STAKE(false),
+
+    /** Total payout of one blackjack round, only when something is returned: a credit (V17). */
+    BLACKJACK_PAYOUT(true);
 
     private final boolean credit;
 
