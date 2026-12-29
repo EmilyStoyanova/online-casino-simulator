@@ -52,7 +52,7 @@ class UserProfileServiceTest {
 
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final InterestRepository interests = mock(InterestRepository.class);
-    private final UserProfileService service = new UserProfileService(accounts, interests, new LegalProperties("2026-12-13", "2026-12-13"),
+    private final UserProfileService service = new UserProfileService(accounts, interests, new LegalProperties("2026-12-13", "2026-12-29"),
             Clock.systemUTC());
 
     private UserAccount account;

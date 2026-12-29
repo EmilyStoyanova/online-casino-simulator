@@ -45,7 +45,7 @@ class UserAccountServiceTest {
     private final UserAccountRepository repository = mock(UserAccountRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final UserAccountService service = new UserAccountService(repository, events, Clock.fixed(NOW, ZoneOffset.UTC),
-            new LegalProperties("2026-12-13", "2026-12-13"), mock(UserPreferencesRepository.class));
+            new LegalProperties("2026-12-13", "2026-12-29"), mock(UserPreferencesRepository.class));
 
     @Test
     void normalisesEmailsByTrimmingAndLowerCasing() {

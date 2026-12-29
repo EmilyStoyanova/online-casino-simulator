@@ -1,7 +1,10 @@
 # ADR-0009: Email verification with email-first registration and a transactional outbox
 
-- **Status:** Accepted (2026-12-05, plan v2, decisions D1′–D6′ approved by the owner). Implemented locally;
-  not deployed.
+- **Status:** Accepted (2026-12-05, plan v2, decisions D1′–D6′ approved by the owner). Implemented and
+  deployed (2026-12-06, API 0.7.0; link checks when a link page opens, 2026-12-11, API 0.8.0;
+  [rollout record](../../infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11)).
+  Public registration stays closed while decision D1 (click tracking and content retention, below) is
+  open; D1 is **not** accepted.
 - **Amends:** [ADR-0006](0006-session-authentication-security.md) (registration no longer signs in; login is
   the only session-creating operation).
 

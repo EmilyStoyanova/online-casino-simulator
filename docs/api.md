@@ -165,10 +165,8 @@ Example `GET /api/v1/system/status` → `200`:
 
 - Public. `200` when the backend and the database are up; `503` with the same `SystemStatus` body
   when the database is unreachable (`database.status` = `DOWN`, `schemaVersion` = `null`).
-- `schemaVersion` is the latest applied Flyway migration: `9` for a build of `main` since Week 4
-  (local database, Testcontainers); `7` on staging (since the Week 3 rollout of
-  2026-11-15, [runbook](../infrastructure/wallet-rollout.md)). Staging reaches `9` only through the
-  separately approved [Week 4 rollout](../infrastructure/roulette-rollout.md).
+- `schemaVersion` is the latest applied Flyway migration; which database has which version:
+  [database.md](database.md#migrations).
 
 ### CSRF token (`GET /api/v1/auth/csrf`)
 
@@ -398,9 +396,8 @@ The rules below for the account values apply to the completion:
 
 ### Roulette spin (`POST /api/v1/games/roulette/spins`)
 
-Implemented in W4-07 (contract 0.5.0) and merged into `main` with Week 4 (PR #10); **not deployed**
-(the staging backend runs the Week 3 build; rollout:
-[infrastructure/roulette-rollout.md](../infrastructure/roulette-rollout.md), not executed). Design and implementation record: [`docs/plans/week-04.md`](plans/week-04.md) §4, §6, §7,
+Implemented in W4-07 (contract 0.5.0) and merged into `main` with Week 4 (PR #10);
+deployed since 2026-12-06. Design and implementation record: [`docs/plans/week-04.md`](plans/week-04.md) §4, §6, §7,
 §8. The contract operation is `spinRoulette`, tag `Roulette`; security `sessionCookie` + `csrfHeader`.
 
 ```http
@@ -560,8 +557,7 @@ authentication → role → header and body → wallet rules):
 
 ### Roulette history (`GET /api/v1/games/roulette/history`)
 
-Implemented in W6-1 (contract 0.6.0, Flyway V10) on `main`; **not deployed** (the cloud rollout is
-postponed: [infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)).
+Implemented in W6-1 (contract 0.6.0, Flyway V10) on `main`; deployed since 2026-12-06.
 Status and record: [`docs/plans/week-06.md`](plans/week-06.md). The contract operation is
 `listRouletteRounds`, tag `Roulette`; security `sessionCookie` (read-only, no CSRF token).
 
@@ -666,8 +662,7 @@ Example validation error (`400`):
   `WalletTransactionType`, `WalletTransactionPage`) and three wallet error codes. Implemented in
   W3-07 and W3-08; no operation is `planned` any more. Design rationale:
   [`docs/plans/week-03.md`](plans/week-03.md) §5.
-- **0.5.0 (W4-02, approved 2026-11-15; current on `main` since the Week 4 merge, PR #10; the staging
-  backend still serves 0.4.0):**
+- **0.5.0 (W4-02, approved 2026-11-15; on `main` since the Week 4 merge, PR #10):**
   `POST /api/v1/games/roulette/spins` (designed as `planned`), its schemas
   (`RouletteSpinRequest`, `RouletteBet`, `RouletteBetCategory` and the option enums,
   `RouletteSpinResult`, `RouletteSettledBet`, `RouletteNumberColor`), the `Idempotency-Key` header,
@@ -675,11 +670,11 @@ Example validation error (`400`):
   implemented in W4-03 with Flyway V8, so the listing was removed). No new error code; the existing
   wallet operations are unchanged. The spin is implemented in W4-07; no operation is `planned` any
   more. Design rationale: [`docs/plans/week-04.md`](plans/week-04.md) §4, §6, §8.
-- **0.6.0 (W6-1, 2026-12-03; on `main`, not deployed):** `GET /api/v1/games/roulette/history`
+- **0.6.0 (W6-1, 2026-12-03):** `GET /api/v1/games/roulette/history`
   (`listRouletteRounds`) and the schema `RouletteRoundPage`, whose items are `RouletteSpinResult`.
   Designed and implemented in the same change, so it was never `planned`. No new error code; every
   existing operation is unchanged. Record: [`docs/plans/week-06.md`](plans/week-06.md).
-- **0.7.0 (email verification, 2026-12-05; local only, not committed yet):** registration starts with
+- **0.7.0 (email verification, 2026-12-05):** registration starts with
   the email only (`202 RegistrationAccepted`; `201`, the session and `409` are gone: breaking for the
   registration client, updated in the same change), `POST /api/v1/auth/registration/complete`,
   `POST /api/v1/auth/email-verification/confirm`, `POST /api/v1/auth/email-verification/resend`, the
@@ -739,6 +734,25 @@ Plan, open items and the erasure review: [plans/legal-compliance.md](plans/legal
 - `Wallet.restoreAvailable` tells the client whether to offer it. No learning or other activity is required
   (implementation plan v1.1, scenario S5). One transaction under the wallet lock; the ledger key
   `balance-restore:<date>` allows one entry per wallet and day, also for concurrent requests.
+
+## Blackjack (0.14.0)
+
+Players only. Rules, state machine and retries: [plans/blackjack.md](plans/blackjack.md),
+[ADR-0010](decisions/0010-multi-step-game-rounds.md).
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/v1/games/blackjack/rounds` | CSRF, `Idempotency-Key`; `{bet}`: 10–500 in steps of 10. Debits the bet and deals. The same key and bet return the round's **current** state |
+| GET | `/api/v1/games/blackjack/rounds/active` | `{round}`: the open round or `null` |
+| GET | `/api/v1/games/blackjack/rounds/{roundId}` | One of the player's own rounds, open or settled |
+| POST | `/api/v1/games/blackjack/rounds/{roundId}/actions` | CSRF; `{action, step}`: `HIT`, `STAND` or `DOUBLE_DOWN` on the hand the client saw (`step`). A repeated action returns the current state and changes nothing |
+| GET | `/api/v1/games/blackjack/history` | Settled rounds, newest first (`limit`, `cursor`) |
+
+- The dealer's second card is never in a response while the round is open: `holeCardHidden` is `true` and
+  `dealerHand` has one card.
+- New codes: `404 BLACKJACK_ROUND_NOT_FOUND` (also for another player's round), `409 BLACKJACK_ROUND_ACTIVE`,
+  `409 BLACKJACK_ACTION_NOT_ALLOWED`; `409 CONCURRENT_MODIFICATION` when the round moved on.
+- `WalletTransactionType` gains `BLACKJACK_STAKE` and `BLACKJACK_PAYOUT` (additive).
 
 ## Planned (from the implementation plan)
 

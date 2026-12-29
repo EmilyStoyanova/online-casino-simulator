@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import rawContract from '../../../backend/src/main/resources/static/openapi.yaml?raw'
 import { RED_NUMBERS } from '../features/roulette/rouletteNumbers'
 import { IDEMPOTENCY_KEY_HEADER } from '../services/rouletteApi'
-import { historyAfterSpin, spinResult, startingWallet } from '../test/fixtures'
+import { historyAfterSpin, openBlackjackRound, spinResult, startingWallet } from '../test/fixtures'
+import { BLACKJACK_ACTIONS, BLACKJACK_LIMITS, BLACKJACK_OUTCOMES, CARD_RANKS, CARD_SUITS } from './blackjack'
 import {
   ROULETTE_BET_CATEGORIES,
   ROULETTE_BET_COLORS,
@@ -74,6 +75,10 @@ describe('contract drift: enums', () => {
     ['RouletteRange', ROULETTE_RANGES],
     ['RouletteDozen', ROULETTE_DOZENS],
     ['RouletteNumberColor', ROULETTE_NUMBER_COLORS],
+    ['BlackjackAction', BLACKJACK_ACTIONS],
+    ['BlackjackOutcome', BLACKJACK_OUTCOMES],
+    ['CardRank', CARD_RANKS],
+    ['CardSuit', CARD_SUITS],
     ['WalletTransactionType', WALLET_TRANSACTION_TYPES],
     ['ReducedMotion', REDUCED_MOTION_VALUES],
   ])('%s has exactly the values of the frontend', (name, values) => {
@@ -105,6 +110,14 @@ describe('contract drift: limits', () => {
     expect(integer(property('RouletteSpinResult', 'totalStake'), 'maximum')).toBe(ROULETTE_LIMITS.maxTotalStake)
   })
 
+  it('the blackjack bet', () => {
+    const bet = property('BlackjackStartRequest', 'bet')
+
+    expect(integer(bet, 'minimum')).toBe(BLACKJACK_LIMITS.minBet)
+    expect(integer(bet, 'maximum')).toBe(BLACKJACK_LIMITS.maxBet)
+    expect(integer(bet, 'multipleOf')).toBe(BLACKJACK_LIMITS.betStep)
+  })
+
   it('page size of the wallet history', () => {
     const limit = parameter('/api/v1/wallet/transactions', 'limit')
 
@@ -120,6 +133,8 @@ describe('contract drift: shapes and headers', () => {
     expect(list(schema('WalletTransactionPage'), 'required')).toEqual(Object.keys(historyAfterSpin))
     expect(list(schema('WalletTransaction'), 'required')).toEqual(Object.keys(historyAfterSpin.items[0] ?? {}))
     expect(list(schema('RouletteSpinResult'), 'required')).toEqual(Object.keys(spinResult))
+    expect(list(schema('BlackjackRound'), 'required')).toEqual(Object.keys(openBlackjackRound))
+    expect(list(schema('BlackjackHand'), 'required')).toEqual(Object.keys(openBlackjackRound.playerHand))
     expect(list(schema('RouletteSpinRequest'), 'required')).toEqual(['bets'])
     expect(list(schema('RouletteBet'), 'required')).toEqual(['category', 'amount'])
     expect(list(schema('RouletteSettledBet'), 'required')).toEqual(['category', 'amount', 'payout'])

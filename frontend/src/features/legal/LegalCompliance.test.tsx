@@ -49,7 +49,7 @@ describe('Terms of Use', () => {
     expect(shape(TERMS_OF_USE.bg)).toEqual(shape(TERMS_OF_USE.en))
     expect(shape(PRIVACY_POLICY.bg as never)).toEqual(shape(PRIVACY_POLICY.en as never))
     // application.yml: app.legal.terms-version and app.legal.privacy-version.
-    expect([TERMS_VERSION, PRIVACY_VERSION]).toEqual(['2026-12-13', '2026-12-13'])
+    expect([TERMS_VERSION, PRIVACY_VERSION]).toEqual(['2026-12-13', '2026-12-29'])
   })
 })
 

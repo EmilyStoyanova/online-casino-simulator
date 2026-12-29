@@ -106,8 +106,8 @@ class LegalAcceptanceIT {
         assertThat(flow.complete(token, PASSWORD, "Newbie", "192.0.2.90").getStatus()).isEqualTo(201);
         Map<String, Object> row = jdbcTemplate.queryForMap("SELECT terms_version, terms_accepted_at, privacy_version, "
                 + "privacy_acknowledged_at, created_at FROM users WHERE email = 'new@example.com'");
-        assertThat(row.get("terms_version")).isEqualTo(TestAccounts.LEGAL_VERSION);
-        assertThat(row.get("privacy_version")).isEqualTo(TestAccounts.LEGAL_VERSION);
+        assertThat(row.get("terms_version")).isEqualTo(TestAccounts.TERMS_VERSION);
+        assertThat(row.get("privacy_version")).isEqualTo(TestAccounts.PRIVACY_VERSION);
         assertThat((Timestamp) row.get("terms_accepted_at")).isEqualTo((Timestamp) row.get("privacy_acknowledged_at"));
         assertThat(row.get("terms_accepted_at")).isNotNull();
 

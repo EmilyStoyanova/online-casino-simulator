@@ -1,6 +1,9 @@
 # Rollout of the Educational Academy (V12, API 0.9.0)
 
-Checklist for the public deployment (Render + Neon `staging` + Vercel), **not executed**. Every step
+**State observed on 2026-12-29:** V12 (and V13–V16) are applied on the public deployment, API 0.13.0. Which steps
+of this checklist were followed is not recorded, so its boxes stay open.
+
+Checklist for the public deployment (Render + Neon `staging` + Vercel). Every step
 marked **A** needs the owner's explicit approval at the time it runs. Pattern and details:
 [production-rollout.md](production-rollout.md) (§6 migrations, §7 order, §11 rollback) and
 [roulette-rollout.md §4](roulette-rollout.md#4-restore-point-staging-before-week-04) (restore point).

@@ -68,7 +68,7 @@ class MigrationCompatibilityIT {
         try (Connection connection = connect(schema)) {
             assertThat(queryString(connection, "SHOW server_version")).startsWith(image.substring("postgres:".length(), image.indexOf('.')));
             assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success"))
-                    .isEqualTo("16");
+                    .isEqualTo("17");
         }
     }
 
@@ -413,13 +413,22 @@ class MigrationCompatibilityIT {
             assertThat(v15.get(5)).isEqualTo(v9.get(5));
 
             // V16 replaces two checks of wallet_transactions only: the same tables, the same counts.
-            flyway(schema, null).migrate();
+            flyway(schema, "16").migrate();
             List<String> v16 = readOnlyScript(connection, "verify-migrations.sql");
 
             assertThat(v16.get(2)).isEqualTo("16,0,V16: balance restore");
             assertThat(v16.get(3)).isEqualTo(v15.get(3));
             assertThat(v16.get(4)).isEqualTo("0");
             assertThat(v16.get(5)).isEqualTo(v9.get(5));
+
+            // V17 adds the empty table blackjack_rounds and two ledger types; the counts stay the same.
+            flyway(schema, null).migrate();
+            List<String> v17 = readOnlyScript(connection, "verify-migrations.sql");
+
+            assertThat(v17.get(2)).isEqualTo("17,0,V17: blackjack rounds");
+            assertThat(v17.get(3)).doesNotContain(",f").contains("blackjack_rounds,17,t");
+            assertThat(v17.get(4)).isEqualTo("0");
+            assertThat(v17.get(5)).isEqualTo(v9.get(5));
         }
     }
 
@@ -892,6 +901,61 @@ class MigrationCompatibilityIT {
         }
     }
 
+    // ------------------------------------------------------------------ V17: blackjack rounds
+
+    @Test
+    void v17AllowsOneOpenRoundPerPlayerAndOnlyOneMoreActionAtATime() throws SQLException {
+        try (Connection connection = connect(migrated(null))) {
+            Book book = new Book(connection);
+            UUID alice = book.player("alice@example.com");
+            UUID bob = book.player("bob@example.com");
+
+            execute(connection, blackjackSql(book, alice, "PLAYER_TURN", "", null, 10, null));
+            assertViolation(connection, blackjackSql(book, alice, "PLAYER_TURN", "", null, 10, null), "uq_blackjack_rounds_open");
+            execute(connection, blackjackSql(book, bob, "PLAYER_TURN", "", null, 10, null));
+            execute(connection, blackjackSql(book, alice, "SETTLED", "", "BLACKJACK", 10, 25L));
+            execute(connection, blackjackSql(book, alice, "SETTLED", "D", "WIN", 20, 40L));
+
+            assertViolation(connection, blackjackSql(book, alice, "SETTLED", "", "BLACKJACK", 10, 30L), "ck_blackjack_rounds_payout");
+            assertViolation(connection, blackjackSql(book, alice, "SETTLED", "D", "WIN", 10, 20L), "ck_blackjack_rounds_stake");
+            assertViolation(connection, blackjackSql(book, alice, "SETTLED", "HD", "WIN", 10, 20L), "ck_blackjack_rounds_actions");
+            assertViolation(connection, blackjackSql(book, alice, "SETTLED", "S", null, 10, null), "ck_blackjack_rounds_state");
+            assertViolation(connection, blackjackSql(book, alice, "SETTLED", "H", "BLACKJACK", 10, 25L), "ck_blackjack_rounds_outcome");
+            UUID wallet = book.walletOf.get(alice);
+            assertViolation(connection, entrySql(wallet, "BLACKJACK_STAKE", 10, 10, "wrong-stake"), "ck_wallet_transactions_direction");
+            assertViolation(connection, entrySql(wallet, "BLACKJACK_PAYOUT", -10, 10, "wrong-payout"), "ck_wallet_transactions_direction");
+
+            String open = " WHERE status = 'PLAYER_TURN' AND user_id = '" + alice + "'";
+            execute(connection, "UPDATE blackjack_rounds SET actions = 'H'" + open);
+            for (String change : List.of("actions = 'H'", "actions = 'HHH'", "actions = 'HH', bet = 20, total_stake = 20",
+                    "actions = 'HH', shoe = repeat('KS', 312)", "balance_after = 0")) {
+                assertTriggerRejects(connection, "UPDATE blackjack_rounds SET " + change + open, "blackjack_rounds: UPDATE rejected");
+            }
+            execute(connection, "UPDATE blackjack_rounds SET actions = 'HS', status = 'SETTLED', outcome = 'LOSS', total_payout = 0, "
+                    + "settled_at = now()" + open);
+            assertTriggerRejects(connection, "UPDATE blackjack_rounds SET actions = 'HSS' WHERE actions = 'HS'",
+                    "blackjack_rounds: UPDATE rejected");
+            assertTriggerRejects(connection, "DELETE FROM blackjack_rounds", "blackjack_rounds: DELETE rejected");
+            execute(connection, blackjackSql(book, alice, "PLAYER_TURN", "", null, 10, null));
+        }
+    }
+
+    /** A round of 10 coins with new ledger entries that fit the given state. */
+    private static String blackjackSql(Book book, UUID user, String status, String actions, String outcome, long totalStake, Long payout)
+            throws SQLException {
+        UUID round = UUID.randomUUID();
+        String key = "blackjack-round:" + round + ":";
+        Entry stake = book.entry(user, "BLACKJACK_STAKE", -10, key + "stake", round.toString());
+        Entry added = actions.equals("D") ? book.entry(user, "BLACKJACK_STAKE", -10, key + "double", round.toString()) : null;
+        Entry paid = payout == null ? null : book.entry(user, "BLACKJACK_PAYOUT", payout, key + "payout", round.toString());
+        return "INSERT INTO blackjack_rounds (id, user_id, request_id, status, bet, shoe, actions, outcome, total_stake, total_payout, "
+                + "balance_after, stake_transaction_id, double_transaction_id, payout_transaction_id, created_at, settled_at) VALUES ('"
+                + round + "', '" + user + "', gen_random_uuid(), '" + status + "', 10, repeat('AS', 312), '" + actions + "', "
+                + (outcome == null ? "NULL" : "'" + outcome + "'") + ", " + totalStake + ", " + payout + ", 500, " + stake.id() + ", "
+                + (added == null ? "NULL" : added.id()) + ", " + (paid == null ? "NULL" : paid.id()) + ", now(), "
+                + (status.equals("SETTLED") ? "now()" : "NULL") + ")";
+    }
+
     // ------------------------------------------------------------------ V11: email verification
 
     @Test
@@ -913,7 +977,7 @@ class MigrationCompatibilityIT {
 
             flyway(schema, null).migrate();
 
-            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("16");
+            assertThat(queryString(connection, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).isEqualTo("17");
             // No account is verified automatically and none has accepted the legal documents (V13: every existing
             // player must accept); every other value of every row is unchanged.
             assertThat(queryString(connection, "SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL")).isEqualTo("0");

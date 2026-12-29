@@ -25,11 +25,11 @@ the original version 1.0 is [`docs/OnlineCasinoSimulator_ImplementationPlan.pdf`
 |---|---|---|---|
 | 1 — Foundation | 1 | Repository, tooling, database, CI, documentation | ✅ Done |
 | | 2 | Authentication, users, roles, profile & interests | ✅ Done |
-| Deployment foundation | — | Neon staging database, Render backend staging, Vercel frontend staging | ✅ Done: Render backend and Vercel frontend deployed and verified (registration closed); Neon `staging` now at V7 |
+| Deployment foundation | — | Neon staging database, Render backend staging, Vercel frontend staging | ✅ Done: Render backend and Vercel frontend deployed and verified (registration closed); Neon `staging` at V16, the same as `main` ([deployed state](docs/database.md#migrations), observed 2026-12-29) |
 | 2 — Virtual currency & game logic | 3 | Virtual wallet and immutable ledger | ✅ Done: merged into `main` (PR #9) and deployed to staging; Neon `staging` migrated V5 → V7 and verified ([rollout record](infrastructure/wallet-rollout.md#rollout-record-2026-11-15)) |
-| | 4 | Roulette engine | ✅ Merged into `main` (PR #10, [Week 4 plan](docs/plans/week-04.md)). **Not deployed**: the Render backend still runs the Week 3 build and Neon `staging` stays at V7 until a separately approved [rollout](infrastructure/roulette-rollout.md) |
-| 3 — Casino UI | 5–6 | Roulette UI, wheel animation | 🚧 Week 5, the Bulgarian language and the visual redesign are merged into `main` (PR #11, #12, #13), with the Three.js wheel that replaced Phaser; verified locally; manual screen-reader test deferred by the owner (not performed). **Not deployed.** Week 6 in progress ([Week 5 plan](docs/plans/week-05.md), [Week 6 status](docs/plans/week-06.md)) |
-| 4 — Learning & rewards | 7–8 | Learning library, quizzes, rewards | 🚧 Academy MVP implemented (three quizzes, optional YouTube videos, coin rewards, privacy page; Flyway V12, API 0.9.0); not deployed ([plan](docs/plans/week-07-08-learning.md), [rollout checklist](infrastructure/academy-rollout.md)) |
+| | 4 | Roulette engine | ✅ Done: merged into `main` (PR #10, [Week 4 plan](docs/plans/week-04.md)) and deployed on 2026-12-06 (V8/V9, [production rollout](infrastructure/production-rollout.md)) |
+| 3 — Casino UI | 5–6 | Roulette UI, wheel animation | 🚧 Week 5, the Bulgarian language and the visual redesign are merged into `main` (PR #11, #12, #13), with the Three.js wheel that replaced Phaser; verified locally; manual screen-reader test deferred by the owner (not performed). Deployed on 2026-12-06. Week 6 in progress (paused for email verification, now done) ([Week 5 plan](docs/plans/week-05.md), [Week 6 status](docs/plans/week-06.md)) |
+| 4 — Learning & rewards | 7–8 | Learning library, quizzes, rewards | 🚧 Academy MVP implemented (three quizzes, optional YouTube videos, coin rewards, privacy page; Flyway V12, API 0.9.0); part of the deployed build, without a rollout record ([plan](docs/plans/week-07-08-learning.md), [rollout checklist](infrastructure/academy-rollout.md)) |
 | 5 — Statistics & responsible play | 9–10 | Dashboard, limits, admin panel | Planned |
 | 6 — QA & release | 11–12 | Testing, deployment, beta release | Planned |
 
@@ -61,10 +61,9 @@ Week 3 (on `main`, deployed to staging):
   (history in pages). There is no endpoint that adds or removes coins. The wallet UI came
   with Week 5 (below).
 
-### Week 4 (on `main`, not deployed)
+### Week 4 (on `main`, deployed 2026-12-06)
 
-Week 4 (PR #10) adds the European roulette backend. It runs locally and in the automated tests
-(Flyway V8 and V9 on the local database and Testcontainers), not on staging:
+Week 4 (PR #10) adds the European roulette backend. It uses Flyway V8 and V9:
 
 - **Roulette engine:** single-zero wheel 0–36, each number drawn on the server with `SecureRandom`;
   five bet categories (straight number, red/black, even/odd, low/high, dozens) with standard payouts
@@ -77,10 +76,10 @@ Week 4 (PR #10) adds the European roulette backend. It runs locally and in the a
   `ROULETTE_PAYOUT`; rounds and bets are append-only (V9).
 - The roulette screen came with Week 5 (below); round history is part of Week 6.
 
-### Week 5 (on `main`, not deployed)
+### Week 5 (on `main`, deployed 2026-12-06)
 
 Week 5 (PR #11, merged 2026-12-01) gives the frontend the player interface for the Week 3 wallet and
-the Week 4 roulette backend. It is on `main`, not on staging
+the Week 4 roulette backend
 ([plan](docs/plans/week-05.md); architecture: [§4](docs/architecture.md#4-frontend-structure)).
 
 - **Player lobby and navigation:** players see Lobby · Roulette · Wallet and their balance in the
@@ -98,8 +97,7 @@ the Week 4 roulette backend. It is on `main`, not on staging
 - **Safe retries:** every spin has one `Idempotency-Key`. If the answer is lost, the spin stays
   "not confirmed" until the player presses **Retry spin**, which resends the same key and bets, so a
   round is never charged twice.
-- **Older backends:** if the server has no roulette endpoint (for example the current staging
-  backend), the roulette page says so and the wallet keeps working.
+- **Older backends:** if the server has no roulette endpoint (a build from before Week 4), the roulette page says so and the wallet keeps working.
 - **Accessibility and responsible presentation:** keyboard operation with managed focus, layouts from
   320 px, 44 px touch targets for the betting and history controls, wins and losses shown alike, no urgency or "play again" prompts.
   Lighthouse scores 100 for accessibility on both pages. A manual screen-reader test has not been
@@ -113,7 +111,7 @@ older Week 3 backend
 ([W5-10 record](docs/plans/week-05.md#167-w5-10-final-verification-2026-11-25),
 [first run](docs/plans/week-05.md#165-first-real-local-integration-run-2026-11-25-accepted)).
 
-### Visual redesign (on `main`, not deployed)
+### Visual redesign (on `main`, deployed 2026-12-06)
 
 Merged into `main` with PR #13, after the Week 5 (#11) and Bulgarian-language (#12) branches
 ([plan](docs/plans/visual-redesign.md), [ADR-0007](docs/decisions/0007-visual-design-system.md),
@@ -141,27 +139,43 @@ Merged into `main` with PR #13, after the Week 5 (#11) and Bulgarian-language (#
 
 ### Deployed to staging
 
-Staging runs Weeks 1–3: the backend on Render (the Week 3 build, deployed manually; Auto-Deploy Off)
-with the Neon `staging` branch (schema **V7**) and closed registration, and the frontend on Vercel
-([runbook](infrastructure/vercel/README.md)). The wallet reached staging through the approved
-[Week 3 rollout](infrastructure/wallet-rollout.md).
+The public deployment (Render backend, Vercel frontend, Neon branch `staging`) serves API **0.13.0** with
+schema **V16**, the same versions as `main` (`e81bcfa`). This was observed on 2026-12-29 with public read-only
+requests; Vercel completed its deployment of `e81bcfa` on 2026-12-18. It includes the Academy, the legal pages
+and account deletion, the preferences and the free balance restore.
 
-- **Automatic Vercel production deployments are off** (switched off by the owner before the merges of
-  #11–#13), so `main` with Week 5 and the redesign is **not** deployed.
-- **Staging has no roulette:** V8/V9 and the spin endpoint reach it only through the separately approved
-  [Week 4 rollout](infrastructure/roulette-rollout.md), which is prepared but not executed.
-- **The cloud rollout is postponed** (2026-12-03): the pending steps are listed in
-  [infrastructure/README.md](infrastructure/README.md#postponed-cloud-rollout-2026-12-03). Development and
-  testing continue on the local Docker PostgreSQL.
+- **No rollout record for V12–V16:** the last recorded rollout ended on 2026-12-11 with API 0.8.0 and V11
+  ([record](infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11)). The restore point,
+  the read-only database checks and the state of the documented [deployment blockers](docs/plans/legal-compliance.md#public-deployment-blockers)
+  for the later deployment are not recorded.
+- Both platforms are set to manual deployments (Render Auto-Deploy Off, Vercel automatic production builds
+  ignored).
 
-### Week 6 (in progress on `main`, not deployed)
+- **Public registration was closed** (`403 REGISTRATION_DISABLED`) at the last recorded check (2026-12-11), until decision D1 (Brevo click
+  tracking and content retention) is taken; existing players confirm their address once before signing in.
+- **B1 is temporarily mitigated, not resolved:** throttling uses Render's proxy address, shared by
+  every client, because a visitor could choose the trusted client address through Vercel
+  ([security task](docs/plans/security-b1-client-address.md)).
+
+### Blackjack (branch `feature/blackjack`, not deployed)
+
+- **`/blackjack`:** six decks shuffled on the server for every round, bets of 10–500 coins, Hit, Stand and Double
+  Down, Blackjack pays 3:2, the dealer stands on 17. House edge about 1 % with optimal play
+  ([calculation](docs/analysis/blackjack-house-edge.md)). No Split, Insurance or Surrender.
+- An open round survives a refresh, a new sign-in and a backend restart. Lost answers and second tabs never draw,
+  debit or pay twice ([plan](docs/plans/blackjack.md), [API](docs/api.md#blackjack-0140)). Flyway V17.
+- The Privacy Policy has a new version (2026-12-29), so existing players must accept it before they play again.
+
+### Week 6 (in progress on `main`)
 
 - **Round history API (W6-1):** `GET /api/v1/games/roulette/history` lists the signed-in player's own
   rounds, newest first, in pages (`limit`, `cursor`); each round exactly as the spin returned it,
   with the balance after that round ([API](docs/api.md#roulette-history-get-apiv1gamesroulettehistory)).
   Flyway V10 adds the index for it. There is no screen for it yet (W6-2).
+- **Preferences (W6-4, W6-5):** reduced motion (System / On / Off) and sound effects (off by default) on the
+  profile page, stored per user (V14, V15).
 
-### Email verification (local, not committed or deployed yet)
+### Email verification (done; deployed 2026-12-06 and 2026-12-11)
 
 - Registration starts with the **email only**. The server emails a link; on its page the address owner
   chooses the display name, the password and the 18+ confirmation, and only then the account and its
@@ -170,15 +184,16 @@ with the Neon `staging` branch (schema **V7**) and closed registration, and the 
 - Players from before email verification confirm their address with a link and their current password
   before their next login; the bootstrap administrator is exempt. Flyway V11.
 - Emails: `APP_EMAIL_PROVIDER=file` (default) writes them to `~/.online-casino-simulator/mail` instead of
-  sending them; `brevo` sends them with Brevo (see [Email locally](#email-locally)). Week 6 is paused
-  until this is reviewed.
+  sending them; `brevo` sends them with Brevo (see [Email locally](#email-locally)).
+- The link pages check their link read-only as soon as they open (API 0.8.0), so a used, expired or
+  invalid link is reported before any form is filled in.
+- Open: decision D1 (Brevo tracking; public registration stays closed until then) and the owner's
+  remaining mailbox checks ([record](infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11)).
 
 ### Planned (later weeks)
 
-Week 6: the round history screen, statistics, sound and an in-app reduced-motion setting
-([status and order](docs/plans/week-06.md)); the wheel animation itself is done. The manual
-screen-reader smoke test is deferred to a later stage. Later: learning modules,
-quizzes and rewards (Weeks 7–8), statistics and play limits (Week 9), the admin panel (Week 10), and
+Week 6: the round history screen and statistics ([status and order](docs/plans/week-06.md)). The manual
+screen-reader smoke test is deferred to a later stage. Later: statistics and play limits (Week 9), the admin panel (Week 10), and
 the release (Weeks 11–12). See the table above.
 
 ## Architecture at a glance
@@ -333,7 +348,7 @@ On start-up Flyway applies pending migrations; the log ends with `Started Casino
 The first start of a build with the wallet applies V6 and V7 to your local database: every local player
 account gets a wallet with 1,000 coins (once; [database.md](docs/database.md#v7-wallets-for-existing-players)).
 A build of `main` since Week 4 also applies V8 (roulette ledger types) and V9 (roulette tables), and since
-W6-1 V10 (an index for the round history), and with email verification V11. Flyway
+W6-1 V10 (an index for the round history), and the later migrations up to V16. Flyway
 has no undo: they stay in your local database when you switch back to an older branch, and a build
 without the roulette types cannot read the ledger entries of rounds played locally.
 Stop it with `Ctrl+C`. In PowerShell or `cmd.exe` the wrapper is `mvnw.cmd` instead of `./mvnw`.
@@ -373,7 +388,7 @@ never paste the key anywhere else): `APP_EMAIL_PROVIDER=brevo`, `BREVO_API_KEY=�
 #### Roulette and wallet (since Week 5)
 
 These pages need a backend from `main` since Week 4
-(schema V9 or later; `GET /api/v1/system/status` shows `schemaVersion` 9, 10 since W6-1, or 11 with email verification). Sign in as a **player** (a new account
+(schema V9 or later; `GET /api/v1/system/status` shows `schemaVersion`; `main` is at 16). Sign in as a **player** (a new account
 from **Create account** starts with 1,000 virtual coins); administrators have no wallet.
 
 1. **Lobby (`/`):** the balance card and the "European roulette" and "Wallet" cards. The header shows
@@ -537,6 +552,9 @@ What the tests use:
   players through the form: after W2-16 the fixture address has used its 10 registrations per hour
   ([record](docs/plans/week-05.md#167-w5-10-final-verification-2026-11-25)).
 
+- **Blackjack:** `e2e/blackjack.spec.ts` adds four scenarios with real random cards (reload of an open round,
+  double down, a lost deal and a lost action), checked against the ledger.
+
 ## Configuration reference
 
 **Backend** variables are read from the environment or from `.env` (see
@@ -617,10 +635,12 @@ Limitations:
 - Sessions of a user are not revoked automatically when their role or status changes; there is no
   feature for that yet (Week 10). The manual runbook is in
   [`docs/database.md`](docs/database.md#session-revocation-runbook).
-- No email verification, password reset or MFA (post-MVP).
+- No password reset or MFA (post-MVP). Email verification is done; public registration stays closed
+  until decision D1.
 - Staging only: the Render Free backend spins down when idle, and its first request afterwards
   can take about 2 minutes (through Vercel possibly a `502`; try again). Throttling sees one shared
-  proxy address for all clients. Not for real users yet (Week 12).
+  proxy address for all clients, and login throttling has no limit per account alone (B1, temporarily
+  mitigated; [security task](docs/plans/security-b1-client-address.md)). Not for real users yet (Week 12).
 
 Next milestones:
 
@@ -628,24 +648,21 @@ Next milestones:
   done: merged (PR #9), deployed to staging and verified
   ([rollout record](infrastructure/wallet-rollout.md#rollout-record-2026-11-15)).
 - **Week 4:** server-side European roulette engine (stakes and payouts through the wallet) —
-  merged into `main` (PR #10), including the removal of the test-only ledger types
-  `TEST_CREDIT`/`TEST_DEBIT` (release gate, Week 3 plan §7.13). **Not deployed:** the staging rollout
-  is a separate, approval-gated step ([runbook](infrastructure/roulette-rollout.md)). Plan:
+  done: merged into `main` (PR #10), including the removal of the test-only ledger types
+  `TEST_CREDIT`/`TEST_DEBIT` (release gate, Week 3 plan §7.13), and deployed on 2026-12-06. Plan:
   [`docs/plans/week-04.md`](docs/plans/week-04.md).
-- **Week 5:** the roulette and wallet user interface and the Phaser wheel — implemented on the feature
-  branch and verified locally against the real backend; final verification (W5-10) done and approved,
-  pull request #11 open with green CI, manual screen-reader test deferred (not performed); not merged,
-  not deployed ([`docs/plans/week-05.md`](docs/plans/week-05.md)).
-  *Merged into `main` (PR #11), together with the Bulgarian language (#12) and the visual redesign
-  (#13); not deployed.*
-- **Week 6:** round history, statistics, sound and an in-app reduced-motion setting
+- **Week 5:** the roulette and wallet user interface — done: merged into `main` (PR #11), together with the
+  Bulgarian language (#12) and the visual redesign (#13, which replaced the Phaser wheel), and deployed on
+  2026-12-06; manual screen-reader test deferred, not performed
+  ([`docs/plans/week-05.md`](docs/plans/week-05.md)).
+- **Week 6:** the round history screen and statistics are open; sound and the reduced-motion setting are done
   ([`docs/plans/week-06.md`](docs/plans/week-06.md)).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md) — modules, layers, security, frontend, deployment checklist
 - [API](docs/api.md) — conventions, authentication and CSRF, every implemented operation (incl. the wallet and the roulette spin)
-- [Database](docs/database.md) — migrations (V1–V11; staging at V7), tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
+- [Database](docs/database.md) — migrations (V1–V17) and where each is applied, tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
 - [User scenarios](docs/user-scenarios.md)
 - [Architecture decision records](docs/decisions/)
 - [Week 2 implementation plan](docs/plans/week-02.md), [Week 3 implementation plan](docs/plans/week-03.md),
@@ -653,7 +670,9 @@ Next milestones:
   [visual redesign](docs/plans/visual-redesign.md), [Week 6 status](docs/plans/week-06.md)
 - Deployment: [Render](infrastructure/render/README.md), [Vercel](infrastructure/vercel/README.md),
   [Week 3 wallet rollout](infrastructure/wallet-rollout.md) (executed),
-  [Week 4 roulette rollout](infrastructure/roulette-rollout.md) (prepared, not executed)
+  [Week 4 roulette rollout](infrastructure/roulette-rollout.md) (superseded),
+  [production rollout of Weeks 4–6 and email verification](infrastructure/production-rollout.md) (executed),
+  [security task B1](docs/plans/security-b1-client-address.md) (open)
 
 ## Development workflow
 

@@ -6,6 +6,13 @@
 - **Paused (2026-12-05):** Week 6 is paused for email verification, which took migration **V11**
   ([ADR-0009](../decisions/0009-email-verification.md)). The `user_preferences` migration of W6-4 moves
   to **V14** (V12 is the Educational Academy, V13 the legal acceptance and account deletion).
+- **Email verification closed (2026-12-11)** and deployed together with W6-1 (Neon `staging` V11). By
+  the owner's decision the next milestone is the educational video module and virtual coin rewards
+  (Weeks 7–8, plan pending approval); W6-2 to W6-6 stay open. The postponed-rollout notes below are
+  historical: the rollout ran with
+  [production-rollout.md](../../infrastructure/production-rollout.md).
+- **Deployed state (observed 2026-12-29):** schema V16, API 0.13.0, so V14 and V15 are deployed too. "Not deployed"
+  in the records below describes the day each record was written.
 - **Source:** implementation plan v1.1, §4 "Седмица 6: Анимации и интеграция"
   ([HTML source](../sources/OnlineCasinoSimulator_ImplementationPlan_v1.1.html)).
 - **Expected result (unchanged):** an interactive roulette with realistic rules, virtual currency and

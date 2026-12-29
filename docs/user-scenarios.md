@@ -26,19 +26,32 @@ test suite. Actors: **Player** (adult user, role `PLAYER`), **Administrator** (r
 **Acceptance:** retrying the same request (same idempotency key) never settles a round twice;
 a balance never becomes negative.
 
-**Status (2026-11-25).**
-- **Backend (Week 4, on `main`, not deployed):** step 2 without play limits. The server checks the
-  balance and the bet limits, draws the number with `SecureRandom`, computes the payouts and settles
-  the wallet in one transaction; a repeated key returns the stored round. Play limits come with the
-  responsible-play features (S6, Weeks 9–10).
-- **Frontend (Week 5, feature branch only: not merged, not deployed):** steps 1 and 3. The player
-  chooses chips and bets, reviews them and confirms. The 3D wheel turns to the server's number
-  before the result (each bet's outcome, the totals, the new balance) is shown, with the same weight
-  for a win and a loss. A spin whose answer is lost stays "not confirmed" until the player retries it
-  with the same key. Verified locally against the real backend (two rounds, a replay and a lost answer;
-  [Week 5 plan §16.5](plans/week-05.md#165-first-real-local-integration-run-2026-11-25-accepted)).
-- **Not built yet:** refinement of the wheel animation and round history (Week 6), statistics (S4),
-  play limits and other responsible-play controls (S6).
+**Status (2026-12-29).** Implemented and deployed: the engine, the wallet settlement, the roulette page with the 3D
+wheel, and the round history API. A spin whose answer is lost stays "not confirmed" until the player retries it
+with the same key. Not built yet: the round history screen (W6-2), statistics (S4), and play limits and other
+responsible-play controls (S6).
+
+### S3b — Play Blackjack
+Implemented on the branch `feature/blackjack` (API 0.14.0, V17); moved forward from "post-MVP" by the owner on
+2026-12-29 ([plan](plans/blackjack.md)).
+
+1. The player chooses a bet of 10–500 virtual coins in multiples of 10 and starts a round.
+2. The backend debits the bet, shuffles six decks and deals. The player sees both own cards and one dealer card. If
+   someone has a natural Blackjack, the round is settled at once.
+3. The player hits, stands or, as the first action, doubles down. The backend accepts only allowed actions.
+4. The backend plays the dealer's hand, settles the wallet and shows the outcome, all cards and the payout.
+
+**Leaving and returning:** an open round has no time limit. After a refresh, a new sign-in or a backend restart the
+player continues it with the same cards. A player has at most one open round.
+
+**Lost answer:** repeating the request never draws another card, debits again or pays twice. The player can always
+see the open round or the settled result.
+
+**Two tabs:** the first action on a hand counts. The same action from the second tab shows the same result; a
+different one is refused, and the tab shows the current round.
+
+**Acceptance:** the interface shows a hidden dealer card only as hidden, and no response contains it before the
+round is settled; the ledger entries of every round match its stake and payout.
 
 ### S4 — Review history and statistics
 The player views round history, wallet transactions, total rounds, net virtual result, time played
@@ -66,5 +79,5 @@ limits, reviews platform statistics and audit events. All admin endpoints requir
 
 ## Explicitly out of scope
 Real-money transactions or purchases of virtual coins, cash-convertible rewards or crypto,
-multiplayer, live dealers, other casino games (planned post-MVP), leaderboards or competitive
+multiplayer, live dealers, casino games other than roulette and Blackjack (post-MVP), leaderboards or competitive
 mechanics that encourage excessive play, native mobile apps.

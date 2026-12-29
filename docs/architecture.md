@@ -34,12 +34,12 @@ Root package `com.casino`. Each direct sub-package is a module:
 
 | Module | Responsibility | Week | Status |
 |---|---|---|---|
-| `common` | Shared kernel: web/OpenAPI config, clock, platform status, API error format; `common.email`: transactional email delivery (`EmailSender`: Brevo REST API with `RestClient`, or local files), provider-neutral | 1 | implemented; `common.email` local only (email verification, not committed yet) |
-| `auth` | Registration, login/logout (session cookies), password hashing, roles PLAYER/ADMIN; email verification: emailed link tokens (hash only), the transactional email outbox and its worker, the email texts ([ADR-0009](decisions/0009-email-verification.md)) | 2 | implemented; email verification local only, not committed yet |
+| `common` | Shared kernel: web/OpenAPI config, clock, platform status, API error format; `common.email`: transactional email delivery (`EmailSender`: Brevo REST API with `RestClient`, or local files), provider-neutral | 1 | implemented, deployed |
+| `auth` | Registration, login/logout (session cookies), password hashing, roles PLAYER/ADMIN; email verification: emailed link tokens (hash only), the transactional email outbox and its worker, the email texts ([ADR-0009](decisions/0009-email-verification.md)) | 2 | implemented, deployed |
 | `user` | Accounts, profile, educational interests (UI preferences from Week 6) | 2 | implemented |
 | `wallet` | Balances, immutable transaction ledger, idempotency ([below](#wallet-module-week-3)) | 3 | implemented, on `main`, deployed to staging |
-| `game` | Roulette engine (CSPRNG), bets, rounds, settlement via `wallet` ([below](#game-module-week-4)) | 4 | implemented (W4-04 to W4-08): rules, secure wheel, round persistence, atomic spin service and `POST /api/v1/games/roulette/spins`; on `main` since PR #10, **not deployed**. Round history `GET /api/v1/games/roulette/history` (W6-1, V10), on `main`, not deployed ([`docs/plans/week-04.md`](plans/week-04.md)) |
-| `learning` | Modules, quizzes, answer validation, rewards, daily limits | 7–8 | planned |
+| `game` | Roulette engine (CSPRNG), bets, rounds, settlement via `wallet` ([below](#game-module-week-4)) | 4 | implemented (W4-04 to W4-08): rules, secure wheel, round persistence, atomic spin service and `POST /api/v1/games/roulette/spins`; on `main` since PR #10, deployed. Round history `GET /api/v1/games/roulette/history` (W6-1, V10), deployed ([`docs/plans/week-04.md`](plans/week-04.md)) |
+| `learning` | Academy quizzes, answer validation, rewards, daily limits ([plan and record](plans/week-07-08-learning.md)) | 7–8 | implemented, deployed (V12) |
 | `responsibleplay` | Session limits, breaks, self-exclusion, play-time tracking | 9 | planned |
 | `admin` | Administrative use cases under `/api/v1/admin/**` | 10 | planned |
 
@@ -202,9 +202,9 @@ branches.
 
 ### Game module (Week 4)
 
-**Status:** implemented and tested (W4-04 to W4-08); merged into `main` (PR #10) and **not deployed**
-(the Render backend runs the Week 3 build, Neon `staging` is at schema V7; rollout runbook:
-[infrastructure/roulette-rollout.md](../infrastructure/roulette-rollout.md), not executed). Design and
+**Status:** implemented and tested (W4-04 to W4-08); merged into `main` (PR #10) and deployed on
+2026-12-06 ([infrastructure/production-rollout.md](../infrastructure/production-rollout.md), Neon
+`staging` V7 → V11). Design and
 decisions: [`docs/plans/week-04.md`](plans/week-04.md); schema:
 [database.md](database.md#roulette-rounds-and-bets-v9); API:
 [api.md](api.md#roulette-spin-post-apiv1gamesroulettespins). Virtual coins only.
@@ -272,6 +272,21 @@ RouletteController ── session principal, Idempotency-Key, validated bets
   ([database.md](database.md#roulette-rounds-and-bets-v9)). Responsible-play checks (Week 9) will be
   added as step 1a of `spin`, before the lock; Week 4 contains no placeholder for them.
 
+### Blackjack (`game` module, second game)
+
+Design: [plans/blackjack.md](plans/blackjack.md), [ADR-0010](decisions/0010-multi-step-game-rounds.md). Blackjack
+sits next to roulette in the same packages; they share the wallet and the history cursor, not a "game framework".
+
+- **`model.BlackjackRound`** is an immutable, framework-free class: the state is calculated from the shuffled shoe
+  and the list of actions. `BlackjackRoundTest` covers the rules.
+- **`BlackjackService`** is the only writer. Every start and action is one transaction: wallet lock, round lookup,
+  rules, ledger entry, round update. A lost answer or a second tab therefore cannot draw, debit or pay twice.
+- **`SecureRandomCardShuffler`** shuffles six decks for every round. Tests replace it through the test context only.
+- **Frontend:** `BlackjackPage` and `features/blackjack`. `useBlackjack` shows only server states, repeats a start
+  only on request with the same key, and reads the round back after an action without an answer.
+- **Accepted limitations:** an open round never expires, also after an account is deleted; the free balance restore
+  can be used while a round is open; the cards of an open round are readable for someone with database access.
+
 ### API design (design-first)
 
 The HTTP API is designed first in
@@ -281,9 +296,8 @@ which is the source of truth. Controllers and DTOs implement it, and contract te
 
 ## 4. Frontend structure
 
-> **Status.** The player lobby, the wallet page and the roulette page (§4.2–§4.8) are Week 5 work on
-> the branch `feature/week-05-roulette-ui`. They are **not merged into `main` and not deployed**
-> (README, [Status](../README.md#status)). Design, decisions and verification records:
+> **Status.** The player lobby, the wallet page and the roulette page (§4.2–§4.8) are Week 5 work, on `main`
+> since PR #11 and deployed since 2026-12-06. Design, decisions and verification records:
 > [`docs/plans/week-05.md`](plans/week-05.md).
 
 ```
@@ -560,7 +574,7 @@ database and on a V9 database (W5-10, [Week 5 plan §16.7](plans/week-05.md#167-
 
 ### 4.11 Interface languages (English, Bulgarian)
 
-> **Status.** Branch `feature/bulgarian-language`, based on the Week 5 branch; not merged, not deployed.
+> **Status.** On `main` since PR #12, deployed since 2026-12-06.
 
 The whole interface is available in English (default) and Bulgarian. No runtime dependency was added;
 `frontend/src/i18n/` holds the implementation.
@@ -668,6 +682,14 @@ Design and rationale: [ADR-0006](decisions/0006-session-authentication-security.
 
 ## 6. Deployment view (staging today, final decision Week 12)
 
+> **Current state (observed 2026-12-29).** The public backend serves API 0.13.0 with schema **V16** (Neon
+> `staging`), the same versions as `main` (`e81bcfa`); Vercel completed its deployment of that commit on
+> 2026-12-18. V12–V16 have no rollout record. Deployments are manual (Vercel automatic production builds ignored,
+> Render Auto-Deploy Off). At the last recorded check (2026-12-11) registration was closed and throttling used
+> Render's shared proxy address (B1 temporarily mitigated, [security task](plans/security-b1-client-address.md)).
+> Last record: [production-rollout.md §14](../infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11).
+> The table and paragraphs below describe the state before 2026-12-06.
+
 | Component | Staging today | Code deployed |
 |---|---|---|
 | Frontend (static build) | Vercel, `https://online-casino-simulator.vercel.app`, same-origin `/api` rewrite to Render; deploys `main` automatically ([infrastructure/vercel](../infrastructure/vercel/README.md)). Cloudflare Pages was the original plan; the final choice is ADR-0007 | `main`, deployed automatically (Week 4 changed no frontend file) |
@@ -722,11 +744,13 @@ part of 8. Items 2–4 remain per environment, and items 5–6 wait for the veri
 5. `SERVER_FORWARD_HEADERS_STRATEGY=native` together with an explicit
    `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` that matches only the platform's proxies. Spring Boot's
    default would trust all private address ranges, and the backend refuses to start without the list.
-   Render does not document its proxy addresses, so the profile `render` uses `none`. Instead, requests
-   through the Vercel rewrite carry an origin secret (`X-Origin-Secret`, `APP_SECURITY_ORIGIN_SECRET`)
-   and only they use the left-most `X-Forwarded-For` entry, written by Vercel, as the client address;
-   all other requests keep the proxy's address (`TrustedProxyClientAddressFilter`,
-   [production-rollout.md §4.1](../infrastructure/production-rollout.md#41-client-address-behind-vercel-and-render-b1)).
+   Render does not document its proxy addresses, so the profile `render` uses `none`. The origin-secret
+   design (`TrustedProxyClientAddressFilter`: requests through the Vercel rewrite use the left-most
+   `X-Forwarded-For` entry,
+   [production-rollout.md §4.1](../infrastructure/production-rollout.md#41-client-address-behind-vercel-and-render-b1))
+   failed in production on 2026-12-11 (Vercel does not reliably overwrite a client-supplied entry) and
+   is switched off: every request keeps the proxy's shared address. B1 is temporarily mitigated; the
+   permanent fix is the [security task](plans/security-b1-client-address.md).
 6. Verify behind the proxy: the client IP is the right-most untrusted `X-Forwarded-For` entry,
    `request.isSecure()` is `true`, and the cookies carry `Secure`; add a smoke test for the cookie
    attributes over HTTPS.

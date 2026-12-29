@@ -4,18 +4,18 @@ import { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL, type LegalDocument } from
 export { GOOGLE_PRIVACY_POLICY_URL, YOUTUBE_TERMS_URL } from './legalDocument'
 
 /** Must equal `app.legal.privacy-version` of the backend (application.yml). */
-export const PRIVACY_VERSION = '2026-12-13'
+export const PRIVACY_VERSION = '2026-12-29'
 
 /**
  * The Privacy Policy, one document per language (the `Record` makes both required). A DRAFT for the
  * operator's review: it states only what the application does today (checked against the code,
- * 2026-12-13) and lists in `pending` what the operator still has to decide or provide. Nothing in it is
+ * 2026-12-29) and lists in `pending` what the operator still has to decide or provide. Nothing in it is
  * invented: no operator details, legal grounds, retention periods or transfer arrangements.
  */
 export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
   en: {
     version: PRIVACY_VERSION,
-    updated: 'Version 2026-12-13 (draft)',
+    updated: 'Version 2026-12-29 (draft)',
     intro:
       'Online Casino Simulator is an educational and entertainment casino simulator for adults aged 18 and over. It uses virtual coins with no monetary value: there are no real-money deposits, withdrawals or redeemable prizes, and it does not provide real-money gambling. This page describes which data the application processes, why, and which service providers are involved.',
     pending: [
@@ -63,8 +63,9 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
       {
         heading: 'Virtual wallet, games and quizzes',
         items: [
-          'Your wallet balance and a permanent history of every change: starting balance, roulette stakes and payouts, quiz rewards.',
+          'Your wallet balance and a permanent history of every change: starting balance, roulette and blackjack stakes and payouts, quiz rewards.',
           'Roulette rounds: your bets, the winning number, the result and the balance after the round.',
+          'Blackjack rounds: your bet, the shuffled cards, your actions, the result and the balance after the round.',
           'Quiz submissions: the answered questions, your answers, the score, whether you passed, the reward status and the time.',
         ],
         paragraphs: [
@@ -75,7 +76,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
         heading: 'Deleting your account',
         paragraphs: [
           'You can delete your account in your profile with your current password. Your email address, display name and password are then replaced, your interests, display preferences and last sign-in are removed, your email links and email records are deleted, every session on every device ends, and the account can never sign in again.',
-          'Your wallet history, roulette rounds and quiz submissions stay, because the wallet must remain consistent. They are then linked only to an internal account number, without your name or address. That is pseudonymised data, not anonymous data. Copies may also remain for a time in database backups, in the service providers’ logs and in the emails stored by Brevo.',
+          'Your wallet history, roulette and blackjack rounds and quiz submissions stay, because the wallet must remain consistent. They are then linked only to an internal account number, without your name or address. That is pseudonymised data, not anonymous data. Copies may also remain for a time in database backups, in the service providers’ logs and in the emails stored by Brevo.',
         ],
       },
       {
@@ -110,7 +111,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
   },
   bg: {
     version: PRIVACY_VERSION,
-    updated: 'Версия 2026-12-13 (проект)',
+    updated: 'Версия 2026-12-29 (проект)',
     intro:
       'Online Casino Simulator е образователен и развлекателен симулатор на казино за пълнолетни лица на 18 и повече години. Използва виртуални монети без парична стойност: няма депозити, тегления или награди с реални пари и приложението не предлага хазарт с реални пари. Тази страница описва какви данни обработва приложението, защо и кои доставчици на услуги участват.',
     pending: [
@@ -158,8 +159,9 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
       {
         heading: 'Виртуален портфейл, игри и тестове',
         items: [
-          'Балансът на портфейла и постоянна история на всяка промяна: начален баланс, залози и печалби от рулетка, награди от тестове.',
+          'Балансът на портфейла и постоянна история на всяка промяна: начален баланс, залози и печалби от рулетка и блекджек, награди от тестове.',
           'Игри на рулетка: залозите ви, печелившото число, резултатът и балансът след играта.',
+          'Рундове на блекджек: залогът ви, разбърканите карти, действията ви, резултатът и балансът след рунда.',
           'Подадени тестове: отговорените въпроси, вашите отговори, резултатът, дали сте издържали, състоянието на наградата и времето.',
         ],
         paragraphs: [
@@ -170,7 +172,7 @@ export const PRIVACY_POLICY: Readonly<Record<Locale, LegalDocument>> = {
         heading: 'Изтриване на профила',
         paragraphs: [
           'Можете да изтриете профила си от страницата на профила с текущата си парола. Тогава имейл адресът, показваното име и паролата се заменят, интересите, настройките за показване и последното влизане се премахват, връзките и записите за имейли се изтриват, всички сесии на всички устройства приключват и с профила вече не може да се влезе.',
-          'Историята на портфейла, игрите на рулетка и подадените тестове остават, защото портфейлът трябва да остане непротиворечив. Те вече са свързани само с вътрешен номер на профила, без име или адрес. Това са псевдонимизирани, а не анонимни данни. Копия може да останат известно време и в резервните копия на базата данни, в записите на доставчиците и в имейлите, съхранявани от Brevo.',
+          'Историята на портфейла, игрите на рулетка и блекджек и подадените тестове остават, защото портфейлът трябва да остане непротиворечив. Те вече са свързани само с вътрешен номер на профила, без име или адрес. Това са псевдонимизирани, а не анонимни данни. Копия може да останат известно време и в резервните копия на базата данни, в записите на доставчиците и в имейлите, съхранявани от Brevo.',
         ],
       },
       {
