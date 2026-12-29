@@ -13,6 +13,8 @@ const TYPE_LABELS: Record<WalletTransactionType, MessageKey> = {
   ROULETTE_PAYOUT: 'txType.ROULETTE_PAYOUT',
   LEARNING_REWARD: 'txType.LEARNING_REWARD',
   BALANCE_RESTORE: 'txType.BALANCE_RESTORE',
+  BLACKJACK_STAKE: 'txType.BLACKJACK_STAKE',
+  BLACKJACK_PAYOUT: 'txType.BLACKJACK_PAYOUT',
 }
 
 /** Label of an entry type; a type added by a later contract version is a generic "Other entry". */

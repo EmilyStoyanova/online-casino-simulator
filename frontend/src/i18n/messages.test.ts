@@ -41,7 +41,7 @@ describe('dictionaries: no missing or extra keys', () => {
 
   it('translates the interface: Bulgarian texts are written in Cyrillic', () => {
     // Patterns made only of placeholders and punctuation, and the product name, are the same in both languages.
-    const neutral = new Set<string>(['app.name', 'common.join', 'cell.numberSpoken', 'cell.withRange', 'slip.added'])
+    const neutral = new Set<string>(['app.name', 'common.join', 'cell.numberSpoken', 'cell.withRange', 'slip.added', 'card.name'])
     const untranslated = (Object.keys(bg) as MessageKey[]).filter((key) => {
       const entry = bg[key] as Entry
       const text = (typeof entry === 'string' ? entry : entry.other).replace(/\{\w+\}/g, '')

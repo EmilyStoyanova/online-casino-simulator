@@ -13,6 +13,7 @@ describe('R7: route-level code splitting', () => {
     vi.resetModules()
     vi.doMock('../pages/ProfilePage', page('ProfilePage'))
     vi.doMock('../pages/RoulettePage', page('RoulettePage'))
+    vi.doMock('../pages/BlackjackPage', page('BlackjackPage'))
     vi.doMock('../pages/WalletPage', page('WalletPage'))
   })
 
@@ -33,6 +34,6 @@ describe('R7: route-level code splitting', () => {
     preloadRoute('/wallet')
     preloadPlayerPages()
 
-    await vi.waitFor(() => expect([...loaded].sort()).toEqual(['ProfilePage', 'RoulettePage', 'WalletPage']))
+    await vi.waitFor(() => expect([...loaded].sort()).toEqual(['BlackjackPage', 'ProfilePage', 'RoulettePage', 'WalletPage']))
   })
 })

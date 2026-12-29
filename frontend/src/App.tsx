@@ -22,6 +22,7 @@ import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import {
   AcademyPage,
   AcademyVideoPage,
+  BlackjackPage,
   preloadPlayerPages,
   ProfilePage,
   QuizPage,
@@ -76,6 +77,7 @@ export function App() {
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route element={<PlayerOnly />}>
                       <Route path="/roulette" element={<RoulettePage />} />
+                      <Route path="/blackjack" element={<BlackjackPage />} />
                       <Route path="/wallet" element={<WalletPage />} />
                       <Route path="/academy" element={<AcademyPage />} />
                       <Route path="/academy/videos/:youtubeId" element={<AcademyVideoPage />} />

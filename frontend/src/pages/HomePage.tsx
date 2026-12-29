@@ -84,8 +84,7 @@ function Welcome({ administrator }: { administrator: boolean }) {
 }
 
 /**
- * The lobby of a signed-in player: the games as cards. Roulette and the Academy link to their pages;
- * Blackjack is a preview with its status, without a link.
+ * The lobby of a signed-in player: the games as cards. each links to its page.
  */
 function PlayerLobby({ user }: { user: UserProfile }) {
   const { t, locale } = useI18n()
@@ -118,8 +117,11 @@ function PlayerLobby({ user }: { user: UserProfile }) {
             theme="blackjack"
             title={t('home.blackjack.title')}
             art={<CardsArt className={art} />}
-            status={<Pill>{t('home.blackjack.badge')}</Pill>}
-          />
+            to="/blackjack"
+            status={<Pill tone="accent">{t('home.blackjack.badge')}</Pill>}
+          >
+            <p className="text-sm text-ink-muted">{t('blackjack.edge')}</p>
+          </GameCard>
           <GameCard
             id="lobby-learn"
             theme="learn"

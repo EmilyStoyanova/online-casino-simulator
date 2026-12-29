@@ -53,13 +53,10 @@ describe('Home page', () => {
     expect(within(academy).getByRole('link', { name: 'Academy' })).toHaveAttribute('href', '/academy')
     expect(within(academy).getByText(/Coins come only from passed quizzes/)).toBeInTheDocument()
 
-    // The preview: its status in words, and nothing to activate (no link, no button, no focus stop).
-    const preview = within(games).getByRole('region', { name: 'Blackjack' })
-    expect(within(preview).getByText('Planned after MVP')).toBeInTheDocument()
-    expect(within(preview).queryByRole('link')).not.toBeInTheDocument()
-    expect(within(preview).queryByRole('button')).not.toBeInTheDocument()
-    expect(preview.querySelector('[tabindex]')).toBeNull()
-    expect(within(games).getAllByRole('link')).toHaveLength(2)
+    const blackjack = within(games).getByRole('region', { name: 'Blackjack' })
+    expect(within(blackjack).getByRole('link', { name: 'Blackjack' })).toHaveAttribute('href', '/blackjack')
+    expect(within(blackjack).getByText('House edge about 1 % with optimal play')).toBeInTheDocument()
+    expect(within(games).getAllByRole('link')).toHaveLength(3)
 
     // Account details live on the profile page (W2-16 as amended 2026-11-26): no account panel here; the
     // header still names the player.

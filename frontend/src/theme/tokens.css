@@ -85,6 +85,19 @@
   --default-transition-timing-function: var(--ease-out-soft);
   --animate-fade-in: fade-in 240ms var(--ease-out-soft) both;
 
+  --animate-deal: deal 320ms var(--ease-out-soft) both;
+
+  @keyframes deal {
+    from {
+      opacity: 0;
+      transform: translate(40%, -60%) rotate(8deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   @keyframes fade-in {
     from {
       opacity: 0;

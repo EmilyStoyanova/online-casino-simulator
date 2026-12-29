@@ -38,7 +38,7 @@ const mainNav = () => screen.queryByRole('navigation', { name: 'Main' })
 const accountNav = () => screen.getByRole('navigation', { name: 'Account' })
 
 describe('Main navigation', () => {
-  it('offers Lobby, Roulette, Academy and Wallet to a signed-in player, next to the unchanged account menu', async () => {
+  it('offers Lobby, Roulette, Blackjack, Academy and Wallet to a signed-in player, next to the unchanged account menu', async () => {
     backend(() => jsonResponse(alice))
     renderApp('/')
 
@@ -47,6 +47,7 @@ describe('Main navigation', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Lobby', '/'],
       ['Roulette', '/roulette'],
+      ['Blackjack', '/blackjack'],
       ['Academy', '/academy'],
       ['Wallet', '/wallet'],
     ])

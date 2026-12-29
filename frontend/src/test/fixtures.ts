@@ -1,3 +1,4 @@
+import type { BlackjackRound } from '../types/blackjack'
 import type { Interest } from '../types/interest'
 import type { RouletteSpinRequest, RouletteSpinResult } from '../types/roulette'
 import type { SystemStatus } from '../types/system'
@@ -76,6 +77,44 @@ export const historyAfterSpin: WalletTransactionPage = {
     { id: 1, type: 'STARTING_BALANCE', amount: 1000, balanceAfter: 1000, createdAt: '2026-11-12T09:15:00Z' },
   ],
   nextCursor: null,
+}
+
+/** An open blackjack round (contract example): soft 16 against a ten. */
+export const openBlackjackRound: BlackjackRound = {
+  roundId: '6f1c2a0e-8b3d-4c55-9a7e-2f0d5b1e9c41',
+  status: 'PLAYER_TURN',
+  step: 0,
+  bet: 50,
+  totalStake: 50,
+  playerHand: { cards: [{ rank: 'ACE', suit: 'SPADES' }, { rank: 'FIVE', suit: 'HEARTS' }], total: 16, soft: true },
+  dealerHand: { cards: [{ rank: 'TEN', suit: 'DIAMONDS' }], total: 10, soft: false },
+  holeCardHidden: true,
+  allowedActions: ['HIT', 'STAND', 'DOUBLE_DOWN'],
+  outcome: null,
+  totalPayout: null,
+  balance: 950,
+  createdAt: '2026-12-29T10:15:30.123456Z',
+  settledAt: null,
+}
+
+/** The same round after a double down that won (contract example). */
+export const wonBlackjackRound: BlackjackRound = {
+  ...openBlackjackRound,
+  status: 'SETTLED',
+  step: 1,
+  totalStake: 100,
+  playerHand: {
+    cards: [{ rank: 'ACE', suit: 'SPADES' }, { rank: 'FIVE', suit: 'HEARTS' }, { rank: 'FOUR', suit: 'CLUBS' }],
+    total: 20,
+    soft: true,
+  },
+  dealerHand: { cards: [{ rank: 'TEN', suit: 'DIAMONDS' }, { rank: 'EIGHT', suit: 'SPADES' }], total: 18, soft: false },
+  holeCardHidden: false,
+  allowedActions: [],
+  outcome: 'WIN',
+  totalPayout: 200,
+  balance: 1100,
+  settledAt: '2026-12-29T10:15:41.654321Z',
 }
 
 /** `GET /api/v1/interests` as seeded by migration V5, in display order. */
