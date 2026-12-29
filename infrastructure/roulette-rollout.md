@@ -16,6 +16,10 @@ decision **Q15** of [`docs/plans/week-04.md`](../docs/plans/week-04.md#131-decis
 *Proposed* until the project owner approves the deployment explicitly. The procedure follows the
 executed [Week 3 wallet rollout](wallet-rollout.md) (V5 → V7, 2026-11-15).
 
+**Superseded and executed (2026-12-06).** V8 and V9 reached Neon `staging` together with V10 and V11
+through [production-rollout.md](production-rollout.md), which reused this runbook's procedures and
+safety rules (record in its §14). The status notes below are historical.
+
 **Postponed (2026-12-03).** The Neon account is temporarily unavailable, so this rollout is postponed;
 nothing in it has been executed. The pending steps are listed in
 [infrastructure/README.md](README.md#postponed-cloud-rollout-2026-12-03). This runbook, its approvals

@@ -11,15 +11,21 @@
 | [`production-rollout.md`](production-rollout.md) | Runbook for bringing `main` (Weeks 4–6 and email verification, Flyway V7 → V11) to the public deployment: decisions, preconditions, new Render variables (Brevo, `APP_PUBLIC_BASE_URL`), Render outbound ranges in Brevo's authorized IPs, V8–V11 on Neon, execution order with approvals, click-tracking assessment, production end-to-end checklist, rollback additions, remaining blockers, local Brevo test record. Replaces the execution order of `roulette-rollout.md`, whose procedures it reuses. **Prepared on 2026-12-06, not executed** | Weeks 4–6 |
 | final hosting decision | Production routing and hosting (ADR-0007) | 12 |
 
-**Current staging state:** Render (`https://online-casino-simulator.onrender.com`) runs the Week 3
-build of `main` (manual deploy, Auto-Deploy Off). Vercel (`https://online-casino-simulator.vercel.app`)
-has its automatic production deployments switched off (by the owner, before the Week 5, Bulgarian-language
-and visual-redesign merges, PR #11–#13), so it still serves an earlier build. The Neon `staging` branch is at schema **V7** since the Week 3 rollout of
-2026-11-15, and its V5 restore point `staging-before-week-03` is kept. Registration stays closed. Neon
-`production` is untouched. The Week 4 roulette backend (V8/V9) is merged into `main` (PR #10) but
-**not deployed**; its staging rollout waits for a separate approval ([roulette-rollout.md](roulette-rollout.md)).
+**Current state (observed 2026-12-29):** the public backend on Render serves API 0.13.0 with schema **V16** on Neon
+`staging`, the same versions as `main` (`e81bcfa`); Vercel completed its deployment of that commit on
+2026-12-18. Deployments are manual. The rollout of V12–V16 has **no record** in this repository (restore point,
+read-only checks, closed blockers); the last record is
+[production-rollout.md §14](production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11) (V11). According to
+the records, Neon `production` is untouched.
 
 ## Postponed cloud rollout (2026-12-03)
+
+> **Executed since then:** the rollout of V8–V11 ran on 2026-12-06 and 2026-12-11 with
+> [production-rollout.md](production-rollout.md) (record in its §14). At its end the public deployment
+> ran `99cd7db` (API 0.8.0, Neon `staging` at V11) with registration closed. Open: decision D1 (Brevo
+> tracking) and B1, **temporarily mitigated, not resolved** (the trusted client address is switched
+> off; [security task](../docs/plans/security-b1-client-address.md)). The text below is the plan as it
+> was written on 2026-12-03.
 
 The cloud rollout is postponed because the Neon account is temporarily unavailable. Nothing below has
 been run. Development and testing continue on the local Docker PostgreSQL.

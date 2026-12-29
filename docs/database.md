@@ -47,8 +47,8 @@ reports the latest version as `schemaVersion`.
 | Database | Schema version |
 |---|---|
 | Testcontainers, and the local Docker database | Testcontainers: **V16** (balance restore). Local Docker database: **V11** (email verification, applied locally on 2026-12-05; V12 not applied) |
-| `main` | V10 (since W6-1, 2026-12-03; V9 since the Week 4 merge, PR #10; V7 since the Week 3 merge, PR #9); V11 is in the working tree, not committed |
-| Neon `staging` (used by Render staging) | **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. **V8, V9, V10 and V11 are not applied**: the first Render start of a build that contains them would apply them automatically, so that deploy needs its own approval; the cloud rollout is postponed ([infrastructure/README.md](../infrastructure/README.md#postponed-cloud-rollout-2026-12-03)) (`docs/plans/week-04.md` §15; runbook [roulette-rollout.md](../infrastructure/roulette-rollout.md), prepared in W4-09, not executed) |
+| `main` | **V16** (`0bc329c`, 2026-12-18) |
+| Neon `staging` (used by the public deployment on Render) | **V16**, observed on 2026-12-29 through `GET /api/v1/system/status` of the public backend. When V12–V16 were applied, and whether a restore point and the read-only checks were made, is **not recorded**. *History:* **V11** since 2026-12-06: Render applied V8–V11 at the start of `e8963fd`, following [production-rollout.md](../infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11); the V7 state is preserved in the Neon branch `staging-before-week-04`; read-only checks passed on 2026-12-11. **V7** since 2026-11-15: Render applied V6 and V7 at the start of the first Week 3 deploy, following the approved [Week 3 rollout runbook](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15). The V5 state is preserved in the Neon branch `staging-before-week-03`. |
 | Neon `production` | Empty and untouched until the Week 12 release |
 
 ## Current schema (after V16)
@@ -278,8 +278,7 @@ entries (W4-06); there is no pending state.
   player with old rounds it chose V10 in every shape tried.
 - **Migration safety:** an index only; tested on PostgreSQL 17.11 and 18.6 (`MigrationCompatibilityIT`:
   V9 → V10 with rounds, every row and every other index unchanged, the read-only checks at V10). Builds
-  without V10 ignore it (Flyway's default for future migrations). Applied only to local and
-  Testcontainers databases.
+  without V10 ignore it (Flyway's default for future migrations). On Neon `staging` since 2026-12-06.
 
 **Round–ledger invariants** (W4-08; kept by `RouletteService`, the only writer of rounds, in the
 transaction that writes the round's ledger entries; checked read-only by
@@ -608,7 +607,7 @@ accounts, passwords or sessions go there.
 
 | Branch | State |
 |---|---|
-| `staging` | **V7.** V1–V5 were applied on 2026-11-07 with the procedure below (7 tables, 8 seeded interests, then no accounts or sessions); since then the Render staging backend uses it with registration closed. V6 and V7 were applied on 2026-11-15 by the Render start-up of the first Week 3 deploy ([Week 3 rollout record](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15)): the one existing `PLAYER` received a wallet with 1,000 coins and one `STARTING_BALANCE` entry; the read-only integrity checks reported zero violations |
+| `staging` | **V16**, observed on 2026-12-29 (no rollout record for V12–V16). **V11** since 2026-12-06 ([production rollout](../infrastructure/production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11)); restore point at V7: `staging-before-week-04`. *History:* V1–V5 were applied on 2026-11-07 with the procedure below (7 tables, 8 seeded interests, then no accounts or sessions); since then the Render staging backend uses it with registration closed. V6 and V7 were applied on 2026-11-15 by the Render start-up of the first Week 3 deploy ([Week 3 rollout record](../infrastructure/wallet-rollout.md#rollout-record-2026-11-15)): the one existing `PLAYER` received a wallet with 1,000 coins and one `STARTING_BALANCE` entry; the read-only integrity checks reported zero violations |
 | `staging-before-week-03` | Restore point of `staging` at V5, created before the Week 3 deploy. Not used by any application; **kept** (deleting it needs a separate approval) |
 | `production` | Empty, unused and untouched until the release (Week 12) |
 

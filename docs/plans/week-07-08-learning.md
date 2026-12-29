@@ -1,8 +1,8 @@
 # Weeks 7–8: Educational Academy — plan and record
 
-- **Status:** approved by the owner (2026-12-11, simplified MVP); committed to `main` (2026-12-13), **not
-  deployed**: the public deployment is blocked by the open items in
-  [Public deployment blockers](#public-deployment-blockers-unresolved). AI question generation (Ollama, Qwen,
+- **Status:** approved by the owner (2026-12-11, simplified MVP); committed to `main` (2026-12-13). The
+  deployed build contains it (observed 2026-12-29, schema V16); whether the
+  [public deployment blockers](#public-deployment-blockers-unresolved) were closed first is not recorded. AI question generation (Ollama, Qwen,
   Whisper) is postponed.
 - **Scope:** an Academy page with three predefined quizzes (10 questions each) and optional YouTube videos;
   coins only for passed quizzes, through the existing wallet; EN/BG.

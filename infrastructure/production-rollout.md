@@ -8,8 +8,16 @@ Vercel https://online-casino-simulator.vercel.app ──/api──▶ Render htt
                                                                   └──▶ Brevo API (transactional emails)
 ```
 
-**Status: prepared on 2026-12-06, not executed.** Nothing in Render, Vercel, Neon or Brevo has been
-changed for it. Blocker B1 (shared client address) is resolved in the code (§4.1); its behaviour on the
+**Status: executed** on 2026-12-06 (`e8963fd`, API 0.7.0, Neon `staging` V7 → V11) and 2026-12-11
+(`99cd7db`, API 0.8.0, no migration); record in [§14](#14-rollout-record-2026-12-06-to-2026-12-11).
+Public registration is **closed**. **B1 is temporarily mitigated, not resolved:** part D showed that
+Vercel does not reliably overwrite `X-Forwarded-For`, so the trusted client address was switched off
+on 2026-12-11 (§4.1); the permanent fix is the separate
+[security task](../docs/plans/security-b1-client-address.md). Decision D1 is open.
+**Later state:** on 2026-12-29 the public deployment served API 0.13.0 with schema V16. That later rollout is not
+part of this record. The original preparation note follows.
+
+**Prepared on 2026-12-06.** Blocker B1 (shared client address) was resolved in the code (§4.1); its behaviour on the
 real Vercel–Render path is verified in §10 part D. Decision D1 is open. It replaces the execution order of [roulette-rollout.md](roulette-rollout.md) (V8/V9
 only) and reuses that runbook's procedures and safety rules, which stay valid: read-only preflight,
 restore point, manual deploy, stop conditions, rollback limits, and the "never" list of its §11. Neon
@@ -35,6 +43,7 @@ ticket, commit or shell command.
 11. [Rollback](#11-rollback)
 12. [Remaining blockers and limits](#12-remaining-blockers-and-limits)
 13. [Local Brevo test record](#13-local-brevo-test-record)
+14. [Rollout record (2026-12-06 to 2026-12-11)](#14-rollout-record-2026-12-06-to-2026-12-11)
 
 ## 1. What changes
 
@@ -87,7 +96,7 @@ Unchanged (keep as they are; values never shown): `SPRING_PROFILES_ACTIVE=neon,r
 | `BREVO_SENDER_EMAIL` | The existing verified sender address | no, but personal | refuses to start |
 | `BREVO_SENDER_NAME` | e.g. `Online Casino Simulator` (no quotes) | no | refuses to start |
 | `APP_PUBLIC_BASE_URL` | `https://online-casino-simulator.vercel.app` (no path, no trailing slash) | no | refuses to start (`render` has no default; `http` is refused) |
-| `APP_SECURITY_ORIGIN_SECRET` | The origin secret of §4.1 (the same value as Vercel's `ORIGIN_SECRET`) | **yes** | starts; every client keeps the proxy's shared address (B1 not resolved) |
+| `APP_SECURITY_ORIGIN_SECRET` | The origin secret of §4.1 (the same value as Vercel's `ORIGIN_SECRET`). **Removed on 2026-12-11 (B1 mitigation); do not set it again** until the [security task](../docs/plans/security-b1-client-address.md) is done | **yes** | starts; every client keeps the proxy's shared address (B1 not resolved) |
 
 Optional: `APP_EMAIL_PROVIDER=brevo` (already the default of the `render` profile; `file` is refused
 there).
@@ -101,6 +110,16 @@ Use **"Save only"**, not "Save and deploy": the variables are read by the new bu
 running Week 3 instance ignores them.
 
 ### 4.1 Client address behind Vercel and Render (B1)
+
+> **Switched off on 2026-12-11; B1 is temporarily mitigated, not resolved.** On the real path, Vercel
+> passed a client-supplied `X-Forwarded-For` through as the **left-most** entry in roughly half of the
+> requests (varying from request to request inside Vercel's network, also on one edge address). With a
+> valid secret the backend trusted that entry, so a visitor could choose the client address and escape
+> every per-IP limit (§10 part D, §14). Mitigation: `APP_SECURITY_ORIGIN_SECRET` removed from Render,
+> so every request uses the proxy's shared address again (the behaviour before B1). The design below is
+> kept as the record of what was deployed; it must not be re-enabled. The permanent fix (verified proxy
+> chain, account-based login throttling, production regression tests first) is the separate
+> [security task](../docs/plans/security-b1-client-address.md).
 
 Throttling keys on `request.getRemoteAddr()`. Behind Render that is Render's proxy, the same for every
 client, so the per-IP limits were global. The fix keeps every limit and every call site unchanged and
@@ -392,7 +411,7 @@ Stop conditions:
 
 | # | Item | Severity | Resolution |
 |---|---|---|---|
-| B1 | Shared client address: per-IP limits were global behind Render | **Resolved in code** (§4.1, tests pass); open until §10 part D passes on the real path | origin secret in Vercel and Render (§4.1) |
+| B1 | Shared client address: per-IP limits are global behind Render | **Temporarily mitigated, not resolved** (2026-12-11): the trusted client address of §4.1 failed part D (a forged `X-Forwarded-For` chose the address) and is switched off; all clients share the proxy's address again, which is safe against spoofing but lets one visitor exhaust a limit for everyone | separate [security task](../docs/plans/security-b1-client-address.md) |
 | B2 | Click tracking and content retention at Brevo, including interception of a registration link before its legitimate use (§9) | **Blocker for public registration** until D1 is decided; not for the rollout with registration closed | owner decision D1, or one of the options of §9 |
 | L1 | No custom domain: the sender appears as `…@<id>.brevosend.com`; deliverability is limited (spam folder likely) | accepted limit | — |
 | L2 | Brevo free plan quota (daily sending limit of the account) | capacity limit | watch Brevo → Usage |
@@ -400,6 +419,8 @@ Stop conditions:
 | L4 | No password reset: a player who forgets the password, or whose address was registered through a misused link, needs an administrator | product gap | later feature |
 | L5 | Render's outbound ranges are shared with other Render customers (§5) | accepted | dedicated IPs (cost) |
 | L6 | Visitors behind one public address (NAT, a company or mobile carrier) or one IPv6 /64 share a per-IP limit | inherent to per-IP limits; unchanged | — |
+| L7 | Login throttling is keyed by client address only (`LOGIN_IP`, `LOGIN_ACCOUNT_IP`); there is no limit per account alone. With the shared address (B1 mitigation) it is effectively global | security gap while client addresses are not trustworthy | security task, item 3 |
+| L8 | The hourly cleanup of ended throttle windows starts only after one hour of uptime; Render Free sleeps after 15 idle minutes, so it practically never runs (a counter from 2026-11-09 is still stored). Keys are HMACs (no address or email), so this is a data-retention, not a privacy issue | operational limit | later fix (run the cleanup at start-up too) |
 
 ## 13. Local Brevo test record
 
@@ -417,3 +438,63 @@ V11), owner's own addresses. Values are not recorded here.
 | Registration, completion, sign-in | completed in the browser; account verified; both links consumed at completion; session from the login form only |
 | Reused link | "Link already used" |
 | Not yet checked | whether the redirector keeps the `#token` fragment (§10 B3), and the `text/plain` part in the delivered message (§10 B6) |
+
+## 14. Rollout record (2026-12-06 to 2026-12-11)
+
+Times in UTC. Values that identify people, addresses, tokens or secrets are not recorded.
+
+**Execution**
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-06 | Steps 2–3: Brevo authorized IPs for Render, Render variables, origin secret in Vercel and Render (owner) | done |
+| 2026-12-06 | Step 4: read-only preflight at V7 | passed |
+| 2026-12-06 | Step 5 (A1): restore point `staging-before-week-04` (owner) | created |
+| 2026-12-06 ~20:40 | Step 7 (A3): Render manual deploy of `e8963fd`; Flyway V8–V11 applied | Live, API 0.7.0, schema 11 |
+| 2026-12-06 ~20:50 | Step 9: Vercel redeploy of `e8963fd` | Ready |
+| 2026-12-06 | Steps 10–12 (parts A, B, D direct path) | see below |
+| 2026-12-11 | Part C (temporary registration, owner), registration closed again afterwards | see below |
+| 2026-12-11 | `99cd7db` (link pages check their link when they open, API 0.8.0): CI green, Render and Vercel deployed (owner); no migration (11 applied, the last on 2026-12-06) | Live |
+| 2026-12-11 | Part D through Vercel | **failed** (B1), see below |
+| 2026-12-11 ~09:15 | B1 mitigation: `APP_SECURITY_ORIGIN_SECRET` removed from Render, Save and deploy (owner) | Live; checked below |
+
+**Results**
+
+| Check | Status |
+|---|---|
+| A: health, schema 11, OpenAPI 0.7.0 then 0.8.0, HSTS, `Secure` `XSRF-TOKEN`, CORS `403`, CSRF `403`, Swagger `404`, actuator `401`, anonymous wallet `401`, spin without CSRF `403`, SPA routes for both link pages | PASS |
+| A: registration probe `403 REGISTRATION_DISABLED`, directly and through Vercel (after part C too) | PASS |
+| A (0.8.0): link checks, directly and through Vercel: unknown token `400 VERIFICATION_LINK_INVALID`, malformed `400 VALIDATION_FAILED`, no CSRF `403`, `GET` `405`; registration check `403 REGISTRATION_DISABLED` while closed | PASS |
+| A (0.8.0): both link pages in Chrome on production with an unknown token: the outcome at once, no form, fragment removed from the address bar, token only in the `POST` body, never in a URL or `Referer` | PASS |
+| B1–B2: sign-in → "confirm your address"; link sent from Render through Brevo; outbox `SENT` at the first attempt with a provider message id | PASS |
+| B3: link opened through the email **button** (tracking redirect keeps the fragment) | PENDING (owner's answer) |
+| B4: account verified, token consumed, sign-in, 1,000 coins, one `STARTING_BALANCE` entry, no round | PASS |
+| B5: the same link again → "Link already used" | PASS (owner, 2026-12-06) |
+| B6: `text/plain` and `text/html` parts in the delivered message | PENDING (owner's answer) |
+| C1–C3: registration of an owner alias, a second link, completion with the first link; one account, verified, 1,000 coins, no session from the link | PASS |
+| C4: both links "Link already used"; both consumed at the same moment | PASS (owner and database) |
+| C4 after 0.8.0: a used link shows "Link already used" when the page opens | PASS for unknown links on production and for used links in the local end-to-end test; with a real used production link PENDING (owner's mailbox) |
+| C5: registering the alias again sends "already have a profile" | PENDING: not run live (no `ACCOUNT_EXISTS` email in the outbox); covered by `RegistrationIT`; registration is not reopened for it |
+| C6: Brevo logs `delivered`, click events | PENDING (owner) |
+| C7: outbox: 3 emails, all `SENT` at the first attempt, none `PENDING` or `FAILED` | PASS |
+| C8: registration closed again (`403`) | PASS |
+| D (direct to Render): 21 forged addresses share one limit (20 × `202`, then `429`); a forged `CF-Connecting-IP` is refused by Cloudflare (`403`) | PASS |
+| D1 (through Vercel): without forged headers exactly 20 × `202`, then `429`; a forged `X-Origin-Secret` or `X-Real-IP` never escapes; **a forged `X-Forwarded-For` escaped the exhausted limit in about half of the requests, and repeated requests with one forged value counted on one key** | **FAIL** → B1 mitigation |
+| D2: second network | NOT RUN (pointless after D1; part of the security task) |
+| D after the mitigation (09:15–09:20): 30 resend requests alternating through Vercel and directly, each with a different forged `X-Forwarded-For`, `X-Real-IP` and `X-Origin-Secret`: 19 × `202` (one was already counted), then only `429`; one shared limit, no forged header escapes. Side effect: the resend limit was exhausted for every client until ~10:20 (no real user affected; registration closed). Afterwards: registration `403` directly and through Vercel, schema 11, API 0.8.0, database checks unchanged | PASS |
+| Expired link live | not testable (no expired link exists); covered by `RegistrationIT` |
+| Database (2026-12-11, read-only): `verify-migrations` V11, 0 failed, 0 unexpected tables; `verify-wallets` and `verify-roulette` 0 in every column; 2 players, both verified, no duplicate addresses; 2 wallets of 1,000 and 2 `STARTING_BALANCE` entries; 0 rounds; tokens: 2 registration and 1 verification, all consumed, none live; outbox 3 `SENT`; the probe requests of part D sent no email | PASS |
+| Secrets: no key, secret, token or full link in responses, the JavaScript bundle, documents or commits | PASS (Render log lines are reviewed by the owner) |
+
+**Login activity during the vulnerable period** (2026-12-06 ~20:50, Vercel redeploy with the origin
+secret, until the mitigation on 2026-12-11), read-only from the database: the application does not log
+login attempts, but every failed login stores a counter per client address (`LOGIN_IP`) and per
+account and address (`LOGIN_ACCOUNT_IP`), and the cleanup job has deleted nothing in this period (L8: a
+counter from 2026-11-09 is still there). An attack with rotated `X-Forwarded-For` values would leave one
+counter per forged address. Found: one `LOGIN_IP` counter and one `LOGIN_ACCOUNT_IP` counter, both
+from 2026-12-06 20:52 (the owner's part B test, at most four failures); last successful sign-ins only
+at 2026-12-06 21:04 and 2026-12-11 06:21 (the owner's tests); no account changed otherwise. **No
+evidence of suspicious login activity.**
+
+**Open after this rollout:** D1 (§9), B1 permanent fix (security task), the owner's answers for B3, B6,
+C6 and a used production link after 0.8.0, C5 not run live, L7, L8.

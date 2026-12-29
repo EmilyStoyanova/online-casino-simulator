@@ -1,6 +1,7 @@
 # Privacy Policy, Terms of Use and application compliance
 
-- **Status:** implemented locally (2026-12-13), **not committed or deployed**. The legal texts are drafts for
+- **Status:** implemented (2026-12-13), on `main` (`fc2e0ea`) and, as observed on 2026-12-29,
+  **deployed** (schema V16). Whether the [blockers](#public-deployment-blockers) below were closed first is not recorded. The legal texts are drafts for
   the operator's review and are **not ready for production**. The application is **not** claimed to be
   GDPR-compliant, and it has **no** approval from YouTube or Google.
 - **Product decisions (owner, 2026-12-13):** adults 18+; virtual coins without monetary value; no

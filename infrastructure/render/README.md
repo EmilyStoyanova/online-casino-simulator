@@ -4,12 +4,10 @@ The Spring Boot backend runs as a Docker web service on Render. It uses the Neon
 (see [docs/database.md → Neon](../../docs/database.md#neon)). The frontend runs on Vercel
 ([vercel/README.md](../vercel/README.md)) and reaches this service through a same-origin rewrite.
 
-**Current state:** deployed and verified at `https://online-casino-simulator.onrender.com` from the
-Week 3 build of `main`, registration closed, Auto-Deploy Off, Neon `staging` at schema V7. The Week 3
-wallet (V6/V7) was deployed on 2026-11-15 with its own runbook:
-[wallet-rollout.md](../wallet-rollout.md#rollout-record-2026-11-15). The Week 4 roulette backend
-(V8/V9) is merged into `main` (PR #10) but **not deployed**; its deploy follows [roulette-rollout.md](../roulette-rollout.md) after a
-separate approval.
+**Current state (observed 2026-12-29):** `https://online-casino-simulator.onrender.com` serves API 0.13.0 with
+Neon `staging` at schema V16; Auto-Deploy Off. Records exist for the rollouts up to V11
+([wallet-rollout.md](../wallet-rollout.md#rollout-record-2026-11-15),
+[production-rollout.md](../production-rollout.md#14-rollout-record-2026-12-06-to-2026-12-11)), not for V12–V16.
 
 This page is the runbook: what is configured where, the browser steps, and how to verify the
 result. Nothing here deploys automatically.
@@ -64,7 +62,7 @@ each value directly from its source, never through a chat, a ticket, a commit or
 | `APP_SECURITY_THROTTLE_SECRET` | A **new** value, different from every local one (see below) | **yes** |
 | `APP_REGISTRATION_ENABLED` | `false` until the deployment is verified ([registrations](#registrations-on-a-public-url)) | no |
 | `APP_CORS_ALLOWED_ORIGINS` | Only once the Vercel project exists: its exact production origin, e.g. `https://online-casino-simulator.vercel.app` ([frontend](#frontend-on-vercel-same-origin-api-rewrite)) | no |
-| `APP_SECURITY_ORIGIN_SECRET` | The origin secret that the Vercel rewrite sends as `X-Origin-Secret` (same value as Vercel's `ORIGIN_SECRET`); comma-separated during a rotation ([client address](#client-address)) | **yes** |
+| `APP_SECURITY_ORIGIN_SECRET` | **Not set (removed on 2026-12-11, B1 mitigation; do not set it again** until the [security task](../../docs/plans/security-b1-client-address.md) is done). It was the origin secret that the Vercel rewrite sends as `X-Origin-Secret` ([client address](#client-address)) | **yes** |
 
 Do not set the following:
 - `PORT`: Render provides it (10000).
@@ -85,11 +83,11 @@ openssl rand -base64 32 | tr -d '\n' | clip
 
 **Use the staging branch only.** Copy the four `NEON_DB_*` values from Neon Console → branch
 `staging` → **Connect** (Connection pooling **off**). After the first start, check in the log that
-Flyway reports the schema as up to date: staging is at v7 (since the Week 3 rollout; it was v5
-before). If it reports migrations being applied, stop the service: it is pointing at a different
+Flyway reports the schema as up to date: staging is at v16 (observed
+2026-12-29; v11 after the rollout of 2026-12-06, [production-rollout.md](../production-rollout.md)). If it reports migrations being applied, stop the service: it is pointing at a different
 database. **Exception:** a deploy that brings new migrations on purpose applies exactly those, under
-its own approved runbook (Week 3: V6 and V7, [wallet-rollout.md](../wallet-rollout.md); Week 4: V8
-and V9, [roulette-rollout.md](../roulette-rollout.md), not executed yet).
+its own approved runbook (Week 3: V6 and V7, [wallet-rollout.md](../wallet-rollout.md); Week 4: V8–V11,
+[production-rollout.md](../production-rollout.md)).
 
 ## Deploy in the browser
 
@@ -179,13 +177,16 @@ created.
 
 ## Client address
 
-**Since 2026-12-06 (B1 of [production-rollout.md](../production-rollout.md#41-client-address-behind-vercel-and-render-b1)):**
-requests that carry the Vercel rewrite's secret (`X-Origin-Secret`, `APP_SECURITY_ORIGIN_SECRET`)
-use the left-most `X-Forwarded-For` entry, which Vercel overwrites with the visitor's address, as the
-client address (`TrustedProxyClientAddressFilter`). Every other request, including requests sent to
-Render directly with forged headers, keeps the TCP peer as described below. Without the variable
-nothing changes. The rest of this section describes the behaviour without the secret; the access-log
-diagnostic stays available if the real path ever behaves differently.
+**Current state (since 2026-12-11): every request uses the TCP peer, as described below.** From
+2026-12-06 to 2026-12-11, requests that carried the Vercel rewrite's secret (`X-Origin-Secret`,
+`APP_SECURITY_ORIGIN_SECRET`) used the left-most `X-Forwarded-For` entry as the client address
+(`TrustedProxyClientAddressFilter`, B1 of
+[production-rollout.md](../production-rollout.md#41-client-address-behind-vercel-and-render-b1)). The
+production check showed that Vercel does not reliably overwrite a client-supplied `X-Forwarded-For`, so
+a visitor could choose the address; the variable was removed (B1 **temporarily mitigated, not
+resolved**). Do not set it again before the
+[security task](../../docs/plans/security-b1-client-address.md) is done. Without the variable the
+filter changes nothing.
 
 Login and registration throttling count attempts per client address (`request.getRemoteAddr()`).
 Behind Render, the profile `render` **ignores every forwarded header**:
@@ -291,7 +292,7 @@ Tomcat runs at most 50 request threads, and the Neon pool has 5 connections.
 |---|---|
 | TLS | Render terminates HTTPS and redirects HTTP (301) before forwarding. `app.security.https-only` sends HSTS on every response, because requests arrive as plain HTTP and `request.isSecure()` is false. |
 | Reverse proxy | `forward-headers-strategy=none`: no forwarded header is trusted ([client address](#client-address)). `framework` is rejected at start-up; `native` needs an exact proxy list. |
-| Client IP for throttling | With `APP_SECURITY_ORIGIN_SECRET`: the visitor's address for requests through the Vercel rewrite (valid `X-Origin-Secret`), IPv6 per /64; otherwise the TCP peer (Render's proxy), shared by every client that bypasses Vercel. Forged headers never choose the address (`TrustedProxyThrottlingIT`, `RenderProxyIT`). |
+| Client IP for throttling | The TCP peer (Render's proxy), shared by every client: `APP_SECURITY_ORIGIN_SECRET` is not set since 2026-12-11 (B1 mitigation, [client address](#client-address)). Forged headers never choose the address (`RenderProxyIT`; production check of 2026-12-11). |
 | Session cookie | `__Host-SESSION`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (tested in the container). Sessions in Neon survive restarts (tested). |
 | CSRF | Unchanged (`csrf.spa()`, ADR-0006). The `XSRF-TOKEN` cookie is always `Secure` with `app.security.https-only` (tested). |
 | CORS | No origin allowed by default on Render, and `localhost` is rejected (tested). `APP_CORS_ALLOWED_ORIGINS` = the exact Vercel production origin, needed for sign-in through the rewrite; preview origins and wildcards are never added (`VercelProxyIT`). |

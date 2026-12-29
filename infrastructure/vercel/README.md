@@ -37,7 +37,8 @@ into `main` updates the frontend. Week 3 does not change the frontend; its backe
 tables below), because only routes can set a request header: the `/api/*` route sets
 `x-origin-secret` from the environment variable `ORIGIN_SECRET`, so that the backend can trust the
 visitor's address that Vercel forwards
-([production-rollout.md §4.1](../production-rollout.md#41-client-address-behind-vercel-and-render-b1)).
+([production-rollout.md §4.1](../production-rollout.md#41-client-address-behind-vercel-and-render-b1);
+switched off in the backend since 2026-12-11, see below).
 `vercelConfig.test.ts` evaluates the routes in Vercel's order (header routes with `continue`, then
 built files, then the SPA fallback).
 
@@ -88,8 +89,12 @@ After the project exists:
 | Settings → Domains | note the exact production domain, for example `https://online-casino-simulator.vercel.app` |
 
 **Environment variables: only `ORIGIN_SECRET`** (Production, *Sensitive*): the origin secret that the
-`/api/*` route sends to the backend; the same value as Render's `APP_SECURITY_ORIGIN_SECRET`. It is
+`/api/*` route sends to the backend. It is
 read by Vercel's router at runtime, never by the build, so it never reaches the JavaScript bundle.
+**Since 2026-12-11 the backend ignores it:** Render's `APP_SECURITY_ORIGIN_SECRET` was removed because
+Vercel does not reliably overwrite a client-supplied `X-Forwarded-For` (B1 temporarily mitigated;
+[security task](../../docs/plans/security-b1-client-address.md)). The variable may stay; it has no
+effect until that task decides how the client address is determined.
 Creation and rotation: [production-rollout.md §4.1](../production-rollout.md#41-client-address-behind-vercel-and-render-b1).
 No other variable. In particular:
 - **Do not set `VITE_API_BASE_URL`.** Empty means same origin through the rewrite. A Render URL there
