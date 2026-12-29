@@ -1,8 +1,7 @@
 # Blackjack house edge: calculation
 
-- **Status (2026-12-29):** calculated and reproducible, **not yet verified against the game engine**, which does
-  not exist yet. The interface may show a figure only after Phase 3 of the [plan](../plans/blackjack.md) confirms it
-  with the real engine.
+- **Status (2026-12-29):** calculated, reproducible and confirmed with the real game engine (below). The interface
+  shows "about 1 % with optimal play".
 - **Script:** [`blackjack-house-edge.mjs`](blackjack-house-edge.mjs), plain Node.js without dependencies. It is not
   part of the application.
 
@@ -52,16 +51,26 @@ equal to the exact result or slightly worse, apart from random error.
 For 6 decks the simulation differs from the exact result by 0.0105 percentage points, or 1.3 standard errors: the
 two agree. For one deck the fixed table is worse than the optimum, as expected for a table written for more decks.
 
+## Check with the game engine
+
+`BlackjackHouseEdgeTest` plays 8 million rounds with the production class `BlackjackRound` and a fixed table of
+decisions. It shuffles with a fast generator and fixed seeds, so the result is repeatable; the production shuffler has
+its own test (`SecureRandomCardShufflerTest`). Result on 2026-12-29: **−0.9929 %**, standard error
+0.0393 %, average stake 1.0953 bets. The difference from the exact result is 0.0215 percentage points, or 0.5
+standard errors: the engine agrees with the calculation.
+
 ## Limits
 
 - The same author wrote both modes, so a shared misreading of the rules would not show up here.
-- Phase 3 repeats the check with the real engine. Until then, documents call the figure "calculated".
+- The engine check plays by total only, so it can be slightly worse than optimal play.
 
 ## Reproduce
 
 ```bash
 node docs/analysis/blackjack-house-edge.mjs exact 6
 node docs/analysis/blackjack-house-edge.mjs simulate 6 60000000 1
+# in backend/: the real engine
+./mvnw test -Dtest=BlackjackHouseEdgeTest -Dhouse-edge=true
 ```
 
-Each command finished in less than 30 seconds.
+Each Node.js command finished in less than 30 seconds.

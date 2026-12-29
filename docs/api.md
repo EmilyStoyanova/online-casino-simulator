@@ -735,6 +735,25 @@ Plan, open items and the erasure review: [plans/legal-compliance.md](plans/legal
   (implementation plan v1.1, scenario S5). One transaction under the wallet lock; the ledger key
   `balance-restore:<date>` allows one entry per wallet and day, also for concurrent requests.
 
+## Blackjack (0.14.0)
+
+Players only. Rules, state machine and retries: [plans/blackjack.md](plans/blackjack.md),
+[ADR-0010](decisions/0010-multi-step-game-rounds.md).
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/v1/games/blackjack/rounds` | CSRF, `Idempotency-Key`; `{bet}`: 10–500 in steps of 10. Debits the bet and deals. The same key and bet return the round's **current** state |
+| GET | `/api/v1/games/blackjack/rounds/active` | `{round}`: the open round or `null` |
+| GET | `/api/v1/games/blackjack/rounds/{roundId}` | One of the player's own rounds, open or settled |
+| POST | `/api/v1/games/blackjack/rounds/{roundId}/actions` | CSRF; `{action, step}`: `HIT`, `STAND` or `DOUBLE_DOWN` on the hand the client saw (`step`). A repeated action returns the current state and changes nothing |
+| GET | `/api/v1/games/blackjack/history` | Settled rounds, newest first (`limit`, `cursor`) |
+
+- The dealer's second card is never in a response while the round is open: `holeCardHidden` is `true` and
+  `dealerHand` has one card.
+- New codes: `404 BLACKJACK_ROUND_NOT_FOUND` (also for another player's round), `409 BLACKJACK_ROUND_ACTIVE`,
+  `409 BLACKJACK_ACTION_NOT_ALLOWED`; `409 CONCURRENT_MODIFICATION` when the round moved on.
+- `WalletTransactionType` gains `BLACKJACK_STAKE` and `BLACKJACK_PAYOUT` (additive).
+
 ## Planned (from the implementation plan)
 
 Each endpoint is added to the contract first, in the week it is implemented.

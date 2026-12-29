@@ -1,7 +1,8 @@
 # Blackjack: analysis and implementation plan
 
 - **Status:** decisions approved by the owner on 2026-12-29. Phase 1 (documentation) is approved
-  ([record](#10-phase-1-record-2026-12-29)). Implementation runs on the branch `feature/blackjack`.
+  ([record](#10-phase-1-record-2026-12-29)). Implemented on the branch `feature/blackjack`
+  ([record](#11-implementation-record-2026-12-29)); not merged or deployed.
 - **Goal:** a second server-authoritative game, virtual coins only, on the existing architecture.
 - **Scope change:** the implementation plan v1.1 and [user-scenarios.md](../user-scenarios.md) list other casino
   games as post-MVP. The owner moved Blackjack forward on 2026-12-29. W6-2 (roulette history screen), W6-3
@@ -84,7 +85,7 @@ The next migration is **V17**. The documentation named V11 as the deployed versi
 | `PUSH` | total stake | 10 | 20 |
 | `LOSS`, `BUST` | 0 | 0 | 0 |
 
-### 3.3 House edge (calculated, not yet verified with the game engine)
+### 3.3 House edge (calculated, confirmed with the game engine)
 
 Calculated for exactly these rules (no split) with optimal play for the cards in the player's own round. Method,
 assumptions, script and a simulation as a cross-check:
@@ -97,8 +98,8 @@ assumptions, script and a simulation as a cross-check:
 | **6** | **−0.97 %** | **1.096** |
 | 8 | −1.00 % | 1.096 |
 
-The interface may show "about 1 % **with optimal play**; other decisions cost more" only after Phase 3 repeats the
-calculation with the real engine. Until then every document calls the figure calculated.
+The real engine gave −0.99 % (standard error 0.04 %) over 8 million rounds, so the interface shows "about 1 % **with
+optimal play**; other decisions cost more".
 
 ### 3.4 Deferred
 
@@ -492,3 +493,20 @@ export JAVA_HOME="$HOME/.jdks/jdk-21.0.12.1+1"
   This tested the design only. The draft is not in the repository; Phase 2 writes the migration and permanent tests
   for each of these cases.
 - **Not done:** no application code, no test suite run, no commit, no change to any deployed system.
+
+## 11. Implementation record (2026-12-29)
+
+- **Result:** phases 2–7 are implemented as planned, on isolated test databases only.
+- **Backend:** `./mvnw -o verify`: 594 unit tests (3 opt-in statistics tests skipped) and 407 integration tests
+  passed; the coverage limits are met.
+- **Frontend:** 800 tests, typecheck, lint and build passed.
+- **Browser:** all 27 Playwright scenarios passed, 4 of them for Blackjack.
+- **House edge with the engine:** −0.99 % (§3.3).
+- **Not done:** a manual screen-reader test; a run of `verify-blackjack.sql` against Neon; any rollout.
+- **Accepted limitations:**
+  - an open round never expires and stays in the database when its account is deleted;
+  - the free balance restore can be used while a round is open;
+  - someone with database access can read the cards of an open round;
+  - a build before V17 cannot show the wallet history of a player with Blackjack entries.
+- **Before the rollout:** Render Auto-Deploy must be off before V17 reaches `main`. Existing players must accept the
+  new Privacy Policy before they can play again.

@@ -272,6 +272,21 @@ RouletteController ── session principal, Idempotency-Key, validated bets
   ([database.md](database.md#roulette-rounds-and-bets-v9)). Responsible-play checks (Week 9) will be
   added as step 1a of `spin`, before the lock; Week 4 contains no placeholder for them.
 
+### Blackjack (`game` module, second game)
+
+Design: [plans/blackjack.md](plans/blackjack.md), [ADR-0010](decisions/0010-multi-step-game-rounds.md). Blackjack
+sits next to roulette in the same packages; they share the wallet and the history cursor, not a "game framework".
+
+- **`model.BlackjackRound`** is an immutable, framework-free class: the state is calculated from the shuffled shoe
+  and the list of actions. `BlackjackRoundTest` covers the rules.
+- **`BlackjackService`** is the only writer. Every start and action is one transaction: wallet lock, round lookup,
+  rules, ledger entry, round update. A lost answer or a second tab therefore cannot draw, debit or pay twice.
+- **`SecureRandomCardShuffler`** shuffles six decks for every round. Tests replace it through the test context only.
+- **Frontend:** `BlackjackPage` and `features/blackjack`. `useBlackjack` shows only server states, repeats a start
+  only on request with the same key, and reads the round back after an action without an answer.
+- **Accepted limitations:** an open round never expires, also after an account is deleted; the free balance restore
+  can be used while a round is open; the cards of an open round are readable for someone with database access.
+
 ### API design (design-first)
 
 The HTTP API is designed first in

@@ -157,6 +157,15 @@ and account deletion, the preferences and the free balance restore.
   every client, because a visitor could choose the trusted client address through Vercel
   ([security task](docs/plans/security-b1-client-address.md)).
 
+### Blackjack (branch `feature/blackjack`, not deployed)
+
+- **`/blackjack`:** six decks shuffled on the server for every round, bets of 10–500 coins, Hit, Stand and Double
+  Down, Blackjack pays 3:2, the dealer stands on 17. House edge about 1 % with optimal play
+  ([calculation](docs/analysis/blackjack-house-edge.md)). No Split, Insurance or Surrender.
+- An open round survives a refresh, a new sign-in and a backend restart. Lost answers and second tabs never draw,
+  debit or pay twice ([plan](docs/plans/blackjack.md), [API](docs/api.md#blackjack-0140)). Flyway V17.
+- The Privacy Policy has a new version (2026-12-29), so existing players must accept it before they play again.
+
 ### Week 6 (in progress on `main`)
 
 - **Round history API (W6-1):** `GET /api/v1/games/roulette/history` lists the signed-in player's own
@@ -543,6 +552,9 @@ What the tests use:
   players through the form: after W2-16 the fixture address has used its 10 registrations per hour
   ([record](docs/plans/week-05.md#167-w5-10-final-verification-2026-11-25)).
 
+- **Blackjack:** `e2e/blackjack.spec.ts` adds four scenarios with real random cards (reload of an open round,
+  double down, a lost deal and a lost action), checked against the ledger.
+
 ## Configuration reference
 
 **Backend** variables are read from the environment or from `.env` (see
@@ -650,7 +662,7 @@ Next milestones:
 
 - [Architecture](docs/architecture.md) — modules, layers, security, frontend, deployment checklist
 - [API](docs/api.md) — conventions, authentication and CSRF, every implemented operation (incl. the wallet and the roulette spin)
-- [Database](docs/database.md) — migrations (V1–V16) and where each is applied, tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
+- [Database](docs/database.md) — migrations (V1–V17) and where each is applied, tables incl. wallets, ledger and roulette rounds, read-only verification scripts, Neon, session revocation runbook
 - [User scenarios](docs/user-scenarios.md)
 - [Architecture decision records](docs/decisions/)
 - [Week 2 implementation plan](docs/plans/week-02.md), [Week 3 implementation plan](docs/plans/week-03.md),

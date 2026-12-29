@@ -32,7 +32,8 @@ with the same key. Not built yet: the round history screen (W6-2), statistics (S
 responsible-play controls (S6).
 
 ### S3b — Play Blackjack
-Planned; moved forward from "post-MVP" by the owner on 2026-12-29 ([plan](plans/blackjack.md)).
+Implemented on the branch `feature/blackjack` (API 0.14.0, V17); moved forward from "post-MVP" by the owner on
+2026-12-29 ([plan](plans/blackjack.md)).
 
 1. The player chooses a bet of 10–500 virtual coins in multiples of 10 and starts a round.
 2. The backend debits the bet, shuffles six decks and deals. The player sees both own cards and one dealer card. If
