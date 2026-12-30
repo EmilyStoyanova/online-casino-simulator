@@ -19,14 +19,14 @@
   --color-cream: #fff0ce;
 
   /* Derived shades: raised surfaces, the dark ends of the card gradients, the top glow, muted text */
-  --color-navy-900: #191e3b;
-  --color-navy-800: #222a4d;
+  --color-navy-900: #141f39;
+  --color-navy-800: #203050;
   --color-navy-700: #2f3863;
   --color-royal-900: #2a1a45;
   --color-felt-900: #0c332d;
   --color-wine-900: #3f1b2a;
-  --color-glow: #34235a;
-  --color-lavender: #c8bfe2;
+  --color-glow: #243759;
+  --color-lavender: #bdc9df;
   --color-gold-soft: #efca7e;
   --color-slate-line: #7880ab;
 
@@ -85,12 +85,12 @@
   --default-transition-timing-function: var(--ease-out-soft);
   --animate-fade-in: fade-in 240ms var(--ease-out-soft) both;
 
-  --animate-deal: deal 320ms var(--ease-out-soft) both;
+  --animate-deal: deal 380ms var(--ease-out-soft) both;
 
   @keyframes deal {
     from {
       opacity: 0;
-      transform: translate(40%, -60%) rotate(8deg);
+      transform: translate(95%, -72%) rotate(13deg) scale(.92);
     }
     to {
       opacity: 1;

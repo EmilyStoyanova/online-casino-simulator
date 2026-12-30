@@ -15,9 +15,9 @@ export function AuthCard({
 }) {
   return (
     <div className="flex flex-1 items-start justify-center sm:items-center">
-      <section aria-labelledby="auth-heading" className={`${card} max-w-md sm:p-8`}>
+      <section aria-labelledby="auth-heading" className={`${card} accent-panel max-w-md sm:p-8`}>
         <div className="mb-6 space-y-2">
-          <h1 id="auth-heading" className="text-2xl font-bold tracking-tight text-gold">
+          <h1 id="auth-heading" className="text-3xl font-bold tracking-tight text-gold">
             {title}
           </h1>
           <div className="text-sm leading-relaxed text-ink-muted">{description}</div>

@@ -60,7 +60,7 @@ async function expectResult(page: Page, round: Round): Promise<void> {
   if (round.outcome === null) throw new Error('The round is still open')
   const factor = { BLACKJACK: 2.5, WIN: 2, PUSH: 1, LOSS: 0, BUST: 0 }[round.outcome]
   expect(round.totalPayout).toBe(round.totalStake * factor)
-  await expect(page.getByRole('heading', { name: TITLES[round.outcome], exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: TITLES[round.outcome], exact: true })).toBeVisible()
   await expect(page.getByText(`Staked ${coins(round.totalStake)}, returned ${coins(round.totalPayout ?? 0)}`)).toBeVisible()
   await expect(page.locator('header').getByText(/^Balance/).locator('xpath=..')).toContainText(coins(round.balance))
 }

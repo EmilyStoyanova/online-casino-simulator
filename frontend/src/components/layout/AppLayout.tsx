@@ -30,7 +30,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       >
         {t('layout.skipToMain')}
       </a>
-      <header className="border-b border-line/70 bg-surface/40">
+      <header className="border-b border-line/70 bg-surface/80">
         <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -38,7 +38,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 to="/"
                 className={`rounded-md text-lg font-bold tracking-tight text-ink transition hover:text-gold ${focusRing}`}
               >
-                <span className="text-gold" aria-hidden="true">
+                <span className="brand-mark" aria-hidden="true">
                   ◆
                 </span>{' '}
                 {t('app.name')}
@@ -47,12 +47,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
             {/* The language (for everyone), the player's server-confirmed balance (nothing for visitors and administrators), then the account menu.
                 Below `sm` it is a full-width row, so its right edge is the page's in every session state (R8). */}
-            <div className="flex flex-wrap items-center justify-end gap-3 max-sm:basis-full">
+            <div className="flex flex-wrap items-center justify-end gap-2 max-sm:basis-full max-sm:justify-between">
               <LanguageSwitcher />
               <BalanceBadge />
-              {/* Below `sm` the account menu has its own row of a fixed minimum height in every state (checking,
-                  visitor, player), so the header keeps its height when the session check ends (R7). */}
-              <nav aria-label={t('layout.accountNav')} className="max-sm:flex max-sm:min-h-11 max-sm:basis-full max-sm:items-center max-sm:justify-end">
+              {/* Keep the account controls touch-sized on small screens. */}
+              <nav aria-label={t('layout.accountNav')} className="max-sm:flex max-sm:min-h-11 max-sm:items-center max-sm:justify-end">
                 <UserMenu />
               </nav>
             </div>
@@ -65,12 +64,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <main
         id={MAIN_ID}
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-10 focus:outline-none"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:py-8 focus:outline-none"
       >
         {children}
       </main>
 
-      <footer className="border-t border-line/70 bg-surface/40">
+      <footer className="border-t border-line/70 bg-surface/80">
         <div className="mx-auto max-w-6xl space-y-2 px-4 py-5 text-xs leading-relaxed text-ink-muted">
           <p>{t('layout.footer')}</p>
           <p className="flex flex-wrap gap-x-4 gap-y-1">

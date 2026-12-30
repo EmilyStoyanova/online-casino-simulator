@@ -47,13 +47,14 @@ function BlackjackTable() {
           <h2 ref={table} tabIndex={-1} className="sr-only">
             {t('blackjack.table')}
           </h2>
-          <div className="space-y-6 rounded-card border-4 border-bronze/60 bg-theme-blackjack p-4 shadow-panel sm:p-6">
+          <div className="felt blackjack-felt rounded-card bg-theme-blackjack p-4 sm:p-5">
             {round === null ? (
-              <p role="status" className="flex min-h-64 items-center justify-center text-center text-ink">
+              <p role="status" className="empty-table flex min-h-56 flex-col items-center justify-center gap-5 text-center text-ink">
+                <span aria-hidden="true" className="text-3xl tracking-widest text-gold">&#9824; &#9829; &#9830; &#9827;</span>
                 {t(status === 'loading' ? 'blackjack.loading' : 'blackjack.empty')}
               </p>
             ) : (
-              <div key={round.roundId} className="space-y-6">
+              <div key={round.roundId} className="space-y-3">
                 <HandView title={t('blackjack.dealer')} hand={round.dealerHand} hidden={round.holeCardHidden} order={1} />
                 <HandView title={t('blackjack.player')} hand={round.playerHand} order={0} />
                 <p className="text-center text-sm font-semibold text-ink">{t('blackjack.stake', { amount: coins(round.totalStake) })}</p>

@@ -65,3 +65,103 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@layer components {
+  .brand-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-right: .25rem;
+    border-radius: 50%;
+    border: 1px solid var(--color-gold);
+    color: var(--color-gold);
+    background: var(--color-navy-800);
+  }
+
+  .surface-panel {
+    background-image: linear-gradient(155deg, rgb(255 255 255 / 4%), transparent 55%);
+  }
+
+  .accent-panel, .balance-panel {
+    background-image:
+      linear-gradient(90deg, transparent, var(--color-gold), transparent),
+      radial-gradient(ellipse at top left, var(--color-navy-800), transparent 80%);
+    background-size: 100% 2px, cover;
+    background-repeat: no-repeat;
+  }
+
+  .gold-button {
+    background-image: linear-gradient(rgb(255 255 255 / 19%), transparent);
+  }
+
+  .welcome {
+    display: grid;
+    align-content: center;
+    padding: 1rem 0;
+  }
+
+  .welcome-art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1rem;
+    filter: drop-shadow(0 10px 14px rgb(0 0 0 / 35%));
+  }
+
+  .welcome-art svg + svg { margin-left: -2rem; }
+  .welcome-art svg:nth-child(2) { z-index: 1; }
+
+  @media (width >= 48rem) {
+    .welcome {
+      grid-template-columns: 1.2fr 1fr;
+      text-align: left;
+    }
+    .welcome-art {
+      grid-area: 1 / 2 / span 3;
+      align-self: center;
+      margin: 0;
+      min-width: 0;
+    }
+    .welcome-art svg + svg { margin-left: -4rem; }
+    .welcome h1 { align-self: end; }
+  }
+
+  .lobby-art {
+    padding: 1.25rem 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background:
+      repeating-radial-gradient(circle, transparent 0 23px, rgb(255 255 255 / 6%) 24px, transparent 25px),
+      radial-gradient(circle, rgb(255 255 255 / 12%), transparent 75%);
+  }
+
+  .lobby-art svg { filter: drop-shadow(0 8px 8px rgb(0 0 0 / 32%)); }
+
+  .hand + .hand {
+    border-top: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+    padding-top: .75rem;
+  }
+
+  .hand li:first-child svg { rotate: -4deg; }
+  .hand li:last-child svg { rotate: 4deg; }
+  .hand li:only-child svg { rotate: 0deg; }
+}
+
+.felt {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 2%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 4%) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, var(--color-pocket-green), var(--color-felt) 54%, var(--color-felt-900));
+  box-shadow: inset 0 0 32px rgb(0 0 0 / 45%), var(--shadow-panel);
+  border: 1px solid var(--color-gold);
+}
+
+.blackjack-felt {
+  outline: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  outline-offset: -7px;
+  border-radius: 1.5rem 1.5rem 12% 12%;
+}
+
+.roulette-grid button {
+  background-image: linear-gradient(rgb(255 255 255 / 6%), transparent 50%, rgb(0 0 0 / 10%));
+}

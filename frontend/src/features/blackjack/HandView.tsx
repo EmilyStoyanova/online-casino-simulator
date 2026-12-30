@@ -48,12 +48,12 @@ export function HandView({
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
+    <section aria-labelledby={headingId} className="hand space-y-2">
       <div className="flex items-center justify-center gap-3">
-        <h3 id={headingId} className="text-sm font-semibold text-gold">
+        <h3 id={headingId} className="text-xs font-bold tracking-widest uppercase text-cream">
           {title}
         </h3>
-        <p className="rounded-full bg-navy-950/60 px-3 py-0.5 text-sm font-bold text-ink tabular-nums">
+        <p className="rounded-full ring-1 ring-gold/50 bg-navy-950/60 px-3 py-0.5 text-sm font-bold text-ink tabular-nums">
           {hand.soft && hand.total < 21 ? t('blackjack.softTotal', { total: hand.total }) : hand.total}
         </p>
       </div>

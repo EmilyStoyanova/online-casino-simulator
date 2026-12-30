@@ -18,7 +18,7 @@ import { SystemStatusCard } from '../features/system-status/SystemStatusCard'
 import { useI18n } from '../i18n/useI18n'
 import type { UserProfile } from '../types/user'
 
-const art = 'size-28 sm:size-32'
+const art = 'size-32 md:size-36 lg:size-44'
 
 /**
  * The platform status. Visitors see it as before; in a player's lobby it is a collapsed "Diagnostics"
@@ -68,16 +68,16 @@ function AccountAndStatus({ player }: { player: boolean }) {
 function Welcome({ administrator }: { administrator: boolean }) {
   const { t } = useI18n()
   return (
-    <div className="max-w-2xl space-y-6">
-      <div className="flex items-end justify-center gap-3 sm:gap-5" aria-hidden="true">
-        <CardsArt className="size-16 -rotate-6 sm:size-20" />
-        <RouletteArt className="size-24 sm:size-28" />
-        <LearnArt className="size-16 rotate-6 sm:size-20" />
+    <div className="welcome w-full max-w-4xl">
+      <div className="welcome-art" aria-hidden="true">
+        <CardsArt className="size-24 -rotate-12 md:size-36" />
+        <RouletteArt className="size-36 md:size-60" />
+        <LearnArt className="size-24 rotate-12 md:size-36" />
       </div>
-      <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-        {t('home.welcome.lead')} <span className="text-gold">{t('home.welcome.accent')}</span>
+      <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl text-balance">
+        {t('home.welcome.lead')} <span className="block text-gold">{t('home.welcome.accent')}</span>
       </h1>
-      <p className="text-base text-ink-muted sm:text-lg">{t('home.welcome.intro')}</p>
+      <p className="mt-4 leading-relaxed text-ink-muted">{t('home.welcome.intro')}</p>
       {administrator && <p className="text-sm text-ink-muted">{t('home.welcome.admin')}</p>}
     </div>
   )
@@ -92,12 +92,12 @@ function PlayerLobby({ user }: { user: UserProfile }) {
   const roulette = useRouletteAvailability()
   const unavailable = roulette.status === 'unavailable'
   return (
-    <div className="w-full space-y-10">
+    <div className="w-full space-y-7">
       <PageHeader title={t('home.lobby.title', { name: user.displayName })} centered>
         {t('home.lobby.intro')}
       </PageHeader>
       <section aria-label={t('home.games')}>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <GameCard
             id="lobby-roulette"
             theme="roulette"
@@ -148,9 +148,7 @@ function PlayerLobby({ user }: { user: UserProfile }) {
  * and the platform status are mounted once the session is known, so the platform status is requested
  * once.
  *
- * The welcome version is at least screen-high, like the loading line: when the navigation row kept for
- * a player closes for a visitor, the footer stays below the fold instead of moving into view together
- * with the page.
+ * The visitor introduction and the two panels share a common width.
  */
 export function HomePage() {
   const { state } = useAuth()
@@ -163,7 +161,7 @@ export function HomePage() {
   const accountDeleted = state.status === 'anonymous' && (location.state as { accountDeleted?: boolean } | null)?.accountDeleted === true
 
   return (
-    <div className={player ? 'flex flex-col gap-12' : 'flex min-h-dvh flex-col items-center gap-10 text-center'}>
+    <div className={player ? 'flex flex-col gap-6' : 'flex flex-col items-center gap-6 text-center'}>
       {accountDeleted && <FormAlert tone="success">{t('account.delete.done')}</FormAlert>}
       {player ? <PlayerLobby user={player} /> : <Welcome administrator={state.status === 'authenticated'} />}
       <div className={player ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-4xl'}>

@@ -91,7 +91,7 @@ function Cell({
       }}
       className={`${cellBase} ${cellColor[entry.color ?? 'none']} ${className}`}
     >
-      <span className="text-sm font-semibold leading-5 tabular-nums">{text.label}</span>
+      <span className="text-base font-bold leading-5 tabular-nums">{text.label}</span>
       {text.detail && <span className="text-[11px] leading-4 opacity-85">{text.detail}</span>}
       {amount > 0 && (
         <span className="mt-0.5 rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-action-ink tabular-nums shadow-panel ring-1 ring-navy-950/40">
@@ -137,7 +137,7 @@ export function RouletteBoard({ amounts, onPlace, lockedReason }: BoardProps) {
           {lockedReason}
         </p>
       )}
-      <div className="divide-y divide-gold/20 rounded-panel bg-linear-to-b from-felt to-felt-900 px-2.5 shadow-card ring-1 ring-gold/45 sm:px-3">
+      <div className="felt roulette-grid divide-y divide-gold/30 rounded-panel bg-linear-to-b from-felt to-felt-900 px-2.5 shadow-card ring-1 ring-gold/45 sm:px-3">
         <div role="group" aria-labelledby={numbersId} className="py-3">
           <GroupLabel id={numbersId} label={t('board.numbers')} note={t('board.numbersNote')} />
           <div className={`flex flex-col md:flex-row ${gap}`}>

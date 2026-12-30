@@ -14,10 +14,10 @@ const shape =
   'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:translate-y-0 aria-busy:cursor-progress'
 
 // One size per string: two padding utilities on one element would not override each other reliably.
-const regular = 'px-4 py-2.5 text-sm'
+const regular = 'min-h-11 px-5 py-2.5 text-sm'
 const compact = `px-3 py-1.5 text-sm ${touchTarget}`
 
-const primary = 'bg-action text-action-ink shadow-gold hover:bg-action-hover'
+const primary = 'gold-button bg-action text-action-ink shadow-gold hover:bg-action-hover'
 const secondary = 'border border-line-accent/60 bg-surface-raised/60 text-ink hover:border-line-accent hover:bg-surface-overlay'
 const ghost = 'text-ink-muted hover:bg-surface-overlay/70 hover:text-ink'
 
