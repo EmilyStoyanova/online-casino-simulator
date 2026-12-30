@@ -21,7 +21,7 @@ const destinations = [
 const RESERVED_PAGES = ['/', '/profile', '/roulette', '/blackjack', '/wallet', '/academy']
 
 const link =
-  'rounded-control px-3 py-2 text-center text-sm font-semibold text-ink-muted transition hover:bg-surface-overlay/70 hover:text-ink ' +
+  'rounded-control px-1 py-3 sm:px-4 sm:py-2 text-center text-xs sm:text-sm font-semibold text-ink-muted transition hover:bg-surface-overlay/70 hover:text-ink ' +
   `${focusRing} ${currentPageStyle}`
 
 /**
@@ -41,14 +41,14 @@ export function MainNav() {
   const { pathname } = useLocation()
   const initialCheck = useInitialSessionCheck()
   if (initialCheck && RESERVED_PAGES.includes(pathname.replace(/(.)\/+$/, '$1'))) {
-    return <div aria-hidden="true" className="h-19 sm:h-9" />
+    return <div aria-hidden="true" className="h-23 min-[390px]:h-12 sm:h-11" />
   }
   if (state.status !== 'authenticated' || state.user.role !== 'PLAYER') return null
 
   return (
     <nav aria-label={t('nav.main')}>
-      {/* Two rows of equal columns on small screens (the empty row above is as high), one compact row from `sm` up; nothing is hidden behind a toggle. */}
-      <ul className="grid grid-cols-3 gap-1 sm:flex sm:gap-2">
+      {/* Wrapping links on small screens (the empty row above is as high), one compact row from `sm` up; nothing is hidden behind a toggle. */}
+      <ul className="flex flex-wrap justify-center gap-1 border-t border-line/70 pt-2 sm:justify-start sm:gap-2">
         {destinations.map(({ to, label, end }) => (
           <li key={to}>
             <NavLink to={to} end={end} className={`block ${link}`}>

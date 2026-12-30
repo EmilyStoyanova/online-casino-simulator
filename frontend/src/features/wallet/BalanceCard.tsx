@@ -23,7 +23,7 @@ export function BalanceCard() {
   const busy = state.status === 'loading' || (state.status === 'loaded' && state.refresh === 'refreshing')
 
   return (
-    <section aria-labelledby={headingId} aria-busy={busy} className={`${card} flex flex-col`}>
+    <section aria-labelledby={headingId} aria-busy={busy} className={`${card} balance-panel flex flex-col`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={headingId} className="text-lg font-semibold text-ink">
           {t('balance.heading')}

@@ -10,7 +10,7 @@ const themes = {
 
 export type GameTheme = keyof typeof themes
 
-const base = 'relative flex min-h-72 flex-col items-center gap-4 rounded-card border p-card text-center shadow-card'
+const base = 'lobby-card relative flex flex-col rounded-card border shadow-card'
 
 // Only an available game reacts: a 2 px lift, a brighter edge, a gold glow; the focus ring of its link is
 // drawn around the whole card, at once (the outline is left out of the transition). With reduced motion
@@ -47,19 +47,20 @@ export function GameCard({
   const headingId = `${id}-heading`
   return (
     <section aria-labelledby={headingId} className={`${base} ${themes[theme]} ${to ? interactive : preview}`}>
-      <div className={`grid flex-1 place-items-center ${to ? '' : 'opacity-85'}`}>{art}</div>
+      <div className={`lobby-art grid place-items-center ${to ? '' : 'opacity-85'}`}>{art}</div>
       {/* The same height in every card, so names and statuses line up across a row. */}
-      <div className="flex min-h-24 flex-col items-center gap-2">
-        <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
+      <div className="flex flex-1 flex-col gap-3 rounded-b-card bg-surface-raised p-5">
+        <h2 id={headingId} className="pr-7 text-xl font-bold tracking-tight text-ink">
           {to ? (
             <Link to={to} className="outline-hidden after:absolute after:inset-0 after:rounded-card after:content-['']">
               {title}
+              <span aria-hidden="true" className="absolute right-5 text-gold">&#8599;</span>
             </Link>
           ) : (
             title
           )}
         </h2>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-start gap-2">
           {status}
           {children}
         </div>

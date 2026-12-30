@@ -16,7 +16,7 @@ export function WalletPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('wallet.title')}>{t('wallet.intro')}</PageHeader>
-      <div className="max-w-md space-y-4">
+      <div className="grid grid-cols-1 gap-5 md:has-[section+section]:grid-cols-2">
         <BalanceCard />
         <BalanceRestoreCard onRestored={history.refresh} />
       </div>
